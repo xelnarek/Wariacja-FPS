@@ -49,8 +49,8 @@ export function SkillTreeModal({
   const click = () => onUiClick?.();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 p-3 safe-top safe-bottom safe-x sm:p-5">
-      <div className="gothic-panel relative flex max-h-[90dvh] w-[min(940px,96vw)] flex-col">
+    <div data-menu-dialog role="dialog" aria-modal="true" aria-label={t.altar} className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 p-3 safe-top safe-bottom safe-x sm:p-5">
+      <div className="gothic-panel relative flex max-h-[calc(100dvh-24px)] w-[min(940px,96vw)] flex-col">
         {/* Brass corner filigree */}
         <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
         <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
@@ -93,7 +93,7 @@ export function SkillTreeModal({
                 click();
                 onClose();
               }}
-              aria-label={t.close}
+              data-menu-close aria-label={t.close}
               className="gothic-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#dfd0bc] transition-colors hover:text-white"
             >
               <X className="h-5 w-5" />

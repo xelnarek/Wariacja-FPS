@@ -134,6 +134,28 @@ export default function App() {
     return () => { cancelled=true; };
   }, []);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
+  const menuContentRef=useRef<HTMLDivElement>(null);
+  const menuOpener=useRef<HTMLElement|null>(null);
+  const menuCovered=armoryOpen||altarOpen||loreOpen||modal!=='none';
+  useEffect(()=>{engineRef.current?.setMenuCovered(menuCovered);},[menuCovered]);
+  useEffect(()=>{if(menuContentRef.current)menuContentRef.current.scrollTop=0;},[menuTab]);
+  // Trap keyboard focus within the visible dialog.
+  useEffect(()=>{
+    if(!menuCovered)return;
+    const dialog=document.querySelector<HTMLElement>('[data-menu-dialog]');
+    if(!dialog)return;
+    dialog.querySelector<HTMLElement>('[data-menu-close]')?.focus({preventScroll:true});
+    const trap=(event:KeyboardEvent)=>{
+      if(event.key!=='Tab')return;
+      const nodes=Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select:not(:disabled),a[href],[tabindex="0"]')).filter(el=>el.getClientRects().length>0);
+      if(!nodes.length)return;
+      const first=nodes[0],last=nodes[nodes.length-1];
+      if(event.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){event.preventDefault();first.focus();}
+    };
+    document.addEventListener('keydown',trap,true);
+    return()=>{document.removeEventListener('keydown',trap,true);requestAnimationFrame(()=>{if(menuOpener.current?.isConnected)menuOpener.current.focus({preventScroll:true});});};
+  },[menuCovered]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -248,9 +270,6 @@ export default function App() {
       const updated = { ...prev, settings: nextSettings };
       persistSaveData(updated);
       engineRef.current?.updateSettings(nextSettings, updated.palette);
-      if (patch.arenaStyle) {
-        engineRef.current?.previewArena(patch.arenaStyle, updated.runConfig.arenaSize);
-      }
       return updated;
     });
   }, []);
@@ -412,6 +431,11 @@ export default function App() {
 
   useEffect(() => {
     document.body.dataset.state = phase;
+    if(phase==='title'){
+      const current=saveRef.current;
+      engineRef.current?.updateSettings(current.settings,current.palette);
+      engineRef.current?.previewArena(current.settings.arenaStyle,current.runConfig.arenaSize);
+    }
   }, [phase]);
 
   useEffect(() => {
@@ -429,7 +453,7 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (phase === 'title' && e.key === 'Enter') {
+      if (phase === 'title' && e.key === 'Enter' && !e.repeat && !e.defaultPrevented && hud?.rendererReady && !(e.target instanceof HTMLElement && e.target.closest('button,input,select,textarea,a,[role=button],[contenteditable=true]'))) {
         if (modal === 'none' && !armoryOpen && !altarOpen && !loreOpen) {
           e.preventDefault();
           startTrial();
@@ -438,10 +462,10 @@ export default function App() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, modal, armoryOpen, altarOpen, loreOpen, startTrial]);
+  }, [phase, modal, armoryOpen, altarOpen, loreOpen, startTrial,hud?.rendererReady]);
 
   return (
-    <div className="relative h-[100dvh] min-h-[100svh] w-full overflow-hidden bg-[#08070a]">
+    <div onFocusCapture={e=>{if(!menuCovered&&e.target instanceof HTMLElement)menuOpener.current=e.target;}} className="relative h-[100dvh] min-h-[100svh] w-full overflow-hidden bg-[#08070a]">
       {/* Dedicated WebGL/WebGPU container isolated from React HUD re-renders */}
       <div ref={mountRef} className="absolute inset-0" style={{ touchAction: 'none' }} />
 
@@ -467,7 +491,7 @@ export default function App() {
       )}
 
       {/* Portrait Phone Rotate Hint (never blocks desktop/landscape) */}
-      <div className="pointer-events-none fixed inset-x-0 top-2 z-50 hidden justify-center px-3 max-sm:portrait:flex">
+      <div className={phase==='playing'?'pointer-events-none fixed inset-x-0 top-2 z-50 hidden justify-center px-3 max-sm:portrait:flex':'hidden'}>
         <div className="border border-[#e07c2e]/65 bg-[#1a110b]/94 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#ffdfaa]">
           {save.settings.lang === 'pl'
             ? 'Obróć telefon do poziomu dla najlepszego pola widzenia'
@@ -510,14 +534,15 @@ export default function App() {
       {/* Title Screen — Gothic Darkest Dungeon altar deck leaving the live 3D arena unobstructed */}
       {phase === 'title' && (
         <div
-          className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 safe-top safe-bottom safe-x sm:p-6"
+          inert={menuCovered}
+          className="title-layout pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 safe-top safe-bottom safe-x sm:p-6"
           style={{
             background:
               'radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 32%, rgba(8,4,8,0.62) 100%)',
           }}
         >
           {/* Top bar */}
-          <div className="flex items-start justify-between gap-3">
+          <div className="title-header flex shrink-0 items-start justify-between gap-3">
             <div className="relative pl-4 sm:pl-5">
               {/* Tarnished brass & dried-blood crest spine */}
               <div
@@ -584,7 +609,6 @@ export default function App() {
                         ? 'touch'
                         : 'auto';
                   updateSettings({ controlMode: nextMode });
-                  engineRef.current?.setControlMode(nextMode);
                 }}
                 className="gothic-btn pointer-events-auto min-h-[40px] cursor-pointer px-3.5 py-2 text-xs font-bold tracking-[0.12em] text-[#efe0c8] transition-colors hover:text-white sm:text-sm"
               >
@@ -611,7 +635,7 @@ export default function App() {
           </div>
 
           {/* Bottom Gothic Altar Dock — sculpted obsidian & tarnished brass framing */}
-          <div className="gothic-panel ember-scroll pointer-events-auto relative mx-auto flex max-h-[64dvh] w-[min(1120px,100%)] flex-col gap-3.5 overflow-y-auto p-4 sm:max-h-[70dvh] sm:p-5">
+          <div className="main-menu-dock gothic-panel pointer-events-auto relative mx-auto flex min-h-0 max-h-[72dvh] w-[min(1120px,100%)] flex-col gap-2.5 overflow-hidden p-3 sm:max-h-[70dvh] sm:p-5">
             {/* Brass corner filigree */}
             <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
             <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
@@ -619,8 +643,8 @@ export default function App() {
             <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#f0c478]/85" />
 
             {/* Tab strip + persistent CTA */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#c9964e]/35 pb-3">
-              <div className="flex flex-wrap gap-2">
+            <div className="menu-primary-nav flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#c9964e]/35 pb-2">
+              <div className="menu-tabs flex flex-wrap gap-1.5" role="group" aria-label={save.settings.lang==='pl'?'Zakładki menu':'Menu sections'}>
                 {(
                   [
                     { id: 'play' as MenuTab, label: t.tabs.play, Icon: Swords },
@@ -631,6 +655,7 @@ export default function App() {
                   <button
                     key={id}
                     type="button"
+                    aria-pressed={menuTab===id}
                     onClick={() => {
                       playClick();
                       setMenuTab(id);
@@ -669,6 +694,7 @@ export default function App() {
                 <button
                   type="button"
                   data-start="true"
+                  disabled={!hud?.rendererReady}
                   onClick={startTrial}
                   className="gothic-btn-primary font-display flex min-h-[44px] cursor-pointer items-center justify-center gap-2.5 px-7 py-2.5 text-sm font-bold tracking-[0.18em] text-[#fff5e4] transition-all sm:text-base"
                 >
@@ -678,7 +704,8 @@ export default function App() {
               </div>
             </div>
 
-            {/* Tab content */}
+            {/* Tab content is the only vertical scrolling region. */}
+            <div ref={menuContentRef} className="menu-content ember-scroll min-h-0 flex-1 overflow-y-auto pr-1" data-menu-content>
             {menuTab === 'play' && (
               <div className="grid gap-3.5 md:grid-cols-[1fr_auto]">
                 <div>
@@ -984,9 +1011,20 @@ export default function App() {
               </div>
             )}
 
-            {/* Secondary navigation bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#c9964e]/30 pt-3">
-              <div className="flex flex-wrap gap-2">
+            </div>
+            {/* Keep utility navigation accessible even on short landscape screens. */}
+            <div className="menu-utilities flex shrink-0 items-center gap-2 border-t border-[#c9964e]/30 pt-2">
+              <div className="menu-utility-scroll ember-scroll flex min-w-0 flex-1 gap-1.5 overflow-x-auto" role="group" aria-label={save.settings.lang==='pl'?'Dodatkowe menu':'More menus'}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClick();
+                    setModal('options');
+                  }}
+                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 px-3.5 py-2 text-xs font-semibold tracking-[0.1em] text-[#dfd0bc] transition-colors hover:text-white sm:text-[13px]"
+                >
+                  <Settings className="h-4 w-4 text-[#e8b464]" /> {t.options}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -1041,16 +1079,6 @@ export default function App() {
                   type="button"
                   onClick={() => {
                     playClick();
-                    setModal('options');
-                  }}
-                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 px-3.5 py-2 text-xs font-semibold tracking-[0.1em] text-[#dfd0bc] transition-colors hover:text-white sm:text-[13px]"
-                >
-                  <Settings className="h-4 w-4 text-[#e8b464]" /> {t.options}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playClick();
                     setModal('guide');
                   }}
                   className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 px-3.5 py-2 text-xs font-semibold tracking-[0.1em] text-[#dfd0bc] transition-colors hover:text-white sm:text-[13px]"
@@ -1058,7 +1086,7 @@ export default function App() {
                   <HelpCircle className="h-4 w-4 text-[#e8b464]" /> {t.guide}
                 </button>
               </div>
-              <span className="text-xs font-medium text-[#bfa992]">
+              <span className="hidden shrink-0 text-xs font-medium text-[#bfa992] xl:inline">
                 {t.pacts[runConfig.pact].name} · {t.arenaSizes[runConfig.arenaSize]}
               </span>
             </div>
@@ -1069,7 +1097,7 @@ export default function App() {
       {/* Gift / Upgrade selection screen */}
       {phase === 'gift' && hud && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-3 safe-top safe-bottom safe-x sm:p-5">
-          <div className="gothic-panel relative w-[min(980px,96vw)] p-5 sm:p-7">
+          <div className="gothic-panel ember-scroll relative max-h-[90dvh] w-[min(980px,96vw)] overflow-y-auto p-4 sm:p-7">
             <span className="pointer-events-none absolute left-1.5 top-1.5 h-3.5 w-3.5 border-l border-t border-[#f0c478]/85" />
             <span className="pointer-events-none absolute right-1.5 top-1.5 h-3.5 w-3.5 border-r border-t border-[#f0c478]/85" />
             <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3.5 w-3.5 border-b border-l border-[#f0c478]/85" />
@@ -1374,8 +1402,8 @@ export default function App() {
 
       {/* Pause menu */}
       {phase === 'paused' && hud && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 p-4">
-          <div className="gothic-panel relative w-[min(480px,94vw)] p-6 text-center sm:p-7">
+        <div inert={menuCovered} className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 p-3 safe-top safe-bottom safe-x">
+          <div className="gothic-panel ember-scroll relative max-h-[calc(100dvh-24px)] w-[min(480px,94vw)] overflow-y-auto p-4 text-center sm:p-6">
             <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
             <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
             <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#f0c478]/85" />

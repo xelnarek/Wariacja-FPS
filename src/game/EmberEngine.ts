@@ -1,3 +1,4 @@
+import {backgroundDue, TopScores} from './menuBudget';
 import {renderBounds,governResolution,shadowMapSize} from './renderBudget';
 import {loadBruteAsset,attachBruteAsset} from './bruteAsset';
 import {WeaponImpactVisuals} from './weaponImpact';
@@ -385,7 +386,7 @@ export class EmberEngine {
   private impactLight: THREE.PointLight;
   private impactLights: ImpactLightSlot[] = [];
   private projLights: THREE.PointLight[] = [];
-  private projScoreBuf: Array<{ proj: ProjectileEntity; score: number }> = [];
+  private projScoreBuf = new TopScores(3);
   private maxProjLights = 3;
   private flashlight: THREE.SpotLight;
   private flashlightTarget: THREE.Object3D;
@@ -459,6 +460,7 @@ export class EmberEngine {
 
   private resetClock() {
     this.frames.reset();
+    this.fpsSamples=this.fpsTimer=this.lowFpsAccum=this.highFpsAccum=0;
     this.clock.reset();
     this.cameraPrimed = false;
     this.weaponPrimed=false;this.lookLagX=this.lookLagY=0;
@@ -739,6 +741,9 @@ export class EmberEngine {
   private frameId = 0;
   private disposed = false;
   private lastTime = 0;
+  private menuCovered = false;
+  private lastTickPhase: GamePhase | null = null;
+  private lastTickCovered = false;
   private hudAccum = 0;
   private clockTime = 0;
   private fpsSamples = 0;
@@ -1238,9 +1243,9 @@ export class EmberEngine {
     return (this.perks.focus ?? 0) >= 1 && (this.perks.quickfire ?? 0) >= 1;
   }
 
-  private scheduleNextFrame(): void {
+  private scheduleNextFrame(waitForDraw = true): void {
     if (this.disposed) return;
-    if (this.isSoftwareGl && this.rendererReady) {
+    if (waitForDraw && this.isSoftwareGl && this.rendererReady) {
       if (this.backendLabel === 'WebGPU') {
         // Do not queue unbounded work on software adapters.
         void this.renderer.waitForGPU().then(
@@ -1479,7 +1484,7 @@ export class EmberEngine {
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.repeat) return;
+    if (this.menuCovered || e.defaultPrevented || e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.repeat) return;
     const code = this.phase === 'playing' ? resolveKey(e.code, this.settings.bindings) : e.code;
     if (code === 'F3') {
       e.preventDefault();
@@ -1585,6 +1590,7 @@ export class EmberEngine {
   };
 
   // Public API
+  setMenuCovered(covered:boolean):void { this.menuCovered=covered; }
   playUiClick(): void {
     this.audio.unlock();
     this.audio.playUiClick();
@@ -1656,7 +1662,8 @@ export class EmberEngine {
       this.showcaseBoss.shadow.position.set(0, groundHeightAt(0, -3.4, this.arenaRadius, next.arenaStyle) + 0.04, -3.4);
       this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius, next.arenaStyle), 4.6);
     }
-    this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
+    if(controlChanged&&this.effectiveTouch)this.exitPointerLock();
+    if(controlChanged||qualChanged||scaleChanged||autoDprChanged)this.emitHud();
   }
 
   updateArmory(next: ArmoryConfig): void {
@@ -3886,11 +3893,17 @@ export class EmberEngine {
 
   private tick(): void {
     if (this.disposed) return;
+    let rendered=false;
     try {
       const now = performance.now();
+      // A covered or paused scene is decorative. Keep CPU/GPU available for menu input.
+      if(document.hidden)return;
+      const changed=this.lastTickPhase!==this.phase||this.lastTickCovered!==this.menuCovered;
+      if(!backgroundDue(this.phase,this.menuCovered,now-this.lastTime,changed))return;
+      this.lastTickPhase=this.phase;this.lastTickCovered=this.menuCovered;
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
-      const dt = Math.max(0, Math.min(rawDt, 0.05));
+      const dt = Math.max(0, Math.min(rawDt, (this.phase==='playing'||this.phase==='deathsdoor') ? .05 : .125));
       this.clockTime += dt;
 
       this.fpsSamples++;
@@ -3950,6 +3963,7 @@ export class EmberEngine {
           this.flight.update(this.projectiles, this.camera, this.renderer.domElement.height, this.settings.reduceMotion,this.isSoftwareGl||this.settings.quality==='low');
           this.weaponImpacts.update(this.elapsed,this.camera,this.settings.reduceMotion);
           this.renderFrame();
+          rendered=true;
         } finally {
           this.camera.position.copy(this.currentCamera);
           this.gauntlet.root.position.copy(this.currentWeaponPos);this.gauntlet.root.quaternion.copy(this.currentWeaponRot);
@@ -3957,15 +3971,17 @@ export class EmberEngine {
         }
       }
 
+      // Non-playing screens get explicit updates from the actions changing them.
+      // Do not repeatedly rebuild the React tree while the player reads a menu.
       this.hudAccum += dt;
-      if (this.hudAccum >= 0.06) {
+      if ((this.phase==='playing'||this.phase==='deathsdoor'||this.showDebug) && this.hudAccum >= 0.06) {
         this.hudAccum = 0;
         this.emitHud();
       }
     } catch (err) {
       console.error('[EmberEngine] tick error:', err);
     } finally {
-      this.scheduleNextFrame();
+      this.scheduleNextFrame(rendered);
     }
   }
 
@@ -7210,19 +7226,17 @@ export class EmberEngine {
     // Assign fixed pre-allocated dynamic PointLight pool to highest-priority nearby projectiles (zero array GC)
     if (this.projLights.length > 0) {
       const scored = this.projScoreBuf;
-      scored.length = 0;
+      scored.clear();
       for (let i = 0; i < this.projectiles.length; i++) {
         const pr = this.projectiles[i];
         const distSq = pr.pos.distanceToSquared(this.playerPos);
         const priority = (pr.splashRadius > 0 ? 120 : 0) + (pr.fromPlayer ? 45 : 65) - distSq * 0.25;
-        scored.push({ proj: pr, score: priority });
+        scored.add(i,priority,this.projLights.length);
       }
-      scored.sort((a, b) => b.score - a.score);
       for (let i = 0; i < this.projLights.length; i++) {
         const pl = this.projLights[i];
-        const pick = scored[i];
-        if (pick) {
-          const pr = pick.proj;
+        const pr = this.projectiles[scored.indices[i]];
+        if (pr) {
           pl.position.copy(pr.pos);
           pl.color.setHex(pr.color);
           const flicker = 0.9 + Math.sin(this.clockTime * 36 + i * 2.1) * 0.1;
