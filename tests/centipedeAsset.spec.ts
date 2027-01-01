@@ -18,7 +18,6 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
     let meshCount = 0;
     let eyeWorldZ = 0;
     const eye = model.getObjectByName('WEAKPOINT_EYE');
-    eye?.getWorldPosition(new THREE.Vector3());
     if (eye) {
       const eyeWorld = new THREE.Vector3();
       eye.getWorldPosition(eyeWorld);
@@ -52,6 +51,10 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
 
   expect(result.anchors).toBe(9);
   expect(result.segmentMeshes).toBe(9);
+  expect(result.visibleAnchors).toBe(9);
+  expect(result.eyeWorldZ).toBeGreaterThan(0.55);
+  expect(result.bodyMat).toBe(true);
+  expect(result.weakMat).toBe(true);
   expect(result.weakPoint).toBe(true);
   expect(result.head).toBe(true);
   expect(result.meshCount).toBeGreaterThan(20);
