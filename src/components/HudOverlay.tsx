@@ -152,6 +152,11 @@ export function HudOverlay({
   const fMeta = FOCUS_META[hud.focusMode];
   const heroMeta = HERO_META[hud.hero];
   const weaponLabel = hud.evolved ? t.evolvedNames[hud.focusMode] : t.focusNames[hud.focusMode];
+  const lowAmmo = !hud.reloading && hud.weaponAmmo * 4 <= hud.weaponMagSize;
+  const ammoColor = hud.reloading ? '#ffd166' : lowAmmo ? '#ff9468' : fMeta.hex;
+  const ammoLabel = hud.weaponAmmo === 0
+    ? (lang === 'pl' ? 'PUSTO' : 'EMPTY')
+    : `${lowAmmo ? '! ' : ''}${hud.weaponAmmo}/${hud.weaponMagSize}`;
   const currentSlot = hud.pickedWeapons.indexOf(hud.focusMode) + 1;
   const reserveIndex = hud.pickedWeapons.findIndex(mode => mode !== hud.focusMode);
   const reserve = hud.pickedWeapons[reserveIndex];
@@ -872,10 +877,10 @@ export function HudOverlay({
                     >
                       {currentSlot}/{hud.pickedWeapons.length} · {weaponLabel}
                     </span>
-                    <span className="shrink-0 text-[#f5e7cf]">
+                    <span className="shrink-0" style={{ color: lowAmmo ? ammoColor : '#f5e7cf' }}>
                       {hud.reloading
                         ? `${Math.round(hud.reloadProgress * 100)}%`
-                        : `${hud.weaponAmmo}/${hud.weaponMagSize}`}
+                        : ammoLabel}
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 w-full bg-[#1a1622]">
@@ -890,7 +895,7 @@ export function HudOverlay({
                                 Math.min(100, (hud.weaponAmmo / Math.max(1, hud.weaponMagSize)) * 100)
                               )
                         }%`,
-                        background: hud.reloading ? '#ffd166' : fMeta.hex,
+                        background: ammoColor,
                       }}
                     />
                   </div>
@@ -1187,10 +1192,10 @@ export function HudOverlay({
                 <span className="truncate" style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}>
                   {t.tier} {hud.level} · {weaponLabel}
                 </span>
-                <span className="shrink-0 text-[#f5e7cf]">
+                <span className="shrink-0" style={{ color: lowAmmo ? ammoColor : '#f5e7cf' }}>
                   {hud.reloading
                     ? `${t.reloadingLabel}...`
-                    : `${hud.weaponAmmo}/${hud.weaponMagSize}`}
+                    : ammoLabel}
                 </span>
               </div>
               <div className="h-2.5 w-full bg-[#1a1622]">
@@ -1202,7 +1207,7 @@ export function HudOverlay({
                         ? hud.reloadProgress * 100
                         : Math.max(0, Math.min(100, (hud.weaponAmmo / Math.max(1, hud.weaponMagSize)) * 100))
                     }%`,
-                    background: hud.reloading ? '#ffd166' : fMeta.hex,
+                    background: ammoColor,
                   }}
                 />
               </div>
