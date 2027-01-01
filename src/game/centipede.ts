@@ -147,8 +147,10 @@ export function attachCentipedeAsset(parent: THREE.Group, model: THREE.Group): C
   model.visible = true;
 
   const worldPosition = new THREE.Vector3();
+  const localPosition = new THREE.Vector3();
   const headPosition = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
+  const gaitAxis = new THREE.Vector3(0, 0, 1);
   const worldRotation = new THREE.Quaternion();
   const parentRotation = new THREE.Quaternion();
   const localRotation = new THREE.Quaternion();
@@ -183,13 +185,13 @@ export function attachCentipedeAsset(parent: THREE.Group, model: THREE.Group): C
       worldPosition.set(point.x, point.y + 0.44, point.z);
       const anchorParent = anchor.parent!;
       anchorParent.updateWorldMatrix(true, false);
-      anchor.position.copy(anchorParent.worldToLocal(worldPosition.clone()));
+      anchor.position.copy(anchorParent.worldToLocal(localPosition.copy(worldPosition)));
 
       const yaw = Math.atan2(previous.x - point.x, previous.z - point.z);
       worldRotation.setFromAxisAngle(up, yaw);
       anchorParent.getWorldQuaternion(parentRotation);
       const gait = Math.sin(age * 14 - 1.25 * i) * 0.075;
-      gaitRotation.setFromAxisAngle(new THREE.Vector3(0, 0, 1), gait);
+      gaitRotation.setFromAxisAngle(gaitAxis, gait);
       localRotation.copy(parentRotation).invert().multiply(worldRotation).multiply(gaitRotation);
       anchor.quaternion.copy(localRotation);
 
