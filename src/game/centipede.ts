@@ -95,3 +95,107 @@ export function makeSpine(parent: THREE.Group, chitin: THREE.Material, ivory: TH
     for (const mesh of [shells, legs, seams]) mesh.instanceMatrix.needsUpdate = true;
   };
 }
+
+export interface CentipedeAssetRig {
+  bodyMat: THREE.MeshStandardMaterial;
+  weakMat: THREE.MeshStandardMaterial;
+  weakPoint: THREE.Object3D;
+  update: (spine: Spine, age: number) => void;
+}
+
+/**
+ * Replaces the temporary procedural centipede visuals with the Blender GLB.
+ * The nine exported pivots are driven by the existing checkpointed spine,
+ * so movement and swept-capsule hit detection keep using the same world data.
+ */
+export function attachCentipedeAsset(parent: THREE.Group, model: THREE.Group): CentipedeAssetRig | null {
+  const anchors = Array.from({ length: COUNT }, (_, i) =>
+    model.getObjectByName(`RUNTIME_SEGMENT_ANCHOR_${String(i).padStart(2, '0')}`)
+  );
+  const weakPoint = model.getObjectByName('WEAKPOINT_EYE');
+  const head = model.getObjectByName('Head_Skull');
+  if (anchors.some((anchor) => !anchor?.parent) || !weakPoint || !head) return null;
+
+  // A cloned GLTF scene shares geometry and materials. Clone materials only,
+  // because per-enemy hit flash / weak-point emissive values are independent.
+  model.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (Array.isArray(mesh.material)) {
+      mesh.material = mesh.material.map((material) => material.clone());
+    } else {
+      mesh.material = mesh.material.clone();
+    }
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  });
+
+  const materialOf = (object: THREE.Object3D): THREE.MeshStandardMaterial | null => {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return null;
+    const material = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+    return material as THREE.MeshStandardMaterial;
+  };
+  const bodyMat = materialOf(head);
+  const weakMat = materialOf(weakPoint);
+  if (!bodyMat || !weakMat) return null;
+
+  // Keep the existing procedural build as a fallback until the GLB has loaded
+  // and passed all structural checks. The shadow and telegraph ring are siblings.
+  for (const child of parent.children) child.visible = false;
+  parent.add(model);
+  model.visible = true;
+
+  const worldPosition = new THREE.Vector3();
+  const headPosition = new THREE.Vector3();
+  const up = new THREE.Vector3(0, 1, 0);
+  const worldRotation = new THREE.Quaternion();
+  const parentRotation = new THREE.Quaternion();
+  const localRotation = new THREE.Quaternion();
+  const gaitRotation = new THREE.Quaternion();
+
+  const update = (spine: Spine, age: number) => {
+    parent.updateWorldMatrix(true, true);
+    parent.getWorldPosition(headPosition);
+    let previous: Point = {
+      x: headPosition.x,
+      y: headPosition.y,
+      z: headPosition.z,
+    };
+    let stopped = false;
+
+    for (let i = 0; i < COUNT; i++) {
+      const anchor = anchors[i]!;
+      const point = spine[i];
+      if (!point || stopped) {
+        anchor.visible = false;
+        continue;
+      }
+
+      const distance = Math.hypot(previous.x - point.x, previous.z - point.z);
+      if (distance < 0.34) {
+        anchor.visible = false;
+        stopped = true;
+        continue;
+      }
+
+      anchor.visible = true;
+      worldPosition.set(point.x, point.y + 0.44, point.z);
+      const anchorParent = anchor.parent!;
+      anchorParent.updateWorldMatrix(true, false);
+      anchor.position.copy(anchorParent.worldToLocal(worldPosition.clone()));
+
+      const yaw = Math.atan2(previous.x - point.x, previous.z - point.z);
+      worldRotation.setFromAxisAngle(up, yaw);
+      anchorParent.getWorldQuaternion(parentRotation);
+      const gait = Math.sin(age * 14 - 1.25 * i) * 0.075;
+      gaitRotation.setFromAxisAngle(new THREE.Vector3(0, 0, 1), gait);
+      localRotation.copy(parentRotation).invert().multiply(worldRotation).multiply(gaitRotation);
+      anchor.quaternion.copy(localRotation);
+
+      previous = point;
+    }
+  };
+
+  return { bodyMat, weakMat, weakPoint, update };
+}
