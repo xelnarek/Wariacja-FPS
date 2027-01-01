@@ -461,8 +461,8 @@ export default function App() {
             onPause={() => engineRef.current?.pauseGame()}
             onToggleMute={() => updateSettings({ muted: !save.settings.muted })}
             onSelectWeapon={(w) => engineRef.current?.selectWeapon(w)}
-            onTriggerNova={() => engineRef.current?.triggerNova()}
-            onTriggerAlt={() => engineRef.current?.triggerDualAlt()}
+            onCycleWeapon={() => engineRef.current?.cycleWeapon()}
+            onTriggerNova={() => engineRef.current?.triggerKillstreakSpecial()}
             onTriggerMode2={() => engineRef.current?.triggerWeaponMode2()}
             onReload={() => engineRef.current?.reloadWeapon()}
             onOpenAltar={() => engineRef.current?.openBlackAltar(true)}
@@ -471,7 +471,12 @@ export default function App() {
             onToggleLantern={() => engineRef.current?.toggleFlashlight()}
             onPickupWeaponDrop={() => engineRef.current?.pickupWeaponDrop()}
           />
-          <MobileControls engineRef={engineRef} visible={true} hud={hud} />
+          <MobileControls
+            engineRef={engineRef}
+            visible={true}
+            hud={hud}
+            lang={save.settings.lang}
+          />
         </>
       )}
 

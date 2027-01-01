@@ -179,6 +179,8 @@ interface ProjectileEntity {
   core: THREE.Mesh;
   halo: THREE.Sprite;
   pos: THREE.Vector3;
+  prevPos: THREE.Vector3;
+  trailAnchor: THREE.Vector3;
   vel: THREE.Vector3;
   life: number;
   maxLife: number;
@@ -193,6 +195,9 @@ interface ProjectileEntity {
   hitIds: Set<number>;
   color: number;
   spin: boolean;
+  weaponKind?: FocusMode;
+  knockback: number;
+  chainArc?: boolean;
 }
 
 interface TracerEntity {
@@ -398,6 +403,9 @@ export class EmberEngine {
   private orbGeo: THREE.IcosahedronGeometry;
   private crownGeo: THREE.TorusGeometry;
   private lanceGeo: THREE.ConeGeometry;
+  private crescentGeo: THREE.TorusGeometry;
+  private bellWaveGeo: THREE.TorusGeometry;
+  private boltGeo: THREE.ConeGeometry;
   private gemGeo: THREE.OctahedronGeometry;
   private waveGeo: THREE.PlaneGeometry;
   private tracerGeo: THREE.CylinderGeometry;
@@ -555,12 +563,16 @@ export class EmberEngine {
   private giftChoices: PerkKind[] = [];
   private giftReason: 'tier' | 'wave' = 'wave';
 
-  // Randomized world weapon drops & Narrator queue
+  // Randomized world weapon drops, rare Cataclysm shard drops, & Narrator queue
   private weaponDrops: WeaponDropEntity[] = [];
   private weaponDropTimer = 18;
   private activeWeaponDrop: WeaponDropSpec | null = null;
   private nearWeaponDrop: WeaponDropEntity | null = null;
   private pickedWeapons = new Set<FocusMode>();
+  private killstreakCount = 0;
+  private readonly killstreakTarget = 12;
+  private cataclysmDrops: Array<{ group: THREE.Group; pos: THREE.Vector3; age: number }> = [];
+  private cataclysmDropCooldown = 0;
   private narratorCaption: NarratorCaption | null = null;
   private narratorTimer = 0;
   private narratorCooldown = 0;
@@ -780,17 +792,23 @@ export class EmberEngine {
     }
 
     // Shared geometries
-    this.projGeo = new THREE.OctahedronGeometry(0.22, 0);
-    this.spireGeo = new THREE.ConeGeometry(0.16, 0.72, 5);
+    this.projGeo = new THREE.OctahedronGeometry(0.24, 0);
+    this.spireGeo = new THREE.ConeGeometry(0.16, 0.84, 6);
     this.spireGeo.rotateX(Math.PI / 2);
-    this.orbGeo = new THREE.IcosahedronGeometry(0.22, 1);
-    this.crownGeo = new THREE.TorusGeometry(0.24, 0.065, 6, 14);
-    this.lanceGeo = new THREE.ConeGeometry(0.14, 1.25, 6);
+    this.orbGeo = new THREE.IcosahedronGeometry(0.26, 1);
+    this.crownGeo = new THREE.TorusGeometry(0.26, 0.075, 6, 16);
+    this.lanceGeo = new THREE.ConeGeometry(0.15, 1.38, 6);
     this.lanceGeo.rotateX(Math.PI / 2);
+    this.crescentGeo = new THREE.TorusGeometry(0.56, 0.085, 6, 16, Math.PI * 0.92);
+    this.crescentGeo.rotateX(Math.PI / 2);
+    this.crescentGeo.rotateY(-Math.PI * 0.46);
+    this.bellWaveGeo = new THREE.TorusGeometry(0.46, 0.085, 6, 18);
+    this.boltGeo = new THREE.ConeGeometry(0.13, 1.45, 6);
+    this.boltGeo.rotateX(Math.PI / 2);
     this.gemGeo = new THREE.OctahedronGeometry(0.32, 0);
     this.waveGeo = new THREE.PlaneGeometry(2.0, 2.0);
     this.waveGeo.rotateX(-Math.PI / 2);
-    this.tracerGeo = new THREE.CylinderGeometry(0.018, 0.048, 1.0, 6, 1, true);
+    this.tracerGeo = new THREE.CylinderGeometry(0.032, 0.068, 1.0, 6, 1, true);
     this.tracerGeo.rotateX(Math.PI / 2);
     this.bloodDropGeo = new THREE.SphereGeometry(0.085, 6, 5);
     this.splatterDecalGeo = new THREE.PlaneGeometry(1, 1);
@@ -1392,14 +1410,13 @@ export class EmberEngine {
     }
     if (code === 'Space') this.jumpBufferTimer = ARENA_CONSTANTS.jumpBuffer;
     else if (code === 'ShiftLeft' || code === 'ShiftRight' || code === 'ControlLeft') this.triggerDash();
-    else if (code === 'KeyE') this.triggerDualAlt();
-    else if (code === 'KeyQ') this.triggerBell();
+    else if (code === 'KeyE') this.triggerWeaponMode2();
+    else if (code === 'KeyQ' || code === 'KeyV' || code === 'KeyC') this.triggerKillstreakSpecial();
     else if (code === 'KeyR') this.reloadWeapon();
     else if (code === 'KeyL') this.toggleFlashlight();
     else if (code === 'KeyT') this.pickupWeaponDrop();
     else if (code === 'KeyG') this.enterPortal();
     else if (code === 'KeyB' && this.altarTokens > 0) this.openBlackAltar(true);
-    else if (code === 'KeyV' || code === 'KeyC') this.triggerNova();
     else if (code === 'KeyF') this.triggerExecute();
     else if (code === 'KeyX') {
       this.settings = { ...this.settings, autoFire: !this.settings.autoFire };
@@ -1498,77 +1515,67 @@ export class EmberEngine {
     this.emitHud();
   }
 
-  triggerBell(): void {
-    if (this.phase !== 'playing' || this.bellCooldown > 0) return;
-    this.bellCooldown = 7.5;
-    this.bellPulse = 1.0;
-    this.shake = Math.max(this.shake, 0.28);
-    this.audio.playBell(0.42, 130.8);
-    this.spawnShockwave(this.playerPos, 0xe07c2e, 11.5, 0.62);
-    this.sanity = Math.min(100, this.sanity + 8);
-    let stunned = 0;
-    for (let i = this.enemies.length - 1; i >= 0; i--) {
-      const e = this.enemies[i];
-      const dist = e.pos.distanceTo(this.playerPos);
-      if (dist <= 11.5 + e.radius) {
-        const push = e.pos.clone().sub(this.playerPos);
-        push.y = 0;
-        const len = push.length() || 1;
-        push.divideScalar(len);
-        e.slowTimer = Math.max(e.slowTimer, ENEMY_INFO[e.kind].isBoss ? 1.5 : 3.2);
-        if (!ENEMY_INFO[e.kind].isBoss) {
-          e.pos.addScaledVector(push, 2.8);
-        }
-        stunned++;
-      }
+  triggerKillstreakSpecial(): void {
+    if (this.phase !== 'playing') return;
+    if (this.killstreakCount < this.killstreakTarget) {
+      const t = COPY[this.settings.lang];
+      this.showBanner(
+        this.settings.lang === 'pl'
+          ? `SERIA ZABÓJSTW ${this.killstreakCount}/${this.killstreakTarget}`
+          : `KILLSTREAK ${this.killstreakCount}/${this.killstreakTarget}`,
+        this.settings.lang === 'pl'
+          ? `Pokonaj jeszcze ${this.killstreakTarget - this.killstreakCount} wrogów, aby odblokować ${t.nova}`
+          : `Slay ${this.killstreakTarget - this.killstreakCount} more foes to unleash ${t.nova}`,
+        'cyan',
+        1.1
+      );
+      return;
     }
-    this.addStyle(stunned > 0 ? 12 : 4, 'bell');
-    this.showBanner(
-      this.settings.lang === 'pl' ? 'DZWON OTCHŁANI' : 'ABYSSAL BELL',
-      stunned > 0
-        ? this.settings.lang === 'pl'
-          ? `Ogłuszono: ${stunned} · +8 Poczytalności`
-          : `Stunned: ${stunned} · +8 Sanity`
-        : undefined,
-      'gold',
-      1.2
-    );
-    this.emitHud();
-  }
 
-  triggerNova(): void {
-    if (this.phase !== 'playing' || this.novaCharge < 100) return;
+    this.killstreakCount = 0;
     this.novaCharge = 0;
-    const novaDmgMult = 1 + (this.perks.novaforge ?? 0) * 0.4 + (this.skillTree.emberEdge ?? 0) * 0.06;
-    const novaRadius = 14.5;
-    this.shake = Math.max(this.shake, 0.36);
-    this.shakeCrit = Math.max(this.shakeCrit, 0.56);
-    this.critFovKick = Math.max(this.critFovKick, 3.0);
+    this.altCharge = 0;
+    const novaDmgMult = 1 + (this.perks.novaforge ?? 0) * 0.4 + (this.skillTree.emberEdge ?? 0) * 0.08 + this.weaponForgeLevel * 0.2;
+    const novaRadius = 15.5;
+    this.shake = Math.max(this.shake, 0.42);
+    this.shakeCrit = Math.max(this.shakeCrit, 0.62);
+    this.critFovKick = Math.max(this.critFovKick, 3.4);
     this.bellPulse = 1;
+    this.sanity = Math.min(100, this.sanity + 18);
+    this.hp = Math.min(this.maxHp, this.hp + 10);
+    if (this.deathsDoor && this.hp >= Math.max(12, Math.round(this.maxHp * 0.15))) {
+      this.exitDeathsDoor();
+    }
     this.audio.playExplosion(true);
-    this.audio.playBell(0.32, 196);
-    this.spawnShockwave(this.playerPos, 0xffd252, novaRadius, 0.58);
-    this.spawnShockwave(this.playerPos, 0x3ef0ff, novaRadius * 0.72, 0.44);
-    this.spawnCritShockwave(_vecA.set(this.playerPos.x, this.playerPos.y + 1.3, this.playerPos.z), 4.8, 0.42);
+    this.audio.playBell(0.42, 146.8);
+
+    const origin = this.camera.position.clone();
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+    origin.addScaledVector(forward, 0.72);
+    const activeColor = this.getActiveWeaponColor();
+
+    this.spawnShockwave(this.playerPos, 0xffd252, novaRadius, 0.6);
+    this.spawnShockwave(this.playerPos, activeColor, novaRadius * 0.76, 0.46);
+    this.spawnCritShockwave(_vecA.set(this.playerPos.x, this.playerPos.y + 1.3, this.playerPos.z), 5.2, 0.44);
     this.spawnExplosionFX(
       _vecA.set(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z),
-      0xffb83c,
-      novaRadius * 0.48,
-      1.65,
+      activeColor,
+      novaRadius * 0.52,
+      1.75,
       0xffc88a
     );
-    this.pulseImpactLight(this.playerPos, 0xffd252, 11.5, 30, 14);
+    this.pulseImpactLight(this.playerPos, 0xffd252, 12.5, 32, 14);
 
     // Clear enemy projectiles inside blast radius
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       if (!p.fromPlayer && p.pos.distanceTo(this.playerPos) <= novaRadius) {
-        this.spawnSparks(p.pos, 0x3ef0ff, 5);
+        this.spawnSparks(p.pos, 0x3ef0ff, 6);
         this.removeProjectile(i);
       }
     }
 
-    // Damage & knock back nearby enemies
+    // Heavy shockwave blast + stun + pushback
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       const dist = e.pos.distanceTo(this.playerPos);
@@ -1578,28 +1585,44 @@ export class EmberEngine {
         const len = push.length() || 1;
         push.divideScalar(len);
         if (!ENEMY_INFO[e.kind].isBoss) {
-          e.pos.addScaledVector(push, 5.2);
-          e.slowTimer = Math.max(e.slowTimer, 2.5);
+          e.pos.addScaledVector(push, 5.8);
+          e.slowTimer = Math.max(e.slowTimer, 3.6);
         }
-        this.damageEnemy(i, 8.5 * novaDmgMult, true, false, false, e.pos, push);
+        e.burnTimer = Math.max(e.burnTimer, 3.5);
+        e.burnDps = Math.max(e.burnDps, 2.0 * novaDmgMult);
+        this.damageEnemy(i, 9.5 * novaDmgMult, true, false, false, e.pos, push);
       }
     }
-    this.addStyle(22, 'nova');
-    if (this.tryTriggerSynergy('heartStorm')) {
-      const origin = this.playerPos.clone().add(new THREE.Vector3(0, 1.3, 0));
-      for (let b = 0; b < 4; b++) {
-        const a = (b / 4) * Math.PI * 2 + this.yaw;
-        const dir = new THREE.Vector3(Math.cos(a), 0.15, Math.sin(a)).normalize();
-        this.spawnProjectile(origin, dir, 38, 5.2 * novaDmgMult, true, true, 0.3, 0, 1, 0x46efff, 1.2);
-      }
+
+    // Ring of 8 seeking astral star bolts themed to current weapon
+    const boltOrigin = this.playerPos.clone().add(new THREE.Vector3(0, 1.35, 0));
+    for (let b = 0; b < 8; b++) {
+      const a = (b / 8) * Math.PI * 2 + this.yaw;
+      const dir = new THREE.Vector3(Math.cos(a), 0.14, Math.sin(a)).normalize();
+      this.spawnProjectile(boltOrigin, dir, 36, 5.6 * novaDmgMult, true, true, 0.34, 2.0, 2, activeColor, 1.35, true, this.focusMode, 2.0, true);
     }
+
+    this.addStyle(32, 'nova');
     if (this.tryTriggerSynergy('clockJudgment')) {
-      this.chronoRemaining = Math.max(this.chronoRemaining, 3.2);
+      this.chronoRemaining = Math.max(this.chronoRemaining, 3.6);
       this.spawnShockwave(this.playerPos, 0x52ffa0, 12, 0.5);
     }
     this.sayNarrator('nova', 2, 'gold');
-    this.showBanner(COPY[this.settings.lang].nova, undefined, 'gold', 1.4);
+    this.showBanner(
+      this.settings.lang === 'pl' ? 'KATARZYS ZAĆMIENIA' : 'ECLIPSE CATHARSIS',
+      `${COPY[this.settings.lang].dualAltNames[this.focusMode]} · +18 ${COPY[this.settings.lang].sanity}`,
+      'gold',
+      1.8
+    );
     this.emitHud();
+  }
+
+  triggerBell(): void {
+    this.triggerKillstreakSpecial();
+  }
+
+  triggerNova(): void {
+    this.triggerKillstreakSpecial();
   }
 
   triggerExecute(): void {
@@ -1875,15 +1898,12 @@ export class EmberEngine {
 
   triggerWeaponMode2(): void {
     if (this.phase !== 'playing') return;
-    if (this.mode2Cooldown > 0) {
-      if (this.altCharge >= 35) this.triggerDualAlt();
-      return;
-    }
+    if (this.mode2Cooldown > 0) return;
     const mode = this.focusMode;
     const meta = FOCUS_META[mode];
     const evolved = this.isWeaponEvolved();
     const dropBonus = this.activeWeaponDrop && this.activeWeaponDrop.weapon === mode ? this.activeWeaponDrop.dmgMult : 1.0;
-    const cogBoost = this.amulets.includes('clockworkCog') ? 0.8 : 1.0;
+    const cogBoost = this.amulets.includes('clockworkCog') ? 0.82 : 1.0;
     this.mode2Cooldown = meta.mode2Cooldown * cogBoost;
     this.reloadingTimer = 0;
 
@@ -1892,17 +1912,18 @@ export class EmberEngine {
     origin.y -= 0.08;
     const muzzleWorld = _vecC;
     this.gauntlet.flare.getWorldPosition(muzzleWorld);
-    const dmg = meta.damage * this.bonusDmgMult * dropBonus * (evolved ? 1.25 : 1.0);
+    const dmg = meta.damage * this.bonusDmgMult * dropBonus * (evolved ? 1.28 : 1.0);
     const color = this.getActiveWeaponColor();
 
-    this.recoil = Math.min(0.28, this.recoil + 0.22);
+    this.recoil = Math.min(0.32, this.recoil + 0.24);
     this.muzzleFlash = 1;
-    this.shake = Math.max(this.shake, 0.24);
+    this.shake = Math.max(this.shake, 0.26);
+    this.critFovKick = Math.max(this.critFovKick, 1.5);
     this.audio.playShot(mode, true, evolved);
-    this.spawnSmokeBurst(muzzleWorld, color, 3, 0.72);
-    this.spawnSparks(muzzleWorld, color, 10, 1.15, baseDir);
-    this.spawnFireWisps(muzzleWorld, color, 4, 0.55, baseDir);
-    this.pulseImpactLight(muzzleWorld, color, 4.2, 14, 34);
+    this.spawnSmokeBurst(muzzleWorld, color, 4, 0.82);
+    this.spawnSparks(muzzleWorld, color, 12, 1.2, baseDir);
+    this.spawnFireWisps(muzzleWorld, color, 5, 0.62, baseDir);
+    this.pulseImpactLight(muzzleWorld, color, 4.8, 15, 34);
 
     if (mode === 'daggers') {
       const shots = Math.max(3, this.ammoMap.daggers);
@@ -1910,12 +1931,12 @@ export class EmberEngine {
       for (let i = 0; i < shots; i++) {
         const dir = baseDir.clone();
         _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-        dir.addScaledVector(_right, ((i / Math.max(1, shots - 1)) - 0.5) * 0.14);
+        dir.addScaledVector(_right, ((i / Math.max(1, shots - 1)) - 0.5) * 0.16);
         dir.y += (Math.random() - 0.5) * 0.04;
         dir.normalize();
-        this.spawnProjectile(origin, dir, 72, dmg * 0.92, true, false, 0.24, 0, 2, 0xf2e4c9, 1.35);
-        _vecB.copy(origin).addScaledVector(dir, 13);
-        this.spawnTracer(muzzleWorld, _vecB, 0xf2e4c9, 0.08, 0.9);
+        this.spawnProjectile(origin, dir, 58, dmg * 0.85, true, false, 0.26, 0, 2, 0xf2e4c9, 1.45, false, 'daggers', 1.8);
+        _vecB.copy(origin).addScaledVector(dir, 14);
+        this.spawnTracer(muzzleWorld, _vecB, 0xf2e4c9, 0.26, 1.25);
       }
       this.reloadWeapon();
     } else if (mode === 'lance') {
@@ -1923,66 +1944,77 @@ export class EmberEngine {
       for (let i = 0; i < 12; i++) {
         const dir = baseDir.clone();
         _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-        dir.addScaledVector(_right, (Math.random() - 0.5) * 0.32);
-        dir.y += (Math.random() - 0.5) * 0.18;
+        dir.addScaledVector(_right, (Math.random() - 0.5) * 0.36);
+        dir.y += (Math.random() - 0.5) * 0.2;
         dir.normalize();
-        this.spawnProjectile(origin, dir, 56, dmg * 1.15, true, false, 0.24, 0, 3, 0xcc1b24, 1.25, true);
+        this.spawnProjectile(origin, dir, 44, dmg * 1.15, true, false, 0.28, 0, 3, 0xcc1b24, 1.25, true, 'lance', 3.4);
       }
       if (this.ammoMap.lance <= 0) this.reloadWeapon();
     } else if (mode === 'scythe') {
       this.ammoMap.scythe = Math.max(0, this.ammoMap.scythe - 1);
-      this.spawnProjectile(origin, baseDir, 58, dmg * 2.1, true, false, 0.36, 4.0, 1, 0xcc1b24, 1.45, true);
-      _vecB.copy(origin).addScaledVector(baseDir, 15);
-      this.spawnTracer(muzzleWorld, _vecB, 0xcc1b24, 0.1, 1.4);
+      this.spawnProjectile(origin, baseDir, 50, dmg * 1.9, true, false, 0.38, 4.4, 2, 0xe6a14a, 1.45, true, 'scythe', 2.8);
+      _vecB.copy(origin).addScaledVector(baseDir, 18);
+      this.spawnTracer(muzzleWorld, _vecB, 0xe6a14a, 0.32, 1.6);
       if (this.ammoMap.scythe <= 0) this.reloadWeapon();
     } else if (mode === 'emberstar') {
       this.ammoMap.emberstar = Math.max(0, this.ammoMap.emberstar - 6);
-      this.flameLightTimer = Math.max(this.flameLightTimer, 3.0);
-      this.spawnProjectile(origin, baseDir, 28, dmg * 4.5, true, false, 0.56, 4.8, 1, 0xd47a28, 1.25);
+      this.flameLightTimer = Math.max(this.flameLightTimer, 3.2);
+      this.spawnProjectile(origin, baseDir, 24, dmg * 5.2, true, false, 0.58, 5.4, 1, 0xff7d30, 1.25, false, 'emberstar', 2.6);
       if (this.ammoMap.emberstar <= 0) this.reloadWeapon();
     } else if (mode === 'halberd') {
       // Halabarda Mode 2: 360-degree crimson whirlwind cleave + heavy stagger
       this.ammoMap.halberd = Math.max(0, this.ammoMap.halberd - 2);
-      const cleaveR = 7.4;
-      this.spawnShockwave(this.playerPos, 0xcc1b24, cleaveR, 0.44);
+      const cleaveR = 8.2;
+      this.spawnShockwave(this.playerPos, 0xe0323a, cleaveR, 0.48);
       for (let k = this.enemies.length - 1; k >= 0; k--) {
         const foe = this.enemies[k];
         if (foe.pos.distanceTo(this.playerPos) <= cleaveR + foe.radius) {
-          foe.slowTimer = Math.max(foe.slowTimer, 2.4);
-          foe.bleedTimer = Math.max(foe.bleedTimer, 4.0);
-          foe.bleedDps = Math.max(foe.bleedDps, 2.1 * this.bonusDmgMult);
-          this.damageEnemy(k, dmg * 1.45, true, false, false, foe.pos);
+          foe.slowTimer = Math.max(foe.slowTimer, 2.8);
+          foe.bleedTimer = Math.max(foe.bleedTimer, 4.5);
+          foe.bleedDps = Math.max(foe.bleedDps, 2.2 * this.bonusDmgMult);
+          const push = foe.pos.clone().sub(this.playerPos).setY(0).normalize();
+          this.damageEnemy(k, dmg * 1.4, true, false, false, foe.pos, push, 4.2);
         }
       }
       if (this.ammoMap.halberd <= 0) this.reloadWeapon();
     } else if (mode === 'mercurypistol') {
-      // Dwa Pistolety Mode 2: 10-round rapid quicksilver spread salvo
-      const salvo = Math.min(10, Math.max(4, this.ammoMap.mercurypistol));
+      // Dwa Pistolety Mode 2: 8-bolt sweeping quicksilver cross-barrage
+      const salvo = Math.min(8, Math.max(4, this.ammoMap.mercurypistol));
       this.ammoMap.mercurypistol = Math.max(0, this.ammoMap.mercurypistol - salvo);
+      _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
       for (let i = 0; i < salvo; i++) {
         const dir = baseDir.clone();
-        _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-        dir.addScaledVector(_right, ((i / Math.max(1, salvo - 1)) - 0.5) * 0.22);
-        dir.y += (Math.random() - 0.5) * 0.06;
+        const frac = (i / Math.max(1, salvo - 1)) - 0.5;
+        dir.addScaledVector(_right, frac * 0.24);
+        dir.y += (Math.random() - 0.5) * 0.05;
         dir.normalize();
-        this.spawnProjectile(origin, dir, 78, dmg * 0.95, true, false, 0.2, 0, 2, 0xa9d5e6, 1.32);
-        _vecB.copy(origin).addScaledVector(dir, 14);
-        this.spawnTracer(muzzleWorld, _vecB, 0x9ec9d8, 0.08, 0.85);
+        const sideOrigin = origin.clone().addScaledVector(_right, i % 2 === 0 ? -0.24 : 0.24);
+        this.spawnProjectile(sideOrigin, dir, 52, dmg * 1.05, true, false, 0.24, 0, 2, 0x88dcf2, 1.35, true, 'mercurypistol', 1.2);
+        _vecB.copy(sideOrigin).addScaledVector(dir, 14);
+        this.spawnTracer(muzzleWorld, _vecB, 0x88dcf2, 0.25, 1.15);
       }
       if (this.ammoMap.mercurypistol <= 0) this.reloadWeapon();
     } else if (mode === 'plaguebell') {
-      // Dzwon Zarazy Mode 2: Sacred Dread Toll shockwave + toxic wave
+      // Dzwon Zarazy Mode 2: Sacred Dread Toll shockwave + clears enemy bolts
       this.ammoMap.plaguebell = Math.max(0, this.ammoMap.plaguebell - 2);
       this.bellPulse = 1;
-      this.audio.playBell(0.34, 130.8);
-      this.spawnShockwave(this.playerPos, 0x4ba870, 12.5, 0.56);
+      this.audio.playBell(0.36, 130.8);
+      this.spawnShockwave(this.playerPos, 0x56d184, 13.5, 0.58);
+      for (let pIdx = this.projectiles.length - 1; pIdx >= 0; pIdx--) {
+        const pr = this.projectiles[pIdx];
+        if (!pr.fromPlayer && pr.pos.distanceTo(this.playerPos) <= 13.5) {
+          this.spawnSparks(pr.pos, 0x56d184, 6);
+          this.removeProjectile(pIdx);
+        }
+      }
       for (let k = this.enemies.length - 1; k >= 0; k--) {
         const foe = this.enemies[k];
-        if (foe.pos.distanceTo(this.playerPos) <= 12.5 + foe.radius) {
-          foe.slowTimer = Math.max(foe.slowTimer, 3.8);
-          foe.burnTimer = Math.max(foe.burnTimer, 4.0);
-          foe.burnDps = Math.max(foe.burnDps, 1.95 * this.bonusDmgMult);
-          this.damageEnemy(k, dmg * 1.55, false, false, false, foe.pos);
+        if (foe.pos.distanceTo(this.playerPos) <= 13.5 + foe.radius) {
+          foe.slowTimer = Math.max(foe.slowTimer, 4.2);
+          foe.burnTimer = Math.max(foe.burnTimer, 4.4);
+          foe.burnDps = Math.max(foe.burnDps, 2.1 * this.bonusDmgMult);
+          const push = foe.pos.clone().sub(this.playerPos).setY(0).normalize();
+          this.damageEnemy(k, dmg * 1.35, false, false, false, foe.pos, push, 3.2);
         }
       }
       if (this.ammoMap.plaguebell <= 0) this.reloadWeapon();
@@ -2004,9 +2036,9 @@ export class EmberEngine {
         tickTimer: 0.25,
         damage: dmg * 1.45,
       });
-      this.spawnShockwave(targetPos, 0x2e8f7b, 5.5, 0.48);
+      this.spawnShockwave(targetPos, 0x35c9a8, 5.5, 0.48);
     }
-    this.addStyle(16, 'mode2');
+    this.addStyle(18, 'mode2');
     this.emitHud();
   }
 
@@ -2180,6 +2212,10 @@ export class EmberEngine {
   }
 
   triggerDualAlt(): void {
+    this.triggerKillstreakSpecial();
+  }
+
+  private unusedOldDualAlt(): void {
     if (this.phase !== 'playing') return;
     const minCost = Math.max(30, 40 - this.weaponForgeLevel * 3);
     let firedSomething = false;
@@ -2656,6 +2692,8 @@ export class EmberEngine {
     this.nearWeaponDrop = null;
     this.pickedWeapons.clear();
     this.weaponDropTimer = 18;
+    this.killstreakCount = 0;
+    this.cataclysmDropCooldown = 0;
     this.portalActive = false;
     this.nearPortal = false;
     this.secretFound = false;
@@ -2691,6 +2729,7 @@ export class EmberEngine {
     this.altarTokens = 5;
     this.altCharge = 100;
     this.novaCharge = 100;
+    this.killstreakCount = this.killstreakTarget;
     this.weaponForgeLevel = 0;
     this.cursedRelics = 0;
     this.transmutedCount = 0;
@@ -2828,7 +2867,8 @@ export class EmberEngine {
     this.gravityRemaining = 0;
     this.bloodfuryRemaining = 0;
     this.chronoRemaining = 0;
-    this.novaCharge = 25;
+    this.novaCharge = 0;
+    this.killstreakCount = 0;
     this.level = config.startWave >= 5 ? 3 : config.startWave >= 3 ? 2 : 1;
     this.gems = this.level === 3 ? ARENA_CONSTANTS.tier3Gems : this.level === 2 ? ARENA_CONSTANTS.tier2Gems : 0;
     this.charges = this.level >= 3 ? 6 : 0;
@@ -2977,6 +3017,10 @@ export class EmberEngine {
     this.bloodfuryRemaining = 0;
     this.chronoRemaining = 0;
     this.novaCharge = saved.novaCharge;
+    this.killstreakCount = Math.min(
+      this.killstreakTarget,
+      Math.round((saved.novaCharge / 100) * this.killstreakTarget)
+    );
     this.level = saved.level;
     this.gems = saved.gems;
     this.charges = saved.charges;
@@ -3322,6 +3366,16 @@ export class EmberEngine {
     }
     this.weaponDrops = [];
     this.nearWeaponDrop = null;
+    for (const cd of this.cataclysmDrops) {
+      this.scene.remove(cd.group);
+      cd.group.traverse((obj) => {
+        if (obj instanceof THREE.Mesh) {
+          obj.geometry.dispose();
+          (obj.material as THREE.Material).dispose();
+        }
+      });
+    }
+    this.cataclysmDrops = [];
     this.popups = [];
     this.impactLightIntensity = 0;
     for (const slot of this.impactLights) {
@@ -3674,7 +3728,7 @@ export class EmberEngine {
       cw.group.lookAt(this.camera.position);
     }
 
-    // Kinetic weapon tracer streaks
+    // Kinetic weapon tracer streaks & persistent air ribbons
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       const tr = this.tracers[i];
       tr.life += dt;
@@ -3687,8 +3741,9 @@ export class EmberEngine {
       }
       const t = tr.life / tr.maxLife;
       const mat = tr.mesh.material as THREE.MeshBasicMaterial;
-      mat.opacity = Math.pow(1 - t, 1.5) * 0.85;
-      const shrink = 1 - t * 0.65;
+      mat.opacity = Math.pow(1 - t, 1.35) * 0.9;
+      const baseTh = (tr.mesh.userData.baseThickness as number | undefined) ?? 1.0;
+      const shrink = baseTh * (1 - t * 0.55);
       tr.mesh.scale.set(shrink, shrink, tr.mesh.scale.z);
     }
 
@@ -4006,9 +4061,11 @@ export class EmberEngine {
       this.fireWeapon();
     }
 
+    if (this.cataclysmDropCooldown > 0) this.cataclysmDropCooldown = Math.max(0, this.cataclysmDropCooldown - dt);
     this.updateGauntlet(dt, firing);
     this.updateSanityAndLantern(dt);
     this.updateWeaponDrops(dt);
+    this.updateCataclysmDrops(dt);
     this.updateExecuteTarget();
     this.updateSpawnDirector(dt);
     this.updateEnemies(dt);
@@ -4448,18 +4505,33 @@ export class EmberEngine {
     const evolved = this.isWeaponEvolved();
     const hero = HERO_META[this.runConfig.hero];
     const mod = this.armory.mods[this.focusMode] ?? 'a';
-    const pactRate = this.runConfig.pact === 'whisper' ? 0.72 : 1.0;
+    const pactRate = this.runConfig.pact === 'whisper' ? 0.82 : 1.0;
     const pactDmg = this.runConfig.pact === 'blood' ? 1.3 : this.runConfig.pact === 'shadow' ? 0.8 : 1.0;
-    const quickMult = Math.pow(0.84, this.perks.quickfire ?? 0) * (this.amulets.includes('clockworkCog') ? 0.85 : 1.0);
-    const levelRateBoost = this.level >= 4 && this.focusMode === 'daggers' ? 0.72 : 1.0;
-    const overdriveRate = this.combo >= 10 ? 0.86 : 1.0;
-    const modRate = this.focusMode === 'stormorb' && mod === 'b' ? 0.78 : 1.0;
+    const quickMult = Math.max(
+      0.72,
+      Math.pow(0.88, this.perks.quickfire ?? 0) * (this.amulets.includes('clockworkCog') ? 0.88 : 1.0)
+    );
+    const overdriveRate = this.combo >= 10 ? 0.9 : 1.0;
+    const modRate = this.focusMode === 'stormorb' && mod === 'b' ? 0.86 : 1.0;
     const dropRate = (this.activeWeaponDrop && this.activeWeaponDrop.weapon === this.focusMode)
-      ? this.activeWeaponDrop.rateMult
+      ? Math.max(0.75, this.activeWeaponDrop.rateMult)
       : 1.0;
-    this.fireCooldown = meta.interval * quickMult * pactRate * levelRateBoost * overdriveRate * modRate * dropRate;
-    this.quietTimer = 0.2;
-    this.recoil = Math.min(0.24, this.recoil + (this.focusMode === 'daggers' || this.focusMode === 'mercurypistol' ? 0.065 : this.focusMode === 'stormorb' || this.focusMode === 'halberd' ? 0.2 : 0.14));
+    this.fireCooldown = meta.interval * quickMult * pactRate * overdriveRate * modRate * dropRate;
+    this.quietTimer = 0.22;
+
+    const recoilKick =
+      this.focusMode === 'emberstar'
+        ? 0.055
+        : this.focusMode === 'mercurypistol'
+          ? 0.12
+          : this.focusMode === 'lance' || this.focusMode === 'scythe' || this.focusMode === 'halberd'
+            ? 0.24
+            : 0.18;
+    this.recoil = Math.min(0.32, this.recoil + recoilKick);
+    if (this.focusMode !== 'emberstar') {
+      this.shake = Math.max(this.shake, this.focusMode === 'lance' || this.focusMode === 'scythe' ? 0.13 : 0.075);
+      this.critFovKick = Math.max(this.critFovKick, this.focusMode === 'lance' || this.focusMode === 'halberd' ? 1.35 : 0.65);
+    }
     this.muzzleFlash = 1.0;
     this.muzzleSpin = Math.random() * Math.PI * 2;
     this.shotParity++;
@@ -4469,7 +4541,7 @@ export class EmberEngine {
     }
 
     if (this.focusMode === 'halberd') {
-      this.slashRibbonTimer = 0.22;
+      this.slashRibbonTimer = 0.26;
       this.audio.playSlash();
     } else {
       this.audio.playShot(this.focusMode, false, evolved);
@@ -4517,11 +4589,11 @@ export class EmberEngine {
     const dropDmg = (this.activeWeaponDrop && this.activeWeaponDrop.weapon === this.focusMode)
       ? this.activeWeaponDrop.dmgMult
       : 1.0;
-    const dmg = meta.damage * focusDmgMult * pactDmg * mindDmgMult * this.bonusDmgMult * dropDmg * (evolved ? 1.24 : 1.0);
+    const dmg = meta.damage * focusDmgMult * pactDmg * mindDmgMult * this.bonusDmgMult * dropDmg * (evolved ? 1.26 : 1.0);
     const spreadTight = Math.pow(0.75, this.perks.focus ?? 0);
     const extraEcho = (this.perks.echo ?? 0) > 0 && this.shotParity % 2 === 0 ? this.perks.echo! : 0;
     let totalCount = meta.count + extraEcho;
-    if (this.focusMode === 'lance' && mod === 'b') totalCount += 1;
+    if (this.focusMode === 'lance' && mod === 'b') totalCount += 2;
     if (this.focusMode === 'scythe' && mod === 'a') totalCount += 1;
     if (this.focusMode === 'emberstar' && mod === 'a') totalCount += 1;
 
@@ -4533,33 +4605,41 @@ export class EmberEngine {
 
     const fanSpread =
       this.focusMode === 'scythe'
-        ? mod === 'a' ? 0.24 : 0.14
+        ? mod === 'a' ? 0.08 : 0.025
         : this.focusMode === 'emberstar'
-          ? 0.24
+          ? 0.22
           : this.focusMode === 'lance'
-            ? 0.22
+            ? 0.26
             : this.focusMode === 'halberd'
-              ? 0.34
+              ? 0.2
               : this.focusMode === 'mercurypistol'
-                ? 0.06 * spreadTight
+                ? 0.05 * spreadTight
                 : this.focusMode === 'plaguebell'
-                  ? 0.28
+                  ? 0.14
                   : this.focusMode === 'daggers'
-                    ? 0.025 * spreadTight
-                    : 0.08 * spreadTight;
+                    ? 0.015 * spreadTight
+                    : 0.12 * spreadTight;
 
     const boltColor = this.getActiveWeaponColor();
     const isGuided = this.focusMode === 'stormorb';
+    const isChain = this.focusMode === 'stormorb';
+    _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
     for (let i = 0; i < totalCount; i++) {
       const dir = baseDir.clone();
-      if (totalCount > 1) {
+      const shotOrigin = origin.clone();
+
+      if (this.focusMode === 'mercurypistol') {
+        const side = i % 2 === 0 ? -0.24 : 0.24;
+        shotOrigin.addScaledVector(_right, side);
+        dir.addScaledVector(_right, (Math.random() - 0.5) * fanSpread);
+      } else if (totalCount > 1) {
         const t = i / (totalCount - 1) - 0.5;
-        _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
         dir.addScaledVector(_right, t * fanSpread);
-        if (this.focusMode === 'emberstar' || this.focusMode === 'lance' || this.focusMode === 'plaguebell') dir.y += (Math.random() - 0.5) * 0.08;
+        if (this.focusMode === 'emberstar' || this.focusMode === 'lance' || this.focusMode === 'plaguebell') {
+          dir.y += (Math.random() - 0.5) * 0.09;
+        }
       } else {
-        _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
         dir.addScaledVector(_right, (Math.random() - 0.5) * fanSpread);
         dir.y += (Math.random() - 0.5) * fanSpread;
       }
@@ -4567,34 +4647,69 @@ export class EmberEngine {
 
       const speed =
         meta.speed *
-        (this.focusMode === 'daggers' && mod === 'b' ? 1.2 : this.focusMode === 'stormorb' && mod === 'b' ? 1.25 : 1.0);
+        (this.focusMode === 'scythe' && mod === 'a'
+          ? 1.15
+          : this.focusMode === 'stormorb' && mod === 'b'
+            ? 1.18
+            : 1.0);
       const pierce =
         this.focusMode === 'scythe'
-          ? 4
-          : this.focusMode === 'lance' || this.focusMode === 'halberd'
-            ? 3
-            : this.focusMode === 'mercurypistol' && mod === 'a'
+          ? 5
+          : this.focusMode === 'halberd'
+            ? 4
+            : this.focusMode === 'lance'
               ? 2
-              : this.focusMode === 'daggers' && mod === 'b'
+              : this.focusMode === 'mercurypistol' && mod === 'a'
                 ? 2
-                : 1;
+                : this.focusMode === 'daggers' && mod === 'b'
+                  ? 2
+                  : 1;
       const splash =
-        this.focusMode === 'emberstar' && mod === 'b'
-          ? 1.9 * hero.aoeMult
-          : this.focusMode === 'plaguebell'
-            ? 2.6 * hero.aoeMult
+        this.focusMode === 'plaguebell'
+          ? 3.4 * hero.aoeMult
+          : this.focusMode === 'emberstar' && mod === 'b'
+            ? 2.2 * hero.aoeMult
             : 0;
       const radius =
-        this.focusMode === 'stormorb' || this.focusMode === 'halberd'
-          ? 0.34
-          : this.focusMode === 'scythe' || this.focusMode === 'plaguebell'
-            ? 0.32
-            : 0.24;
-      const critBonus = this.focusMode === 'daggers' && mod === 'a' ? 1.22 : 1.0;
-      const chillOnHit = (this.focusMode === 'scythe' && mod === 'b') || this.focusMode === 'plaguebell';
+        this.focusMode === 'halberd'
+          ? 0.62
+          : this.focusMode === 'plaguebell'
+            ? 0.48
+            : this.focusMode === 'stormorb'
+              ? 0.36
+              : this.focusMode === 'scythe'
+                ? 0.32
+                : this.focusMode === 'emberstar'
+                  ? 0.28
+                  : 0.26;
+      const critBonus =
+        this.focusMode === 'daggers'
+          ? mod === 'a'
+            ? 1.58
+            : 1.4
+          : this.focusMode === 'scythe'
+            ? 1.25
+            : 1.0;
+      const chillOnHit =
+        this.focusMode === 'mercurypistol' ||
+        this.focusMode === 'plaguebell' ||
+        this.focusMode === 'lance' ||
+        (this.focusMode === 'scythe' && mod === 'b');
+      const knockback =
+        this.focusMode === 'lance'
+          ? 2.8
+          : this.focusMode === 'halberd'
+            ? 3.2
+            : this.focusMode === 'scythe'
+              ? 2.2
+              : this.focusMode === 'daggers'
+                ? 1.6
+                : this.focusMode === 'plaguebell'
+                  ? 1.8
+                  : 0.6;
 
       this.spawnProjectile(
-        origin,
+        shotOrigin,
         dir,
         speed,
         dmg,
@@ -4605,17 +4720,27 @@ export class EmberEngine {
         pierce,
         boltColor,
         critBonus,
-        chillOnHit
+        chillOnHit,
+        this.focusMode,
+        knockback,
+        isChain
       );
 
-      const tracerLen = this.focusMode === 'scythe' ? 16 : this.focusMode === 'daggers' || this.focusMode === 'mercurypistol' ? 12 : this.focusMode === 'halberd' ? 8 : 9.5;
-      _vecB.copy(origin).addScaledVector(dir, tracerLen);
+      const tracerLen =
+        this.focusMode === 'scythe'
+          ? 16
+          : this.focusMode === 'daggers' || this.focusMode === 'mercurypistol'
+            ? 13
+            : this.focusMode === 'halberd'
+              ? 10
+              : 8.5;
+      _vecB.copy(shotOrigin).addScaledVector(dir, tracerLen);
       this.spawnTracer(
         muzzleWorld,
         _vecB,
         boltColor,
-        this.focusMode === 'lance' || this.focusMode === 'halberd' ? 0.08 : 0.062,
-        this.focusMode === 'scythe' ? 1.35 : 0.9
+        this.focusMode === 'emberstar' ? 0.16 : 0.28,
+        this.focusMode === 'scythe' || this.focusMode === 'halberd' ? 1.55 : this.focusMode === 'lance' ? 1.35 : 1.1
       );
     }
 
@@ -4624,26 +4749,26 @@ export class EmberEngine {
     }
 
     // Muzzle barrel directional sparks, flame wisps & gunsmoke on heavy weapons
-    this.spawnSparks(muzzleWorld, boltColor, this.focusMode === 'stormorb' ? 8 : this.focusMode === 'lance' ? 9 : 4, 1.05, baseDir);
-    if (this.focusMode === 'emberstar' || this.focusMode === 'lance' || this.focusMode === 'daggers') {
-      this.spawnFireWisps(muzzleWorld, boltColor, this.focusMode === 'emberstar' ? 3 : 1, this.focusMode === 'emberstar' ? 0.55 : 0.32, baseDir);
+    this.spawnSparks(muzzleWorld, boltColor, this.focusMode === 'lance' ? 11 : this.focusMode === 'stormorb' ? 8 : 5, 1.1, baseDir);
+    if (this.focusMode === 'emberstar' || this.focusMode === 'lance' || this.focusMode === 'daggers' || this.focusMode === 'scythe') {
+      this.spawnFireWisps(muzzleWorld, boltColor, this.focusMode === 'emberstar' ? 3 : 2, this.focusMode === 'emberstar' ? 0.55 : 0.4, baseDir);
     }
-    if (this.focusMode === 'stormorb' || this.focusMode === 'lance' || this.focusMode === 'emberstar') {
-      this.spawnSmokeBurst(muzzleWorld, boltColor, 2, 0.52);
+    if (this.focusMode !== 'mercurypistol') {
+      this.spawnSmokeBurst(muzzleWorld, this.focusMode === 'daggers' || this.focusMode === 'lance' ? 0x6a635c : boltColor, this.focusMode === 'lance' ? 4 : 2, 0.65);
     }
-    this.pulseImpactLight(muzzleWorld, boltColor, this.focusMode === 'lance' ? 4.4 : 2.6, 12, 38);
+    this.pulseImpactLight(muzzleWorld, boltColor, this.focusMode === 'lance' ? 5.2 : 3.2, 13, 36);
 
     // Tempest perk: chance to launch an extra seeking lightning bolt
     const tempestRank = this.perks.tempest ?? 0;
     if (tempestRank > 0 && Math.random() < Math.min(0.65, tempestRank * 0.12)) {
-      this.spawnProjectile(origin, baseDir, 42, dmg * 0.9, true, true, 0.28, 0, 1, 0x46efff);
+      this.spawnProjectile(origin, baseDir, 38, dmg * 0.85, true, true, 0.3, 0, 1, 0x46efff, 1.0, false, 'stormorb', 0.8, true);
     }
     // Synergy: echoExecutioner (every 4th volley) & fireTrinity (every 6th volley)
     if (this.shotParity % 4 === 0 && this.tryTriggerSynergy('echoExecutioner')) {
-      this.spawnProjectile(origin, baseDir, 46, dmg * 1.15, true, true, 0.26, 0, 1, 0xffd166, 1.5);
+      this.spawnProjectile(origin, baseDir, 44, dmg * 1.15, true, true, 0.28, 0, 1, 0xffd166, 1.5, false, this.focusMode, 1.4, false);
     }
     if (this.shotParity % 6 === 0 && this.tryTriggerSynergy('fireTrinity')) {
-      this.spawnProjectile(origin, baseDir, 68, dmg * 1.75, true, false, 0.34, 1.8, 5, 0xffe074, 1.65);
+      this.spawnProjectile(origin, baseDir, 54, dmg * 1.6, true, false, 0.36, 2.0, 5, 0xffe074, 1.65, false, this.focusMode, 2.4, false);
     }
   }
 
@@ -4659,16 +4784,34 @@ export class EmberEngine {
     pierce: number,
     color: number,
     critBonus = 1.0,
-    chillOnHit = false
+    chillOnHit = false,
+    weaponKind?: FocusMode,
+    knockback = 0.8,
+    chainArc = false
   ): void {
-    const isLance = fromPlayer && !guided && this.focusMode === 'lance';
+    const kind = fromPlayer ? (weaponKind ?? this.focusMode) : undefined;
     let geo: THREE.BufferGeometry = this.projGeo;
-    if (isLance) {
+    if (!fromPlayer) {
+      geo = this.orbGeo;
+    } else if (kind === 'halberd') {
+      geo = this.crescentGeo;
+    } else if (kind === 'plaguebell') {
+      geo = this.bellWaveGeo;
+    } else if (kind === 'scythe') {
+      geo = this.boltGeo;
+    } else if (kind === 'lance') {
       geo = this.lanceGeo;
-    } else if (fromPlayer) {
+    } else if (kind === 'emberstar') {
+      geo = this.orbGeo;
+    } else if (kind === 'mercurypistol') {
+      geo = this.spireGeo;
+    } else if (kind === 'stormorb') {
+      geo = this.projGeo;
+    } else {
       if (this.armory.sigil === 'spire') geo = this.spireGeo;
       else if (this.armory.sigil === 'orb') geo = this.orbGeo;
       else if (this.armory.sigil === 'crown') geo = this.crownGeo;
+      else geo = this.spireGeo;
     }
 
     let pooled = this.projPool.pop();
@@ -4683,7 +4826,7 @@ export class EmberEngine {
           map: this.tex.emberSprite,
           color,
           transparent: true,
-          opacity: 0.92,
+          opacity: 0.95,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
@@ -4695,23 +4838,32 @@ export class EmberEngine {
       (pooled.core.material as THREE.MeshBasicMaterial).color.setHex(fromPlayer ? 0xfff5dc : color);
       const hMat = pooled.halo.material as THREE.SpriteMaterial;
       hMat.color.setHex(color);
-      hMat.opacity = fromPlayer ? 0.95 : 0.85;
+      hMat.opacity = fromPlayer ? 0.98 : 0.9;
       pooled.group.visible = true;
     }
 
     const { group, core, halo } = pooled;
-    (core.material as THREE.MeshBasicMaterial).color.setHex(fromPlayer ? 0xfff5dc : color);
+    (core.material as THREE.MeshBasicMaterial).color.setHex(fromPlayer ? (kind === 'halberd' || kind === 'plaguebell' ? color : 0xfff5dc) : color);
     group.position.copy(origin);
     core.rotation.set(0, 0, 0);
-    const spin = fromPlayer && !isLance && (this.armory.sigil === 'crown' || this.armory.sigil === 'shard');
-    const baseScale = Math.max(0.68, radius * 3.6);
-    if (isLance || (fromPlayer && this.armory.sigil === 'spire')) {
-      core.scale.set(0.85, 0.85, isLance ? 1.55 : 1.0);
+    const spin =
+      fromPlayer &&
+      kind !== 'lance' &&
+      kind !== 'scythe' &&
+      kind !== 'mercurypistol' &&
+      kind !== 'plaguebell';
+    const baseScale = Math.max(0.85, radius * 3.8);
+    if (kind === 'lance' || kind === 'scythe' || kind === 'mercurypistol' || kind === 'halberd' || kind === 'plaguebell') {
+      if (kind === 'halberd') core.scale.set(1.35, 1.35, 1.35);
+      else if (kind === 'plaguebell') core.scale.set(0.9, 0.9, 0.9);
+      else if (kind === 'scythe') core.scale.set(1.1, 1.1, 1.65);
+      else if (kind === 'lance') core.scale.set(0.95, 0.95, 1.45);
+      else core.scale.set(0.9, 0.9, 1.25);
       group.lookAt(_vecB.copy(origin).add(dir));
     } else {
-      core.scale.setScalar(baseScale * 0.72);
+      core.scale.setScalar(baseScale * 0.85);
     }
-    const haloScale = Math.max(0.95, radius * 4.9) * (isLance ? 1.15 : 1.0);
+    const haloScale = Math.max(1.25, radius * 5.6) * (kind === 'halberd' || kind === 'plaguebell' ? 1.35 : 1.0);
     halo.scale.set(haloScale, haloScale, 1);
     this.scene.add(group);
 
@@ -4720,9 +4872,11 @@ export class EmberEngine {
       core,
       halo,
       pos: origin.clone(),
+      prevPos: origin.clone(),
+      trailAnchor: origin.clone(),
       vel: dir.clone().multiplyScalar(speed),
       life: 0,
-      maxLife: fromPlayer ? 2.4 : 4.2,
+      maxLife: fromPlayer ? 2.8 : 4.2,
       fromPlayer,
       guided,
       damage,
@@ -4734,6 +4888,9 @@ export class EmberEngine {
       hitIds: new Set(),
       color,
       spin,
+      weaponKind: kind,
+      knockback,
+      chainArc,
     });
   }
 
@@ -4741,19 +4898,20 @@ export class EmberEngine {
     start: THREE.Vector3,
     end: THREE.Vector3,
     color: number,
-    maxLife = 0.075,
+    maxLife = 0.24,
     thickness = 1.0
   ): void {
-    if (this.tracers.length > 26) return;
+    const cap = Math.round(160 * this.fxBudgetMult());
+    if (this.tracers.length >= cap) return;
     _vecA.subVectors(end, start);
     const dist = _vecA.length();
-    if (dist < 0.25) return;
+    if (dist < 0.22) return;
 
     let mesh = this.tracerPool.pop();
     if (mesh) {
       const mat = mesh.material as THREE.MeshBasicMaterial;
       mat.color.setHex(color);
-      mat.opacity = 0.88;
+      mat.opacity = 0.9;
       mesh.visible = true;
     } else {
       mesh = new THREE.Mesh(
@@ -4761,7 +4919,7 @@ export class EmberEngine {
         new THREE.MeshBasicMaterial({
           color,
           transparent: true,
-          opacity: 0.88,
+          opacity: 0.9,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           side: THREE.DoubleSide,
@@ -4770,6 +4928,7 @@ export class EmberEngine {
     }
     mesh.position.copy(start).addScaledVector(_vecA, 0.5);
     mesh.lookAt(end);
+    mesh.userData.baseThickness = thickness;
     mesh.scale.set(thickness, thickness, dist);
     this.scene.add(mesh);
     this.tracers.push({ mesh, life: 0, maxLife });
@@ -6039,11 +6198,48 @@ export class EmberEngine {
       }
 
       const projDt = !p.fromPlayer && this.chronoRemaining > 0 ? dt * 0.5 : dt;
+      p.prevPos.copy(p.pos);
       p.pos.addScaledVector(p.vel, projDt);
       p.group.position.copy(p.pos);
-      if (p.spin) {
+      if (p.weaponKind === 'plaguebell') {
+        const expand = 0.9 + Math.min(2.6, p.life * 2.1);
+        p.core.scale.setScalar(expand);
+        p.halo.scale.setScalar(Math.max(1.6, expand * 2.4));
+      } else if (p.weaponKind === 'halberd') {
+        p.core.rotation.z += dt * 4.5;
+      } else if (p.spin) {
         p.core.rotation.x += dt * 9;
         p.core.rotation.y += dt * 11;
+      }
+
+      // Continuous midair luminous ribbon trails ("smugi w powietrzu") + ember/smoke wake
+      const segLen = p.pos.distanceTo(p.trailAnchor);
+      const minStep = p.fromPlayer ? 1.15 : 1.4;
+      if (segLen >= minStep) {
+        const trailDur = p.weaponKind === 'scythe' || p.weaponKind === 'halberd'
+          ? 0.4
+          : p.weaponKind === 'emberstar' || p.weaponKind === 'plaguebell'
+            ? 0.26
+            : p.fromPlayer
+              ? 0.34
+              : 0.24;
+        const trailTh = p.weaponKind === 'halberd' || p.weaponKind === 'scythe'
+          ? 1.5
+          : p.weaponKind === 'lance' || p.weaponKind === 'plaguebell'
+            ? 1.3
+            : p.fromPlayer
+              ? 1.05
+              : 0.95;
+        this.spawnTracer(p.trailAnchor, p.pos, p.color, trailDur, trailTh);
+        p.trailAnchor.copy(p.pos);
+
+        if (this.fireWisps.length < Math.round(180 * this.fxBudgetMult())) {
+          const wScale = Math.max(0.32, p.radius * (p.weaponKind === 'emberstar' || p.splashRadius > 0 ? 2.1 : 1.35));
+          this.spawnFireWisps(p.pos, p.color, 1, wScale, undefined, p.fromPlayer ? 0.28 : 0.2);
+        }
+        if ((p.weaponKind === 'lance' || p.weaponKind === 'daggers' || p.weaponKind === 'scythe') && this.smokes.length < Math.round(44 * this.fxBudgetMult())) {
+          this.spawnSmokeBurst(p.pos, 0x5c5550, 1, 0.38);
+        }
       }
 
       // Collide projectiles with solid ruined pillars, obelisks, altars, trees & braziers (tactical cover!)
@@ -6070,20 +6266,6 @@ export class EmberEngine {
       if (hitCover) {
         this.removeProjectile(i);
         continue;
-      }
-
-      // Dynamic fire / ember / arcane trails along flying projectiles
-      const isHeavyTrail = p.splashRadius > 0 || p.color === 0xff7d30 || p.color === 0xd47a28;
-      const trailChance = isHeavyTrail ? 26 : p.fromPlayer ? 12 : 9;
-      if (this.fireWisps.length < Math.round(165 * this.fxBudgetMult()) && Math.random() < dt * trailChance) {
-        const wScale = Math.max(0.28, p.radius * (isHeavyTrail ? 1.85 : 1.15));
-        this.spawnFireWisps(p.pos, p.color, 1, wScale, undefined, 0.16 + (isHeavyTrail ? 0.16 : 0.06));
-        if (isHeavyTrail && this.sparks.length < Math.round(165 * this.fxBudgetMult()) && Math.random() < 0.45) {
-          this.spawnSparks(p.pos, p.color, 1, 0.45);
-        }
-        if (p.splashRadius >= 3.2 && this.smokes.length < Math.round(40 * this.fxBudgetMult()) && Math.random() < 0.32) {
-          this.spawnSmokeBurst(p.pos, 0x2a1f1c, 1, 0.48);
-        }
       }
 
       if (p.pos.y <= 0.05 && p.pos.x * p.pos.x + p.pos.z * p.pos.z <= this.arenaRadius * this.arenaRadius) {
@@ -6141,7 +6323,7 @@ export class EmberEngine {
                 this.addStyle(22, 'eye');
                 p.hitIds.add(e.id);
                 _vecB.copy(p.vel).normalize();
-                this.damageEnemy(j, p.damage * 2.2, true, p.guided, false, _vecC, _vecB);
+                this.damageEnemy(j, p.damage * 2.2, true, p.guided, false, _vecC, _vecB, p.knockback);
                 break;
               }
             }
@@ -6190,22 +6372,34 @@ export class EmberEngine {
               this.altCharge = Math.min(100, this.altCharge + (isCrit ? 12 : 7) + rhythmBonus);
             }
             if ((this.perks.anchor ?? 0) > 0 || p.chillOnHit) {
-              e.slowTimer = Math.max(e.slowTimer, 2.2);
+              e.slowTimer = Math.max(e.slowTimer, p.weaponKind === 'mercurypistol' ? 1.8 : 2.5);
             }
-            if (this.focusMode === 'emberstar') {
+            if (p.weaponKind === 'emberstar' || p.weaponKind === 'plaguebell') {
               const saltLanternMult = this.amulets.includes('ironLantern') && this.amulets.includes('saltPouch') ? 1.3 : 1.0;
-              e.burnTimer = 3.2;
-              e.burnDps = Math.max(e.burnDps, 1.8 * this.bonusDmgMult * saltLanternMult);
+              e.burnTimer = p.weaponKind === 'plaguebell' ? 4.0 : 3.2;
+              e.burnDps = Math.max(e.burnDps, (p.weaponKind === 'plaguebell' ? 2.1 : 1.9) * this.bonusDmgMult * saltLanternMult);
             }
-            if (this.focusMode === 'scythe') {
-              e.bleedTimer = 3.8;
-              e.bleedDps = Math.max(e.bleedDps, 1.65 * this.bonusDmgMult);
+            if (p.weaponKind === 'scythe' || p.weaponKind === 'halberd') {
+              e.bleedTimer = p.weaponKind === 'halberd' ? 4.2 : 3.8;
+              e.bleedDps = Math.max(e.bleedDps, (p.weaponKind === 'halberd' ? 2.1 : 1.85) * this.bonusDmgMult);
               if (this.amulets.includes('bleedingChalice')) {
                 this.hp = Math.min(this.maxHp, this.hp + 2);
               }
             }
             _vecB.copy(p.vel).normalize();
-            this.damageEnemy(j, dmg, isCrit, p.guided, protectedAura, p.pos, _vecB);
+            this.damageEnemy(j, dmg, isCrit, p.guided, protectedAura, p.pos, _vecB, p.knockback);
+
+            if (p.chainArc && this.enemies.length > 1) {
+              for (let k = 0; k < this.enemies.length; k++) {
+                const ally = this.enemies[k];
+                if (!ally || ally.id === e.id) continue;
+                if (ally.pos.distanceTo(e.pos) < 6.5) {
+                  this.spawnLightningArc(e.pos, ally.pos, p.color, 0.28);
+                  this.damageEnemy(k, dmg * 0.45, false, true, false, ally.pos);
+                  break;
+                }
+              }
+            }
 
             if (e.slowTimer > 0 && this.tryTriggerSynergy('bloodFrost')) {
               this.spawnShockwave(e.pos, 0x62f2ff, 3.6, 0.32);
@@ -6224,7 +6418,7 @@ export class EmberEngine {
                 const other = this.enemies[k];
                 if (!other || other.id === e.id) continue;
                 if (other.pos.distanceTo(p.pos) <= p.splashRadius + other.radius) {
-                  this.damageEnemy(k, p.damage * 0.56, false, p.guided, false);
+                  this.damageEnemy(k, p.damage * 0.58, false, p.guided, false);
                 }
               }
             }
@@ -6306,7 +6500,8 @@ export class EmberEngine {
     guided: boolean,
     armored = false,
     impactPos?: THREE.Vector3,
-    hitDir?: THREE.Vector3
+    hitDir?: THREE.Vector3,
+    knockback = 0
   ): void {
     const e = this.enemies[index];
     if (!e) return;
@@ -6316,6 +6511,11 @@ export class EmberEngine {
 
     e.hp -= dmg;
     e.hitFlash = 1.0;
+    if (knockback > 0 && hitDir && !info.isBoss) {
+      const kbPush = knockback * (e.kind === 'brute' || e.kind === 'paladin' ? 0.35 : 0.72);
+      e.pos.x += hitDir.x * kbPush;
+      e.pos.z += hitDir.z * kbPush;
+    }
     this.hitFlash = 1.0;
     const shownDmg = Math.max(1, Math.round(dmg * 10));
     this.totalDamageDealt += shownDmg;
@@ -6373,9 +6573,20 @@ export class EmberEngine {
       this.kills++;
       this.combo++;
       this.comboTimer = 3.2;
-      const novaKillBoost =
-        (1 + (this.perks.novaforge ?? 0) * 0.35) * (this.mindState === 'affliction' ? 1.25 : 1.0);
-      this.novaCharge = Math.min(100, this.novaCharge + (info.isBoss ? 50 : 8) * novaKillBoost);
+      const prevStreak = this.killstreakCount;
+      const ksGain = info.isBoss ? 5 : (e.kind === 'brute' || e.kind === 'ripper' || e.kind === 'paladin') ? 2 : 1;
+      this.killstreakCount = Math.min(this.killstreakTarget, this.killstreakCount + ksGain);
+      this.novaCharge = Math.round((this.killstreakCount / this.killstreakTarget) * 100);
+      this.altCharge = this.novaCharge;
+      if (prevStreak < this.killstreakTarget && this.killstreakCount >= this.killstreakTarget) {
+        this.audio.playBell(0.32, 220);
+        this.showBanner(
+          this.settings.lang === 'pl' ? 'KATARZYS GOTOWE!' : 'CATHARSIS READY!',
+          this.settings.lang === 'pl' ? 'Użyj [Q] lub przycisku Specjalnego' : 'Press [Q] or the Special trigger',
+          'gold',
+          2.0
+        );
+      }
       this.addStyle(info.isBoss ? 65 : 14, guided ? 'homing' : 'primary');
 
       const hero = HERO_META[this.runConfig.hero];
@@ -6411,7 +6622,6 @@ export class EmberEngine {
       this.obols += gainObols;
       this.obolsEarned += gainObols;
       if (this.tryTriggerSynergy('novaChain')) {
-        this.novaCharge = Math.min(100, this.novaCharge + 8);
         this.obols += 1;
         this.obolsEarned += 1;
       }
@@ -6451,6 +6661,16 @@ export class EmberEngine {
         this.altarTokens = Math.min(5, this.altarTokens + 1);
       }
 
+      // Rare second special drop ("Odłamek Zaćmienia"): small %, long 26s cooldown
+      if (!info.isBoss && this.cataclysmDropCooldown <= 0 && this.cataclysmDrops.length < 2) {
+        const isElite = e.kind === 'brute' || e.kind === 'ripper' || e.kind === 'paladin' || e.kind === 'flagellant';
+        const chance = isElite ? 0.08 : 0.04;
+        if (Math.random() < chance) {
+          this.cataclysmDropCooldown = 26;
+          this.spawnCataclysmDrop(pos);
+        }
+      }
+
       if (info.isBoss) {
         this.hp = Math.min(this.maxHp, this.hp + 30);
         this.sanity = Math.min(100, this.sanity + 22);
@@ -6478,6 +6698,105 @@ export class EmberEngine {
         if (Math.random() < 0.28) {
           this.spawnWeaponDrop(pos, false);
         }
+      }
+    }
+  }
+
+  private spawnCataclysmDrop(origin: THREE.Vector3): void {
+    const pos = origin.clone();
+    pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius);
+    const group = new THREE.Group();
+    const core = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.45, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffe07d })
+    );
+    core.position.y = 1.25;
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.75, 0.06, 6, 18),
+      new THREE.MeshBasicMaterial({ color: 0xff3b4d })
+    );
+    ring.position.y = 1.25;
+    const beam = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.38, 12, 8, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xff8c2b,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    beam.position.y = 6;
+    group.add(core, ring, beam);
+    group.position.copy(pos);
+    this.scene.add(group);
+    this.cataclysmDrops.push({ group, pos, age: 0 });
+    this.spawnShockwave(pos, 0xff8c2b, 5.2, 0.45);
+    this.audio.playRelic();
+    this.showBanner(
+      this.settings.lang === 'pl' ? 'WYPADŁ ODŁAMEK ZAĆMIENIA!' : 'ECLIPSE SHARD DROPPED!',
+      this.settings.lang === 'pl' ? 'Podnieś go, aby rozpętać Szał Zaćmienia' : 'Walk over it to unleash Eclipse Surge',
+      'gold',
+      2.6
+    );
+  }
+
+  private updateCataclysmDrops(dt: number): void {
+    for (let i = this.cataclysmDrops.length - 1; i >= 0; i--) {
+      const cd = this.cataclysmDrops[i];
+      cd.age += dt;
+      cd.group.children[0].rotation.y += dt * 3.2;
+      cd.group.children[0].position.y = 1.25 + Math.sin(cd.age * 4) * 0.2;
+      cd.group.children[1].rotation.x += dt * 2.5;
+      cd.group.children[1].rotation.z -= dt * 1.9;
+      const dist = Math.hypot(cd.pos.x - this.playerPos.x, cd.pos.z - this.playerPos.z);
+      if (dist < 2.35) {
+        this.scene.remove(cd.group);
+        cd.group.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.geometry.dispose();
+            (obj.material as THREE.Material).dispose();
+          }
+        });
+        this.cataclysmDrops.splice(i, 1);
+
+        // Spectacular automatic Abyssal Surge
+        this.ammoMap[this.focusMode] = FOCUS_META[this.focusMode].magSize;
+        this.reloadingTimer = 0;
+        this.chronoRemaining = Math.max(this.chronoRemaining, 6.0);
+        this.bloodfuryRemaining = Math.max(this.bloodfuryRemaining, 7.0);
+        this.hp = Math.min(this.maxHp, this.hp + 15);
+        this.sanity = Math.min(100, this.sanity + 14);
+        this.shake = Math.max(this.shake, 0.34);
+        this.critFovKick = Math.max(this.critFovKick, 2.8);
+        this.audio.playExplosion(true);
+        this.audio.playBell(0.38, 174.6);
+        this.spawnExplosionFX(this.playerPos, 0xff8c2b, 7.5, 1.5, 0xffd088);
+        this.spawnShockwave(this.playerPos, 0xffe07d, 14, 0.55);
+
+        const origin = this.playerPos.clone().add(new THREE.Vector3(0, 1.35, 0));
+        for (let b = 0; b < 8; b++) {
+          const a = (b / 8) * Math.PI * 2 + this.yaw;
+          const dir = new THREE.Vector3(Math.cos(a), 0.12, Math.sin(a)).normalize();
+          this.spawnProjectile(origin, dir, 36, 5.4 * this.bonusDmgMult, true, true, 0.34, 2.2, 2, 0xffb840, 1.3, true, this.focusMode, 2.4, true);
+        }
+        this.addStyle(28, 'cataclysm');
+        this.showBanner(
+          this.settings.lang === 'pl' ? 'SZAŁ ZAĆMIENIA!' : 'ECLIPSE SURGE!',
+          this.settings.lang === 'pl' ? 'Furia Krwi 7s · Spowolnienie Czasu 6s' : 'Bloodfury 7s · Time Slow 6s',
+          'gold',
+          2.2
+        );
+      } else if (cd.age > 30) {
+        this.scene.remove(cd.group);
+        cd.group.traverse((obj) => {
+          if (obj instanceof THREE.Mesh) {
+            obj.geometry.dispose();
+            (obj.material as THREE.Material).dispose();
+          }
+        });
+        this.cataclysmDrops.splice(i, 1);
       }
     }
   }
@@ -7377,8 +7696,11 @@ export class EmberEngine {
       gravityRemaining: this.gravityRemaining,
       bloodfuryRemaining: this.bloodfuryRemaining,
       chronoRemaining: this.chronoRemaining,
-      novaCharge: Math.max(0, Math.min(1, this.novaCharge / 100)),
-      novaReady: this.novaCharge >= 100,
+      novaCharge: Math.max(0, Math.min(1, this.killstreakCount / this.killstreakTarget)),
+      novaReady: this.killstreakCount >= this.killstreakTarget,
+      killstreak: this.killstreakCount,
+      killstreakTarget: this.killstreakTarget,
+      killstreakReady: this.killstreakCount >= this.killstreakTarget,
       level: this.level,
       gems: this.gems,
       nextTierTarget,
@@ -7478,8 +7800,8 @@ export class EmberEngine {
         return found ? COPY[this.settings.lang].enemies[found.kind].name : null;
       })(),
       narrator: this.narratorCaption,
-      altCharge: Math.max(0, Math.min(1, this.altCharge / 100)),
-      altReady: this.altCharge >= Math.max(30, 40 - this.weaponForgeLevel * 3),
+      altCharge: Math.max(0, Math.min(1, this.killstreakCount / this.killstreakTarget)),
+      altReady: this.killstreakCount >= this.killstreakTarget,
       weaponForgeLevel: this.weaponForgeLevel,
       cursedRelics: this.cursedRelics,
       transmutedCount: this.transmutedCount,
@@ -7594,6 +7916,9 @@ export class EmberEngine {
     this.orbGeo.dispose();
     this.crownGeo.dispose();
     this.lanceGeo.dispose();
+    this.crescentGeo.dispose();
+    this.bellWaveGeo.dispose();
+    this.boltGeo.dispose();
     this.gemGeo.dispose();
     this.waveGeo.dispose();
     this.tracerGeo.dispose();

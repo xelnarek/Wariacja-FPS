@@ -802,117 +802,117 @@ export const FOCUS_META: Record<
     emissive: number;
   }
 > = {
-  // 1. Rewolwer z Kości i Srebra
+  // 1. Rewolwer z Kości i Srebra — ciężki, precyzyjny strzał z wysokim krytem
   daggers: {
     unlockLevel: 1,
-    interval: 0.24,
-    mode2Cooldown: 1.8,
+    interval: 0.44,
+    mode2Cooldown: 2.4,
     magSize: 6,
-    reloadTime: 1.15,
+    reloadTime: 1.25,
     count: 1,
-    damage: 2.35,
-    speed: 68,
-    color: 0xd47a28,
-    hex: '#d47a28',
-    emissive: 0x8a3a0e,
+    damage: 4.8,
+    speed: 56,
+    color: 0xf0be66,
+    hex: '#f0be66',
+    emissive: 0x995314,
   },
-  // 2. Garłacz na Sól i Krew
+  // 2. Garłacz na Sól i Krew — ciężka strzelba z silnym odrzutem
   lance: {
     unlockLevel: 1,
-    interval: 0.62,
-    mode2Cooldown: 2.4,
+    interval: 0.92,
+    mode2Cooldown: 3.2,
     magSize: 4,
-    reloadTime: 1.35,
-    count: 6,
-    damage: 1.15,
-    speed: 52,
+    reloadTime: 1.55,
+    count: 7,
+    damage: 1.85,
+    speed: 42,
     color: 0xcc1b24,
     hex: '#cc1b24',
     emissive: 0x8a0f18,
   },
-  // 3. Kusza z Kołowrotkiem
+  // 3. Kusza z Kołowrotkiem — potężny bełt snajperski z głębokim przebiciem i krwawieniem
   scythe: {
     unlockLevel: 2,
-    interval: 0.48,
-    mode2Cooldown: 2.8,
+    interval: 0.82,
+    mode2Cooldown: 3.0,
     magSize: 5,
-    reloadTime: 1.25,
+    reloadTime: 1.45,
     count: 1,
-    damage: 3.8,
-    speed: 62,
-    color: 0xd47a28,
-    hex: '#e0a25a',
-    emissive: 0x7d4c18,
+    damage: 6.8,
+    speed: 52,
+    color: 0xe6a14a,
+    hex: '#e6a14a',
+    emissive: 0x8c4d14,
   },
-  // 4. Kadzielnica Płomienia
+  // 4. Kadzielnica Płomienia — jedyna szybkostrzelna broń ciągłego ognia
   emberstar: {
     unlockLevel: 2,
-    interval: 0.11,
-    mode2Cooldown: 2.2,
-    magSize: 24,
-    reloadTime: 1.3,
+    interval: 0.14,
+    mode2Cooldown: 2.4,
+    magSize: 28,
+    reloadTime: 1.4,
     count: 2,
-    damage: 0.92,
-    speed: 34,
-    color: 0xd47a28,
+    damage: 1.05,
+    speed: 26,
+    color: 0xff7d30,
     hex: '#ff7d30',
     emissive: 0xb83610,
   },
-  // 5. Księga / Różdżka Otchłani
+  // 5. Księga / Różdżka Otchłani — samonaprowadzające sfery + przeskakujący łuk energii
   stormorb: {
     unlockLevel: 3,
-    interval: 0.36,
+    interval: 0.58,
     mode2Cooldown: 4.5,
-    magSize: 10,
-    reloadTime: 1.4,
+    magSize: 8,
+    reloadTime: 1.5,
     count: 2,
-    damage: 2.1,
-    speed: 38,
-    color: 0x2e8f7b,
-    hex: '#2e8f7b',
-    emissive: 0x18574a,
+    damage: 3.5,
+    speed: 25,
+    color: 0x35c9a8,
+    hex: '#35c9a8',
+    emissive: 0x166654,
   },
-  // 6. Halabarda Katowska
+  // 6. Halabarda Katowska — potężne latające półksiężyce krwi (przebicie + ogłuszenie)
   halberd: {
     unlockLevel: 1,
-    interval: 0.52,
-    mode2Cooldown: 2.6,
-    magSize: 8,
-    reloadTime: 1.2,
-    count: 1,
-    damage: 4.2,
-    speed: 38,
-    color: 0xcc1b24,
-    hex: '#e04238',
-    emissive: 0x7a0d16,
-  },
-  // 7. Dwa Pistolety na Rtęć
-  mercurypistol: {
-    unlockLevel: 2,
-    interval: 0.15,
-    mode2Cooldown: 2.1,
-    magSize: 14,
-    reloadTime: 1.1,
-    count: 2,
-    damage: 1.45,
-    speed: 74,
-    color: 0x9ec9d8,
-    hex: '#a9d5e6',
-    emissive: 0x2e6478,
-  },
-  // 8. Dzwon Zarazy
-  plaguebell: {
-    unlockLevel: 3,
-    interval: 0.44,
-    mode2Cooldown: 3.4,
+    interval: 0.76,
+    mode2Cooldown: 2.8,
     magSize: 6,
     reloadTime: 1.35,
     count: 1,
-    damage: 2.75,
-    speed: 36,
-    color: 0x4ba870,
-    hex: '#57ba7e',
-    emissive: 0x1d5c38,
+    damage: 6.9,
+    speed: 29,
+    color: 0xe0323a,
+    hex: '#e0323a',
+    emissive: 0x850f18,
+  },
+  // 7. Dwa Pistolety na Rtęć — rytmiczne podwójne strzały spowalniające mrozem
+  mercurypistol: {
+    unlockLevel: 2,
+    interval: 0.36,
+    mode2Cooldown: 2.6,
+    magSize: 12,
+    reloadTime: 1.2,
+    count: 2,
+    damage: 2.4,
+    speed: 48,
+    color: 0x88dcf2,
+    hex: '#88dcf2',
+    emissive: 0x266a85,
+  },
+  // 8. Dzwon Zarazy — rozszerzające się fale rezonansu i jadu AoE
+  plaguebell: {
+    unlockLevel: 3,
+    interval: 0.70,
+    mode2Cooldown: 3.4,
+    magSize: 5,
+    reloadTime: 1.45,
+    count: 1,
+    damage: 5.0,
+    speed: 24,
+    color: 0x56d184,
+    hex: '#56d184',
+    emissive: 0x1d6b3c,
   },
 };
 
@@ -1036,6 +1036,9 @@ export interface HudSnapshot {
   chronoRemaining: number;
   novaCharge: number; // 0..1
   novaReady: boolean;
+  killstreak: number;
+  killstreakTarget: number;
+  killstreakReady: boolean;
   level: number;
   gems: number;
   nextTierTarget: number;

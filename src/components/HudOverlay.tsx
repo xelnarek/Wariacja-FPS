@@ -4,8 +4,8 @@ import {
   Coins,
   Compass,
   Flame,
-  Hammer,
   Pause,
+  Repeat,
   RotateCw,
   Shield,
   Skull,
@@ -40,8 +40,8 @@ interface HudOverlayProps {
   onPause: () => void;
   onToggleMute: () => void;
   onSelectWeapon: (mode: HudSnapshot['focusMode']) => void;
+  onCycleWeapon?: () => void;
   onTriggerNova: () => void;
-  onTriggerAlt: () => void;
   onTriggerMode2: () => void;
   onReload: () => void;
   onOpenAltar: () => void;
@@ -132,8 +132,8 @@ export function HudOverlay({
   onPause,
   onToggleMute,
   onSelectWeapon,
+  onCycleWeapon,
   onTriggerNova,
-  onTriggerAlt,
   onTriggerMode2,
   onReload,
   onOpenAltar,
@@ -713,322 +713,442 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Bottom slim HUD bar */}
-      <div
-        className="fixed inset-x-0 mx-auto flex w-[min(860px,96vw)] flex-col gap-1"
-        style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
-      >
-        {/* Amulets & Relic status row */}
-        {(hud.amulets.length > 0 ||
-          hud.activeWeaponDrop ||
-          hud.veilActive ||
-          hud.ward > 0 ||
-          hud.hasteRemaining > 0 ||
-          hud.gravityRemaining > 0 ||
-          hud.bloodfuryRemaining > 0 ||
-          hud.chronoRemaining > 0 ||
-          hud.autoFire ||
-          hud.evolved) && (
-          <div className="flex flex-wrap items-center justify-center gap-1 text-[9.5px] font-semibold tracking-[0.12em] sm:gap-1.5">
-            {hud.activeWeaponDrop && (
-              <span
-                className="inline-flex items-center gap-1 border bg-[#0f0b16]/92 px-2 py-0.5 text-[9.5px] font-bold tracking-[0.12em]"
-                style={{
-                  borderColor: RARITY_HEX[hud.activeWeaponDrop.rarity],
-                  color: RARITY_HEX[hud.activeWeaponDrop.rarity],
-                  boxShadow: `0 0 8px ${RARITY_HEX[hud.activeWeaponDrop.rarity]}33`,
-                }}
-                title={`${t.rarities[hud.activeWeaponDrop.rarity]} · ${t.affixes[hud.activeWeaponDrop.affix].name}: ${t.affixes[hud.activeWeaponDrop.affix].desc}`}
-              >
-                <Sparkles className="h-2.5 w-2.5" />
-                {t.rarities[hud.activeWeaponDrop.rarity].toUpperCase()}: {t.affixes[hud.activeWeaponDrop.affix].name}
-              </span>
-            )}
-            {hud.amulets.map((amId) => {
-              const def = AMULET_DEFS[amId];
-              const isSyn = synergizedAmulets.has(amId);
-              return (
-                <span
-                  key={amId}
-                  title={`${def.name[lang]} — ${def.desc[lang]}${isSyn ? ` (${def.synergyDesc[lang]})` : ''}`}
-                  className="border bg-[#0d0a14]/92 px-1.5 py-0.5 text-[#f0e5d2]"
-                  style={{
-                    borderColor: isSyn ? '#ffd166' : `${def.accentHex}88`,
-                    boxShadow: isSyn ? `0 0 8px ${def.accentHex}66` : 'none',
-                  }}
-                >
-                  {def.name[lang]}
+      {/* Bottom HUD bar: slim touch layout vs full desktop layout */}
+      {hud.effectiveTouch ? (
+        <div
+          className="fixed inset-x-0 mx-auto flex w-[min(360px,94vw)] flex-col gap-1"
+          style={{ bottom: 'max(0.45rem, env(safe-area-inset-bottom))' }}
+        >
+          {(hud.bloodfuryRemaining > 0 ||
+            hud.chronoRemaining > 0 ||
+            hud.hasteRemaining > 0 ||
+            hud.gravityRemaining > 0 ||
+            hud.evolved) && (
+            <div className="flex flex-wrap items-center justify-center gap-1 text-[9px] font-semibold tracking-[0.1em]">
+              {hud.evolved && (
+                <span className="border border-[#ffd166]/70 bg-[#261b08]/92 px-1.5 py-0.5 text-[#ffe18c]">
+                  {t.evolved}
                 </span>
-              );
-            })}
-            {hud.evolved && (
-              <span className="border border-[#ffd166]/70 bg-[#261b08]/92 px-2 py-0.5 text-[#ffe18c]">
-                {t.evolved}
-              </span>
-            )}
-            {hud.veilActive && (
-              <span className="flex items-center gap-1 border border-[#2e8f7b]/70 bg-[#081a20]/92 px-2 py-0.5 text-[#7cf6e0]">
-                <Shield className="h-3 w-3" /> {t.relics.veil}
-              </span>
-            )}
-            {hud.ward > 0 && (
-              <span className="flex items-center gap-1 border border-[#d47a28]/60 bg-[#1c130a]/92 px-2 py-0.5 text-[#f0c784]">
-                <Shield className="h-3 w-3" /> {t.perks.ward.name}
-                {hud.ward > 1 ? ` x${hud.ward}` : ''}
-              </span>
-            )}
-            {hud.hasteRemaining > 0 && (
-              <span className="flex items-center gap-1 border border-[#ffbf38]/60 bg-[#201607]/92 px-2 py-0.5 text-[#ffd570] tabular-nums">
-                <Wind className="h-3 w-3" /> {t.relics.haste} {Math.ceil(hud.hasteRemaining)}s
-              </span>
-            )}
-            {hud.gravityRemaining > 0 && (
-              <span className="flex items-center gap-1 border border-[#8d45bf]/60 bg-[#190c24]/92 px-2 py-0.5 text-[#d7adff] tabular-nums">
-                <Sparkles className="h-3 w-3" /> {t.relics.gravity} {Math.ceil(hud.gravityRemaining)}s
-              </span>
-            )}
-            {hud.bloodfuryRemaining > 0 && (
-              <span className="flex items-center gap-1 border border-[#cc1b24]/65 bg-[#260b0b]/92 px-2 py-0.5 text-[#ff9888] tabular-nums">
-                <Flame className="h-3 w-3" /> {t.relics.bloodfury} {Math.ceil(hud.bloodfuryRemaining)}s
-              </span>
-            )}
-            {hud.chronoRemaining > 0 && (
-              <span className="flex items-center gap-1 border border-[#2e8f7b]/65 bg-[#072020]/92 px-2 py-0.5 text-[#84fff4] tabular-nums">
-                <Clock className="h-3 w-3" /> {t.relics.chrono} {Math.ceil(hud.chronoRemaining)}s
-              </span>
-            )}
-            {hud.autoFire && (
-              <span className="border border-[#52ffa0]/55 bg-[#091f14]/92 px-2 py-0.5 text-[#7effb8]">
-                {t.auto}
-              </span>
-            )}
-            {(hud.supplies.holyWater > 0 ||
-              hud.supplies.salt > 0 ||
-              hud.supplies.key > 0 ||
-              hud.supplies.bandage > 0) && (
-              <span className="text-[10px] tracking-[0.08em] text-[#cbbca8] tabular-nums">
-                {lang === 'pl' ? 'Zapasy:' : 'Supplies:'}{' '}
-                {hud.supplies.holyWater > 0 && `W${hud.supplies.holyWater} `}
-                {hud.supplies.salt > 0 && `S${hud.supplies.salt} `}
-                {hud.supplies.key > 0 && `K${hud.supplies.key} `}
-                {hud.supplies.bandage > 0 && `B${hud.supplies.bandage}`}
-              </span>
-            )}
-            {(hud.campBuffs.critBonus > 0 || hud.campBuffs.reloadMult > 1.01) && (
-              <span className="text-[10px] tracking-[0.08em] text-[#ffd894] tabular-nums">
-                {hud.campBuffs.critBonus > 0 && `+${Math.round(hud.campBuffs.critBonus * 100)}% CRIT `}
-                {hud.campBuffs.reloadMult > 1.01 &&
-                  `+${Math.round((hud.campBuffs.reloadMult - 1) * 100)}% ${lang === 'pl' ? 'Przeł.' : 'Reload'}`}
-              </span>
-            )}
-          </div>
-        )}
+              )}
+              {hud.bloodfuryRemaining > 0 && (
+                <span className="flex items-center gap-1 border border-[#cc1b24]/65 bg-[#260b0b]/92 px-1.5 py-0.5 text-[#ff9888] tabular-nums">
+                  <Flame className="h-2.5 w-2.5" /> {Math.ceil(hud.bloodfuryRemaining)}s
+                </span>
+              )}
+              {hud.chronoRemaining > 0 && (
+                <span className="flex items-center gap-1 border border-[#2e8f7b]/65 bg-[#072020]/92 px-1.5 py-0.5 text-[#84fff4] tabular-nums">
+                  <Clock className="h-2.5 w-2.5" /> {Math.ceil(hud.chronoRemaining)}s
+                </span>
+              )}
+              {hud.hasteRemaining > 0 && (
+                <span className="flex items-center gap-1 border border-[#ffbf38]/60 bg-[#201607]/92 px-1.5 py-0.5 text-[#ffd570] tabular-nums">
+                  <Wind className="h-2.5 w-2.5" /> {Math.ceil(hud.hasteRemaining)}s
+                </span>
+              )}
+              {hud.gravityRemaining > 0 && (
+                <span className="flex items-center gap-1 border border-[#8d45bf]/60 bg-[#190c24]/92 px-1.5 py-0.5 text-[#d7adff] tabular-nums">
+                  <Sparkles className="h-2.5 w-2.5" /> {Math.ceil(hud.gravityRemaining)}s
+                </span>
+              )}
+            </div>
+          )}
 
-        <div className="grid grid-cols-1 items-center gap-2 border border-[#c9964e]/45 bg-[#0b080e]/92 px-3 py-1.5 sm:grid-cols-[1fr_auto_1fr] sm:gap-3 sm:px-3.5 sm:py-2">
-          {/* Health & Dash */}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between text-[10px] font-semibold tracking-[0.14em] tabular-nums">
-              <span className={hud.deathsDoor ? 'text-[#ff6a5f]' : 'text-[#e8a898]'}>
-                {hud.deathsDoor
-                  ? lang === 'pl'
-                    ? `WROTA ŚMIERCI (${hud.deathblowResist}%)`
-                    : `DEATH'S DOOR (${hud.deathblowResist}%)`
-                  : 'HP'}
-              </span>
-              <span className={hud.deathsDoor ? 'text-[#ffb4a8]' : 'text-[#f5ebd8]'}>
-                {hud.hp}/{hud.maxHp}
-              </span>
-            </div>
-            <div className={`h-2 w-full ${hud.deathsDoor ? 'bg-[#3d0a0e]' : 'bg-[#241214]'}`}>
-              <div
-                className={`h-full transition-all duration-100 ${hud.deathsDoor ? 'animate-pulse' : ''}`}
-                style={{
-                  width: `${hud.deathsDoor ? 100 : hpPct}%`,
-                  background: hud.deathsDoor
-                    ? 'linear-gradient(90deg, #6f0c14 0%, #e62e36 50%, #ff826c 100%)'
-                    : hpPct < 30
-                      ? '#ff3422'
-                      : '#cc1b24',
-                }}
-              />
-            </div>
-            <div className="flex items-center gap-2 text-[9px] tracking-[0.14em] text-[#a99a8a]">
-              <span>{t.dash}</span>
-              <div className="h-1 flex-1 bg-[#1e1a24]">
-                <div
-                  className="h-full bg-[#d47a28]"
-                  style={{ width: `${hud.dashReady * 100}%` }}
-                />
+          <div className="pointer-events-auto flex flex-col gap-1 border border-[#c9964e]/45 bg-[#0b080e]/92 px-2.5 py-1.5">
+            {/* Compact HP + Killstreak charge row */}
+            <div className="flex items-center gap-2">
+              <div className="flex-1">
+                <div className="mb-0.5 flex items-center justify-between text-[9px] font-semibold tracking-[0.12em] tabular-nums">
+                  <span className={hud.deathsDoor ? 'text-[#ff6a5f]' : 'text-[#e8a898]'}>
+                    {hud.deathsDoor
+                      ? lang === 'pl'
+                        ? `WROTA (${hud.deathblowResist}%)`
+                        : `DOOR (${hud.deathblowResist}%)`
+                      : 'HP'}
+                  </span>
+                  <span className={hud.deathsDoor ? 'text-[#ffb4a8]' : 'text-[#f5ebd8]'}>
+                    {hud.hp}/{hud.maxHp}
+                  </span>
+                </div>
+                <div className={`h-1.5 w-full ${hud.deathsDoor ? 'bg-[#3d0a0e]' : 'bg-[#241214]'}`}>
+                  <div
+                    className={`h-full transition-all duration-100 ${hud.deathsDoor ? 'animate-pulse' : ''}`}
+                    style={{
+                      width: `${hud.deathsDoor ? 100 : hpPct}%`,
+                      background: hud.deathsDoor ? '#e62e36' : hpPct < 30 ? '#ff3422' : '#cc1b24',
+                    }}
+                  />
+                </div>
               </div>
-              <span className={hud.dashReady >= 0.99 ? 'text-[#e8c37c]' : ''}>
-                {hud.dashReady >= 0.99 ? (hud.effectiveTouch ? 'OK' : 'Shift') : '…'}
-              </span>
+
+              <button
+                type="button"
+                onClick={onTriggerNova}
+                disabled={!hud.killstreakReady}
+                className="flex shrink-0 items-center gap-1 border px-2 py-0.5 text-[9px] font-bold tracking-[0.1em] tabular-nums transition-colors disabled:opacity-80"
+                style={{
+                  borderColor: hud.killstreakReady ? '#ffd166' : 'rgba(201,150,78,0.35)',
+                  backgroundColor: hud.killstreakReady ? 'rgba(54,22,10,0.95)' : 'rgba(14,11,18,0.9)',
+                  color: hud.killstreakReady ? '#ffe48f' : '#d6c5ae',
+                }}
+                aria-label={t.nova}
+              >
+                <Flame className={`h-3 w-3 ${hud.killstreakReady ? 'text-[#ffae42]' : 'text-[#8e8074]'}`} />
+                <span>
+                  {hud.killstreak}/{hud.killstreakTarget}
+                </span>
+              </button>
             </div>
-          </div>
 
-          {/* 8 Weapons selector + Mode 2 + Reload + Alt + Nova */}
-          <div className="pointer-events-auto flex items-center justify-center gap-1">
-            {FOCUS_ORDER.map((mode, idx) => {
-              const meta = FOCUS_META[mode];
-              const unlocked = hud.level >= meta.unlockLevel || mode === heroMeta.startForm;
-              const active = hud.focusMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  disabled={!unlocked}
-                  onClick={() => onSelectWeapon(mode)}
-                  aria-label={`${t.focusNames[mode]} (${idx + 1})`}
-                  title={`${t.focusNames[mode]} (${idx + 1})`}
-                  className="flex h-8 w-6 cursor-pointer flex-col items-center justify-center border text-[10px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-30 sm:w-7"
-                  style={{
-                    borderColor: active
-                      ? hud.evolved
-                        ? '#ffd166'
-                        : meta.hex
-                      : 'rgba(201, 150, 78, 0.28)',
-                    backgroundColor: active ? 'rgba(32, 22, 30, 0.96)' : 'rgba(12, 9, 16, 0.78)',
-                    color: active ? (hud.evolved ? '#ffe082' : meta.hex) : '#c8bba8',
-                  }}
-                >
-                  {idx + 1}
-                </button>
-              );
-            })}
+            {/* Tappable Weapon & Ammo badge (cycles weapons) + Reload button */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={onCycleWeapon}
+                className="flex min-w-0 flex-1 items-center gap-2 border border-[#c9964e]/35 bg-[#120e18]/92 px-2 py-1 text-left active:scale-[0.99]"
+                aria-label={lang === 'pl' ? 'Zmień broń' : 'Switch weapon'}
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: hud.evolved ? '#ffd66b' : fMeta.hex }}
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1 text-[9.5px] font-bold tracking-[0.1em] tabular-nums">
+                    <span
+                      className="truncate"
+                      style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}
+                    >
+                      {weaponLabel}
+                    </span>
+                    <span className="shrink-0 text-[#f2e2c8]">
+                      {hud.reloading
+                        ? `${Math.round(hud.reloadProgress * 100)}%`
+                        : `${hud.weaponAmmo}/${hud.weaponMagSize}`}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 h-1 w-full bg-[#1a1622]">
+                    <div
+                      className="h-full transition-all duration-100"
+                      style={{
+                        width: `${
+                          hud.reloading
+                            ? hud.reloadProgress * 100
+                            : Math.max(
+                                0,
+                                Math.min(100, (hud.weaponAmmo / Math.max(1, hud.weaponMagSize)) * 100)
+                              )
+                        }%`,
+                        background: hud.reloading ? '#ffd166' : fMeta.hex,
+                      }}
+                    />
+                  </div>
+                </div>
+                <Repeat className="h-3.5 w-3.5 shrink-0 text-[#c9964e]" />
+              </button>
 
-            {/* Mode 2 (RMB) */}
-            <button
-              type="button"
-              disabled={hud.mode2Ready < 0.99}
-              onClick={onTriggerMode2}
-              aria-label={`${t.weaponModes[hud.focusMode].mode2} (PPM)`}
-              title={`${t.weaponModes[hud.focusMode].mode2} (RMB)`}
-              className="relative ml-0.5 flex h-8 min-w-[38px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1 text-[9px] font-bold tracking-[0.08em] transition-colors disabled:cursor-not-allowed sm:min-w-[40px] sm:px-1.5"
-              style={{
-                borderColor: hud.mode2Ready >= 0.99 ? '#d47a28' : 'rgba(201,150,78,0.28)',
-                backgroundColor: hud.mode2Ready >= 0.99 ? '#26140b' : '#0c0910',
-                color: hud.mode2Ready >= 0.99 ? '#ffd9a8' : '#8e8074',
-              }}
-            >
-              <span className="leading-none">{hud.effectiveTouch ? 'M2' : 'PPM'}</span>
-              <span className="mt-0.5 text-[8px] tabular-nums leading-none">
-                {hud.mode2Ready >= 0.99 ? (hud.effectiveTouch ? 'OK' : 'M2') : `${Math.floor(hud.mode2Ready * 100)}%`}
-              </span>
-              <span
-                className="absolute inset-x-0 bottom-0 h-0.5"
-                style={{
-                  width: `${Math.round(hud.mode2Ready * 100)}%`,
-                  backgroundColor: '#d47a28',
-                }}
-              />
-            </button>
-
-            {/* Reload [R] */}
-            <button
-              type="button"
-              onClick={onReload}
-              aria-label="Przeładuj broń (R)"
-              title="Reload (R)"
-              className="flex h-8 w-7 cursor-pointer items-center justify-center border border-[#c9964e]/35 bg-[#120e18] text-[#dfd1bc] hover:border-[#e3a858] sm:w-8"
-            >
-              <RotateCw className={`h-3.5 w-3.5 ${hud.reloading ? 'animate-spin text-[#ffd166]' : ''}`} />
-            </button>
-
-            {/* Dual Alt [E] */}
-            <button
-              type="button"
-              disabled={!hud.altReady}
-              onClick={onTriggerAlt}
-              title={`${t.dualAltNames[hud.focusMode]} (E)`}
-              className="relative flex h-8 min-w-[40px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[9px] font-bold tracking-[0.08em] transition-colors disabled:cursor-not-allowed"
-              style={{
-                borderColor: hud.altReady ? '#ff9d57' : 'rgba(201, 150, 78, 0.32)',
-                backgroundColor: hud.altReady ? 'rgba(42, 22, 12, 0.96)' : 'rgba(12, 9, 16, 0.85)',
-                color: hud.altReady ? '#ffd9a8' : '#a99a8a',
-              }}
-            >
-              <span className="relative z-10 flex items-center gap-0.5 leading-none">
-                <Hammer className="h-2.5 w-2.5" />
-                {hud.weaponForgeLevel > 0 ? `+${hud.weaponForgeLevel}` : hud.effectiveTouch ? 'ALT' : 'E'}
-              </span>
-              <span className="relative z-10 mt-0.5 text-[8px] tabular-nums leading-none">
-                {`${Math.floor(hud.altCharge * 100)}%`}
-              </span>
-              <span
-                className="absolute inset-x-0 bottom-0 h-0.5"
-                style={{
-                  width: `${Math.max(0, Math.min(100, hud.altCharge * 100))}%`,
-                  backgroundColor: hud.altReady ? '#ffd166' : '#ff7b3b',
-                }}
-              />
-            </button>
-
-            {/* Nova [V] */}
-            <button
-              type="button"
-              disabled={!hud.novaReady}
-              onClick={onTriggerNova}
-              title={`${t.nova} (V)`}
-              className="relative flex h-8 min-w-[40px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[9px] font-bold tracking-[0.1em] transition-colors disabled:cursor-not-allowed"
-              style={{
-                borderColor: hud.novaReady ? '#2e8f7b' : 'rgba(201, 150, 78, 0.32)',
-                backgroundColor: hud.novaReady ? 'rgba(14, 40, 40, 0.96)' : 'rgba(12, 9, 16, 0.85)',
-                color: hud.novaReady ? '#a6fff0' : '#a99a8a',
-              }}
-            >
-              <span className="relative z-10 flex items-center gap-0.5 leading-none">
-                <Sparkles className="h-2.5 w-2.5" />
-                {hud.effectiveTouch ? 'ULT' : 'V'}
-              </span>
-              <span className="relative z-10 mt-0.5 text-[8px] tabular-nums leading-none">
-                {hud.novaReady ? 'MAX' : `${Math.floor(hud.novaCharge * 100)}%`}
-              </span>
-              <span
-                className="absolute inset-x-0 bottom-0 h-0.5"
-                style={{
-                  width: `${Math.max(0, Math.min(100, hud.novaCharge * 100))}%`,
-                  backgroundColor: hud.novaReady ? '#ffd166' : '#2e8f7b',
-                }}
-              />
-            </button>
-          </div>
-
-          {/* Weapon Ammo / Tier / Mode description */}
-          <div className="flex flex-col gap-1">
-            <div className="flex items-center justify-between gap-2 text-[10px] font-semibold tracking-[0.12em] tabular-nums">
-              <span className="truncate" style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}>
-                {t.tier} {hud.level} · {weaponLabel}
-              </span>
-              <span className="shrink-0 text-[#f2e2c8]">
-                {hud.reloading
-                  ? `${t.reloadingLabel}...`
-                  : `${hud.weaponAmmo}/${hud.weaponMagSize}`}
-              </span>
-            </div>
-            <div className="h-2 w-full bg-[#1a1622]">
-              <div
-                className="h-full transition-all duration-100"
-                style={{
-                  width: `${
-                    hud.reloading
-                      ? hud.reloadProgress * 100
-                      : Math.max(0, Math.min(100, (hud.weaponAmmo / Math.max(1, hud.weaponMagSize)) * 100))
-                  }%`,
-                  background: hud.reloading ? '#ffd166' : fMeta.hex,
-                }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[9px] tracking-[0.1em] text-[#a99a8a]">
-              <span className="truncate pr-2">
-                {t.weaponModes[hud.focusMode].mode1}
-              </span>
-              <span className="flex shrink-0 items-center gap-1 tabular-nums text-[#6ef6ff]">
-                <Zap className="h-2.5 w-2.5" /> {hud.charges} · {hud.gems}/{hud.nextTierTarget}
-              </span>
+              <button
+                type="button"
+                onClick={onReload}
+                aria-label={lang === 'pl' ? 'Przeładuj' : 'Reload'}
+                className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#c9964e]/45 bg-[#120e18] text-[#e6d6bc] active:scale-95"
+              >
+                <RotateCw
+                  className={`h-3.5 w-3.5 ${hud.reloading ? 'animate-spin text-[#ffd166]' : ''}`}
+                />
+              </button>
             </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div
+          className="fixed inset-x-0 mx-auto flex w-[min(860px,96vw)] flex-col gap-1"
+          style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+        >
+          {/* Amulets & Relic status row */}
+          {(hud.amulets.length > 0 ||
+            hud.activeWeaponDrop ||
+            hud.veilActive ||
+            hud.ward > 0 ||
+            hud.hasteRemaining > 0 ||
+            hud.gravityRemaining > 0 ||
+            hud.bloodfuryRemaining > 0 ||
+            hud.chronoRemaining > 0 ||
+            hud.autoFire ||
+            hud.evolved) && (
+            <div className="flex flex-wrap items-center justify-center gap-1 text-[9.5px] font-semibold tracking-[0.12em] sm:gap-1.5">
+              {hud.activeWeaponDrop && (
+                <span
+                  className="inline-flex items-center gap-1 border bg-[#0f0b16]/92 px-2 py-0.5 text-[9.5px] font-bold tracking-[0.12em]"
+                  style={{
+                    borderColor: RARITY_HEX[hud.activeWeaponDrop.rarity],
+                    color: RARITY_HEX[hud.activeWeaponDrop.rarity],
+                    boxShadow: `0 0 8px ${RARITY_HEX[hud.activeWeaponDrop.rarity]}33`,
+                  }}
+                  title={`${t.rarities[hud.activeWeaponDrop.rarity]} · ${t.affixes[hud.activeWeaponDrop.affix].name}: ${t.affixes[hud.activeWeaponDrop.affix].desc}`}
+                >
+                  <Sparkles className="h-2.5 w-2.5" />
+                  {t.rarities[hud.activeWeaponDrop.rarity].toUpperCase()}:{' '}
+                  {t.affixes[hud.activeWeaponDrop.affix].name}
+                </span>
+              )}
+              {hud.amulets.map((amId) => {
+                const def = AMULET_DEFS[amId];
+                const isSyn = synergizedAmulets.has(amId);
+                return (
+                  <span
+                    key={amId}
+                    title={`${def.name[lang]} — ${def.desc[lang]}${isSyn ? ` (${def.synergyDesc[lang]})` : ''}`}
+                    className="border bg-[#0d0a14]/92 px-1.5 py-0.5 text-[#f0e5d2]"
+                    style={{
+                      borderColor: isSyn ? '#ffd166' : `${def.accentHex}88`,
+                      boxShadow: isSyn ? `0 0 8px ${def.accentHex}66` : 'none',
+                    }}
+                  >
+                    {def.name[lang]}
+                  </span>
+                );
+              })}
+              {hud.evolved && (
+                <span className="border border-[#ffd166]/70 bg-[#261b08]/92 px-2 py-0.5 text-[#ffe18c]">
+                  {t.evolved}
+                </span>
+              )}
+              {hud.veilActive && (
+                <span className="flex items-center gap-1 border border-[#2e8f7b]/70 bg-[#081a20]/92 px-2 py-0.5 text-[#7cf6e0]">
+                  <Shield className="h-3 w-3" /> {t.relics.veil}
+                </span>
+              )}
+              {hud.ward > 0 && (
+                <span className="flex items-center gap-1 border border-[#d47a28]/60 bg-[#1c130a]/92 px-2 py-0.5 text-[#f0c784]">
+                  <Shield className="h-3 w-3" /> {t.perks.ward.name}
+                  {hud.ward > 1 ? ` x${hud.ward}` : ''}
+                </span>
+              )}
+              {hud.hasteRemaining > 0 && (
+                <span className="flex items-center gap-1 border border-[#ffbf38]/60 bg-[#201607]/92 px-2 py-0.5 text-[#ffd570] tabular-nums">
+                  <Wind className="h-3 w-3" /> {t.relics.haste} {Math.ceil(hud.hasteRemaining)}s
+                </span>
+              )}
+              {hud.gravityRemaining > 0 && (
+                <span className="flex items-center gap-1 border border-[#8d45bf]/60 bg-[#190c24]/92 px-2 py-0.5 text-[#d7adff] tabular-nums">
+                  <Sparkles className="h-3 w-3" /> {t.relics.gravity} {Math.ceil(hud.gravityRemaining)}s
+                </span>
+              )}
+              {hud.bloodfuryRemaining > 0 && (
+                <span className="flex items-center gap-1 border border-[#cc1b24]/65 bg-[#260b0b]/92 px-2 py-0.5 text-[#ff9888] tabular-nums">
+                  <Flame className="h-3 w-3" /> {t.relics.bloodfury} {Math.ceil(hud.bloodfuryRemaining)}s
+                </span>
+              )}
+              {hud.chronoRemaining > 0 && (
+                <span className="flex items-center gap-1 border border-[#2e8f7b]/65 bg-[#072020]/92 px-2 py-0.5 text-[#84fff4] tabular-nums">
+                  <Clock className="h-3 w-3" /> {t.relics.chrono} {Math.ceil(hud.chronoRemaining)}s
+                </span>
+              )}
+              {hud.autoFire && (
+                <span className="border border-[#52ffa0]/55 bg-[#091f14]/92 px-2 py-0.5 text-[#7effb8]">
+                  {t.auto}
+                </span>
+              )}
+              {(hud.supplies.holyWater > 0 ||
+                hud.supplies.salt > 0 ||
+                hud.supplies.key > 0 ||
+                hud.supplies.bandage > 0) && (
+                <span className="text-[10px] tracking-[0.08em] text-[#cbbca8] tabular-nums">
+                  {lang === 'pl' ? 'Zapasy:' : 'Supplies:'}{' '}
+                  {hud.supplies.holyWater > 0 && `W${hud.supplies.holyWater} `}
+                  {hud.supplies.salt > 0 && `S${hud.supplies.salt} `}
+                  {hud.supplies.key > 0 && `K${hud.supplies.key} `}
+                  {hud.supplies.bandage > 0 && `B${hud.supplies.bandage}`}
+                </span>
+              )}
+              {(hud.campBuffs.critBonus > 0 || hud.campBuffs.reloadMult > 1.01) && (
+                <span className="text-[10px] tracking-[0.08em] text-[#ffd894] tabular-nums">
+                  {hud.campBuffs.critBonus > 0 && `+${Math.round(hud.campBuffs.critBonus * 100)}% CRIT `}
+                  {hud.campBuffs.reloadMult > 1.01 &&
+                    `+${Math.round((hud.campBuffs.reloadMult - 1) * 100)}% ${lang === 'pl' ? 'Przeł.' : 'Reload'}`}
+                </span>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 items-center gap-2 border border-[#c9964e]/45 bg-[#0b080e]/92 px-3 py-1.5 sm:grid-cols-[1fr_auto_1fr] sm:gap-3 sm:px-3.5 sm:py-2">
+            {/* Health & Dash */}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between text-[10px] font-semibold tracking-[0.14em] tabular-nums">
+                <span className={hud.deathsDoor ? 'text-[#ff6a5f]' : 'text-[#e8a898]'}>
+                  {hud.deathsDoor
+                    ? lang === 'pl'
+                      ? `WROTA ŚMIERCI (${hud.deathblowResist}%)`
+                      : `DEATH'S DOOR (${hud.deathblowResist}%)`
+                    : 'HP'}
+                </span>
+                <span className={hud.deathsDoor ? 'text-[#ffb4a8]' : 'text-[#f5ebd8]'}>
+                  {hud.hp}/{hud.maxHp}
+                </span>
+              </div>
+              <div className={`h-2 w-full ${hud.deathsDoor ? 'bg-[#3d0a0e]' : 'bg-[#241214]'}`}>
+                <div
+                  className={`h-full transition-all duration-100 ${hud.deathsDoor ? 'animate-pulse' : ''}`}
+                  style={{
+                    width: `${hud.deathsDoor ? 100 : hpPct}%`,
+                    background: hud.deathsDoor
+                      ? 'linear-gradient(90deg, #6f0c14 0%, #e62e36 50%, #ff826c 100%)'
+                      : hpPct < 30
+                        ? '#ff3422'
+                        : '#cc1b24',
+                  }}
+                />
+              </div>
+              <div className="flex items-center gap-2 text-[9px] tracking-[0.14em] text-[#a99a8a]">
+                <span>{t.dash}</span>
+                <div className="h-1 flex-1 bg-[#1e1a24]">
+                  <div
+                    className="h-full bg-[#d47a28]"
+                    style={{ width: `${hud.dashReady * 100}%` }}
+                  />
+                </div>
+                <span className={hud.dashReady >= 0.99 ? 'text-[#e8c37c]' : ''}>
+                  {hud.dashReady >= 0.99 ? 'Shift' : '…'}
+                </span>
+              </div>
+            </div>
+
+            {/* 8 Weapons selector + Mode 2 + Reload + Unified Killstreak Special [Q] */}
+            <div className="pointer-events-auto flex items-center justify-center gap-1">
+              {FOCUS_ORDER.map((mode, idx) => {
+                const meta = FOCUS_META[mode];
+                const unlocked = hud.level >= meta.unlockLevel || mode === heroMeta.startForm;
+                const active = hud.focusMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    disabled={!unlocked}
+                    onClick={() => onSelectWeapon(mode)}
+                    aria-label={`${t.focusNames[mode]} (${idx + 1})`}
+                    title={`${t.focusNames[mode]} (${idx + 1})`}
+                    className="flex h-8 w-6 cursor-pointer flex-col items-center justify-center border text-[10px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-30 sm:w-7"
+                    style={{
+                      borderColor: active
+                        ? hud.evolved
+                          ? '#ffd166'
+                          : meta.hex
+                        : 'rgba(201, 150, 78, 0.28)',
+                      backgroundColor: active ? 'rgba(32, 22, 30, 0.96)' : 'rgba(12, 9, 16, 0.78)',
+                      color: active ? (hud.evolved ? '#ffe082' : meta.hex) : '#c8bba8',
+                    }}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+
+              {/* Mode 2 (RMB) */}
+              <button
+                type="button"
+                disabled={hud.mode2Ready < 0.99}
+                onClick={onTriggerMode2}
+                aria-label={`${t.weaponModes[hud.focusMode].mode2} (PPM)`}
+                title={`${t.weaponModes[hud.focusMode].mode2} (RMB)`}
+                className="relative ml-0.5 flex h-8 min-w-[40px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[9px] font-bold tracking-[0.08em] transition-colors disabled:cursor-not-allowed"
+                style={{
+                  borderColor: hud.mode2Ready >= 0.99 ? '#d47a28' : 'rgba(201,150,78,0.28)',
+                  backgroundColor: hud.mode2Ready >= 0.99 ? '#26140b' : '#0c0910',
+                  color: hud.mode2Ready >= 0.99 ? '#ffd9a8' : '#8e8074',
+                }}
+              >
+                <span className="leading-none">PPM</span>
+                <span className="mt-0.5 text-[8px] tabular-nums leading-none">
+                  {hud.mode2Ready >= 0.99 ? 'M2' : `${Math.floor(hud.mode2Ready * 100)}%`}
+                </span>
+                <span
+                  className="absolute inset-x-0 bottom-0 h-0.5"
+                  style={{
+                    width: `${Math.round(hud.mode2Ready * 100)}%`,
+                    backgroundColor: '#d47a28',
+                  }}
+                />
+              </button>
+
+              {/* Reload [R] */}
+              <button
+                type="button"
+                onClick={onReload}
+                aria-label="Przeładuj broń (R)"
+                title="Reload (R)"
+                className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#c9964e]/35 bg-[#120e18] text-[#dfd1bc] hover:border-[#e3a858]"
+              >
+                <RotateCw
+                  className={`h-3.5 w-3.5 ${hud.reloading ? 'animate-spin text-[#ffd166]' : ''}`}
+                />
+              </button>
+
+              {/* Streamlined 12-Kill Catharsis Special [Q] */}
+              <button
+                type="button"
+                disabled={!hud.killstreakReady}
+                onClick={onTriggerNova}
+                title={`${t.nova} (Q / V) — ${hud.killstreak}/${hud.killstreakTarget}`}
+                className="relative flex h-8 min-w-[46px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[9px] font-bold tracking-[0.1em] transition-colors disabled:cursor-not-allowed"
+                style={{
+                  borderColor: hud.killstreakReady ? '#ffd166' : 'rgba(201, 150, 78, 0.32)',
+                  backgroundColor: hud.killstreakReady
+                    ? 'rgba(54, 22, 10, 0.96)'
+                    : 'rgba(12, 9, 16, 0.85)',
+                  color: hud.killstreakReady ? '#ffe48f' : '#a99a8a',
+                }}
+              >
+                <span className="relative z-10 flex items-center gap-0.5 leading-none">
+                  <Flame className={`h-2.5 w-2.5 ${hud.killstreakReady ? 'text-[#ffae42]' : ''}`} />
+                  Q
+                </span>
+                <span className="relative z-10 mt-0.5 text-[8px] tabular-nums leading-none">
+                  {hud.killstreakReady ? 'MAX' : `${hud.killstreak}/${hud.killstreakTarget}`}
+                </span>
+                <span
+                  className="absolute inset-x-0 bottom-0 h-0.5"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (hud.killstreak / Math.max(1, hud.killstreakTarget)) * 100))}%`,
+                    backgroundColor: hud.killstreakReady ? '#ffd166' : '#d47a28',
+                  }}
+                />
+              </button>
+            </div>
+
+            {/* Weapon Ammo / Tier / Mode description */}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2 text-[10px] font-semibold tracking-[0.12em] tabular-nums">
+                <span className="truncate" style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}>
+                  {t.tier} {hud.level} · {weaponLabel}
+                </span>
+                <span className="shrink-0 text-[#f2e2c8]">
+                  {hud.reloading
+                    ? `${t.reloadingLabel}...`
+                    : `${hud.weaponAmmo}/${hud.weaponMagSize}`}
+                </span>
+              </div>
+              <div className="h-2 w-full bg-[#1a1622]">
+                <div
+                  className="h-full transition-all duration-100"
+                  style={{
+                    width: `${
+                      hud.reloading
+                        ? hud.reloadProgress * 100
+                        : Math.max(0, Math.min(100, (hud.weaponAmmo / Math.max(1, hud.weaponMagSize)) * 100))
+                    }%`,
+                    background: hud.reloading ? '#ffd166' : fMeta.hex,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[9px] tracking-[0.1em] text-[#a99a8a]">
+                <span className="truncate pr-2">{t.weaponModes[hud.focusMode].mode1}</span>
+                <span className="flex shrink-0 items-center gap-1 tabular-nums text-[#6ef6ff]">
+                  <Zap className="h-2.5 w-2.5" /> {hud.charges} · {hud.gems}/{hud.nextTierTarget}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
