@@ -9,6 +9,6 @@
   "runtime_anchors": 9,
   "weakpoint": "WEAKPOINT_EYE",
   "source_blend": "art/blender/source/centipede_ossuarium.blend",
-  "preview": "art/previews/centipede_ossuarium_preview.png",
+  "preview": "art/previews/centipede_ossuarium_preview.jpg",
   "notes": "Blender modular model; nine runtime pivots are driven by the existing checkpointed spine adapter. Draco-compressed GLB uses the locally vendored Three.js r176 decoder."
 }
