@@ -1,0 +1,20 @@
+{
+  "asset_id": "brute_miesisty_kolos",
+  "style": "Hand Painted Dark Fantasy Horror",
+  "format": "GLB",
+  "forward": "+Z",
+  "ground_height": 0,
+  "runtime_pivots": [
+    "CLUB_ARM_RIG",
+    "RUNTIME_BRUTE_HEART_ANCHOR"
+  ],
+  "weakpoint": "WEAKPOINT_HEART",
+  "albedo_textures": 7,
+  "texture_resolution": 512,
+  "albedo_format": "JPEG quality 75",
+  "geometry_compression": "Draco level 6",
+  "source_blend": "art/blender/source/brute_miesisty_kolos.blend",
+  "preview": "art/previews/brute_miesisty_kolos_preview.jpg",
+  "notes": "Generated from Codex Blender script. Source art uses the generated GLB, existing authoritative heart hitpoint, original 1.3 group and existing slam timing.",
+  "triangles": 15272
+}

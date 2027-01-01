@@ -1,10 +1,12 @@
+import {loadBruteAsset,attachBruteAsset} from './bruteAsset';
 import {WeaponImpactVisuals} from './weaponImpact';
 import {makeSpellCore} from './weaponSculpt';
 import { WEAPON_FEEDBACK } from './weaponFeedback';
 import { canUpgrade, giftOffers, EXHAUSTED_GIFT_OBOLS } from './gifts';
 import { TALENTS } from './heroTalents';
 import { FlightVisuals } from './flight';
-import { followHead, hitsSpine, type Spine } from './centipede';
+import { attachCentipedeAsset, followHead, hitsSpine, type Spine } from './centipede';
+import { loadCentipedeAsset } from './centipedeAsset';
 import { PortalGate } from './gate';
 import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
 import { releaseTree } from './sceneResources';
@@ -3467,7 +3469,10 @@ export class EmberEngine {
       bundle.parts.orbitEyes?.forEach((eye, i) => { eye.visible = e.eyeState?.[i] ?? true; });
       this.scene.add(bundle.group, bundle.shadow);
       if (bundle.telegraphRing) this.scene.add(bundle.telegraphRing);
-      this.enemies.push({...e, bundle, pos: vector(pos), chargeDir: vector(chargeDir)});
+      const restoredEnemy = {...e, bundle, pos: vector(pos), chargeDir: vector(chargeDir)};
+      this.enemies.push(restoredEnemy);
+      if (restoredEnemy.kind === 'centipede') this.activateCentipedeAsset(restoredEnemy);
+      else if(restoredEnemy.kind==='brute')this.activateBruteAsset(restoredEnemy);
     }
     for (const {pos, vel, hitIds, ...p} of c.projectiles) {
       const speed = vector(vel).length();
@@ -5824,7 +5829,7 @@ export class EmberEngine {
     const bloodMoonHp = this.activeEvent?.id === 'bloodMoon' ? 1.15 : 1.0;
     const maxHp = Math.max(1, info.hp * diffMod.enemyHp * madnessHp * bloodMoonHp);
 
-    this.enemies.push({
+    const enemy:EnemyEntity = {
       id: this.nextEnemyId++,
       kind,
       bundle,
@@ -5855,7 +5860,43 @@ export class EmberEngine {
       mimicRevealed: kind === 'mimic' ? false : undefined,
       spine: kind === 'centipede' ? [] : undefined,
       eyeState: kind === 'oracleboss' ? Array(bundle.parts.orbitEyes?.length ?? 6).fill(true) : undefined,
+    };
+    this.enemies.push(enemy);
+    if (kind === 'centipede') this.activateCentipedeAsset(enemy);
+    else if(kind==='brute')this.activateBruteAsset(enemy);
+  }
+
+  private activateCentipedeAsset(enemy: EnemyEntity): void {
+    void loadCentipedeAsset().then((model) => {
+      if (this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='centipede'||enemy.bundle.group.getObjectByName('AuthoredCentipedeGLB')) return;
+      const rig = attachCentipedeAsset(enemy.bundle.group, model, enemy.bundle.weakPoint ?? undefined);
+      if (!rig) {
+        console.warn('[Wariacja FPS] Centipede GLB is missing required pivots or materials; keeping procedural fallback.');
+        return;
+      }
+      enemy.bundle.bodyMat = rig.bodyMat;
+      enemy.bundle.weakMat = rig.weakMat;
+      // Keep authoritative weakpoint stable; the visible GLB eye is aligned to it.
+      enemy.bundle.parts.spine = rig.update;
+
+      if (enemy.spine) {
+        rig.update(enemy.spine, enemy.age);
+      }
+    }).catch((error: unknown) => {
+      console.warn('[Wariacja FPS] Centipede GLB failed to load; keeping procedural fallback.', error);
     });
+  }
+
+  private activateBruteAsset(enemy:EnemyEntity):void {
+    void loadBruteAsset().then(model=>{
+      if(this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='brute'||enemy.bundle.group.getObjectByName('AuthoredBruteGLB')||!enemy.bundle.weakPoint)return;
+      const rig=attachBruteAsset(enemy.bundle.group,model,enemy.bundle.weakPoint,enemy.bundle.parts.bell);
+      if(!rig)return;
+      enemy.bundle.bodyMat=rig.bodyMat;
+      enemy.bundle.weakMat=rig.weakMat;
+      // Original hit point is retained; visible heart is aligned with it.
+      enemy.bundle.parts.bell=rig.club;
+    }).catch(error=>console.warn('[Wariacja FPS] Brute GLB failed to load; keeping procedural fallback.',error));
   }
 
   private spawnRelic(): void {

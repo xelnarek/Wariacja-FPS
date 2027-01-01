@@ -1,5 +1,10 @@
 import * as THREE from 'three/webgpu';
 
+// Immutable imported template geometry belongs to the module cache, not a
+// single enemy clone. releaseTree still owns per-enemy materials and fallback meshes.
+const retainedGeometry=new WeakSet<THREE.BufferGeometry>();
+export function retainTemplateGeometry(geometry:THREE.BufferGeometry){retainedGeometry.add(geometry);}
+
 // Only use on roots that own their geometry and materials. Texture maps belong
 // to the shared procedural texture set, and are released separately.
 export function releaseTree(root: THREE.Object3D) {
@@ -14,7 +19,7 @@ export function releaseTree(root: THREE.Object3D) {
       for (const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) materials.add(mat);
     }
   });
-  geometries.forEach(geo => geo.dispose());
+  geometries.forEach(geo => {if(!retainedGeometry.has(geo))geo.dispose();});
   materials.forEach(mat => mat.dispose());
 }
 
