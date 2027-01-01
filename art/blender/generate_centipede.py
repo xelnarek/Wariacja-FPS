@@ -1,4 +1,5 @@
 import bpy, math, os, json
+from array import array
 from pathlib import Path
 from mathutils import Vector
 from math import sin, cos, pi
@@ -41,6 +42,34 @@ def link_obj(o, name, material):
     o.parent = root
     return o
 
+def painted_albedo(name, dark, light, seed, size=512):
+    """Generate a tileable hand-painted pigment map with broad brush strokes."""
+    image = bpy.data.images.new(name + "_HandPainted_Albedo", width=size, height=size, alpha=False, float_buffer=False)
+    pixels = array('f', [0.0]) * (size * size * 4)
+    for y in range(size):
+        v = y / size
+        for x in range(size):
+            u = x / size
+            warp = math.sin(v * 10.0 + seed * 0.17) * 2.4 + math.sin(v * 23.0 - seed * 0.11) * 0.65
+            broad = 0.5 + 0.19 * math.sin(u * 18.0 + v * 4.0 + seed)
+            broad += 0.15 * math.sin(v * 25.0 - u * 5.2 + seed * 0.7)
+            strokes = 0.5 + 0.5 * math.sin((u * 76.0 + warp) * math.pi)
+            fine = 0.5 + 0.5 * math.sin((u * 142.0 + math.sin(v * 17.0 + seed) * 1.6) * math.pi)
+            grain = math.sin((x + seed * 19) * 12.9898 + (y + seed * 7) * 78.233) * 43758.5453
+            grain = (grain - math.floor(grain)) - 0.5
+            pigment = broad + (strokes - 0.5) * 0.105 + (fine - 0.5) * 0.035 + grain * 0.075
+            scratch = max(0.0, math.sin((u * 41.0 + math.sin(v * 13.0 + seed) * 1.7) * math.pi)) ** 16
+            highlight = max(0.0, math.sin((u * 29.0 + math.sin(v * 9.0 + seed * 0.3) * 1.2) * math.pi)) ** 18
+            pigment = max(0.0, min(1.0, pigment - scratch * 0.10 + highlight * 0.07))
+            offset = (y * size + x) * 4
+            pixels[offset] = dark[0] * (1.0 - pigment) + light[0] * pigment
+            pixels[offset + 1] = dark[1] * (1.0 - pigment) + light[1] * pigment
+            pixels[offset + 2] = dark[2] * (1.0 - pigment) + light[2] * pigment
+            pixels[offset + 3] = 1.0
+    image.pixels.foreach_set(pixels)
+    image.pack()
+    return image
+
 def material(name, dark, light, rough, metallic=0, emission=None, scale=6):
     m=bpy.data.materials.new(name); m.diffuse_color=(*dark,1); m.use_nodes=True
     nt=m.node_tree; bs=nt.nodes.get("Principled BSDF")
@@ -48,10 +77,20 @@ def material(name, dark, light, rough, metallic=0, emission=None, scale=6):
     if emission:
         try: bs.inputs["Emission Color"].default_value=(*emission,1); bs.inputs["Emission Strength"].default_value=1.8
         except: pass
-    noise=nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=scale; noise.inputs["Detail"].default_value=5
-    ramp=nt.nodes.new("ShaderNodeValToRGB"); ramp.color_ramp.elements[0].color=(*dark,1); ramp.color_ramp.elements[1].color=(*light,1)
-    nt.links.new(noise.outputs["Fac"],ramp.inputs["Fac"]); nt.links.new(ramp.outputs["Color"],bs.inputs["Base Color"])
-    bump=nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.16; bump.inputs["Distance"].default_value=.035
+    # Real albedo image is embedded in the GLB; procedural noise remains only as
+    # a Blender authoring detail and is not relied on by the browser renderer.
+    image = painted_albedo(name, dark, light, sum(ord(ch) for ch in name) % 97)
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.name = name + "_Albedo_Texture"
+    tex.label = "Hand-painted albedo"
+    tex.image = image
+    tex.interpolation = "Linear"
+    tex.location = (-420, 260)
+    for link in list(bs.inputs["Base Color"].links): nt.links.remove(link)
+    nt.links.new(tex.outputs["Color"], bs.inputs["Base Color"])
+    m["hand_painted_albedo"] = image.name
+    bump=nt.nodes.new("ShaderNodeBump"); bump.inputs["Strength"].default_value=.08; bump.inputs["Distance"].default_value=.02
+    noise=nt.nodes.new("ShaderNodeTexNoise"); noise.inputs["Scale"].default_value=scale; noise.inputs["Detail"].default_value=4
     nt.links.new(noise.outputs["Fac"],bump.inputs["Height"]); nt.links.new(bump.outputs["Normal"],bs.inputs["Normal"])
     return m
 
@@ -174,6 +213,7 @@ export_objs=[o for o in collection.objects if o.type in {"MESH","CURVE","EMPTY"}
 for o in export_objs: o.select_set(True)
 bpy.context.view_layer.objects.active=root
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"centipede_ossuarium.glb"),export_format="GLB",use_selection=True,export_apply=True,export_materials="EXPORT",export_cameras=False,export_lights=False,
+    export_image_format="JPEG",export_image_quality=85,
     export_draco_mesh_compression_enable=True,
     export_draco_mesh_compression_level=6,
     export_draco_position_quantization=14,
