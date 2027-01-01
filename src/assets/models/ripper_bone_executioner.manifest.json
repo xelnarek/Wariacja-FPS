@@ -20,5 +20,6 @@
   "weapon_arm_pivot": "RUNTIME_RIPPER_WEAPON_ARM",
   "source_blend": "art/blender/source/ripper_bone_executioner.blend",
   "preview": "art/previews/ripper_bone_executioner_preview.jpg",
-  "notes": "Asymmetric executioner with split iron helm, exposed ribs, torn blood leather apron, serrated crescent cleaver and articulated weapon arm. Preserve existing Ripper HP, speed, radius, damage and 4.6s charge sequence."
+  "notes": "High-poly Blender generator and technical design are committed. Runtime GLB export was generated and locally validated but is not yet published; do not activate the runtime loader until the complete GLB is committed.",
+  "status": "source-generator-only"
 }
