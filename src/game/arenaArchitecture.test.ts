@@ -1,5 +1,5 @@
 import {test,expect} from 'vitest';
-import {makeArchMasonry,pointedArchPaths,makeTatteredBanner,makeFlutedColumn} from './arenaArchitecture';
+import {makeArchMasonry,pointedArchPaths,makeTatteredBanner,makeFlutedColumn,makeStoneWing,makeStoneWingRibs} from './arenaArchitecture';
 test('gothic arch is anchored at both capitals, bounded and includes a continuous peak',()=>{
  const paths=pointedArchPaths();expect(paths[0].getPoint(0).toArray()).toEqual([-2.4,6.42,0]);expect(paths[0].getPoint(1).toArray()).toEqual(paths[1].getPoint(0).toArray());expect(paths[1].getPoint(1).toArray()).toEqual([2.4,5.02,0]);const g=makeArchMasonry();g.computeBoundingBox();expect(g.boundingBox!.min.y).toBeLessThan(5.3);expect(g.boundingBox!.max.y).toBeGreaterThan(8.5);expect(g.getAttribute('position').count).toBeLessThan(1000);g.dispose();const banner=makeTatteredBanner();banner.computeBoundingBox();expect(banner.boundingBox!.min.y).toBeGreaterThan(-3.1);expect(banner.boundingBox!.max.y).toBeLessThan(.001);banner.dispose();
 });
@@ -12,4 +12,11 @@ test('fluted stone column has outward normals and stays inside its unchanged col
   expect(p.getX(i)*n.getX(i)+p.getZ(i)*n.getZ(i)).toBeGreaterThan(0);
  }
  g.dispose();
+});
+test('carved wings have finite detailed sculpt surfaces and remain bounded',()=>{
+ for(const g of [makeStoneWing(),makeStoneWingRibs()]){
+  g.computeBoundingBox();expect(g.getAttribute('position').count).toBeGreaterThan(200);
+  expect(g.boundingBox!.max.x).toBeLessThan(1.6);expect(g.boundingBox!.min.x).toBeGreaterThan(0);
+  expect([...g.getAttribute('normal').array].every(Number.isFinite)).toBe(true);g.dispose();
+ }
 });

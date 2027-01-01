@@ -1,3 +1,4 @@
+import {WeaponImpactVisuals} from './weaponImpact';
 import {makeSpellCore} from './weaponSculpt';
 import { WEAPON_FEEDBACK } from './weaponFeedback';
 import { canUpgrade, giftOffers, EXHAUSTED_GIFT_OBOLS } from './gifts';
@@ -413,6 +414,7 @@ export class EmberEngine {
   private gemGeo: THREE.OctahedronGeometry;
   private waveGeo: THREE.PlaneGeometry;
   private flight: FlightVisuals;
+  private weaponImpacts: WeaponImpactVisuals;
   private bloodDropGeo: THREE.SphereGeometry;
   private splatterDecalGeo: THREE.PlaneGeometry;
   private critRingGeo: THREE.PlaneGeometry;
@@ -880,6 +882,7 @@ export class EmberEngine {
     this.waveGeo = new THREE.PlaneGeometry(2.0, 2.0);
     this.waveGeo.rotateX(-Math.PI / 2);
     this.flight = new FlightVisuals(this.scene);
+    this.weaponImpacts=new WeaponImpactVisuals(this.scene);
     this.bloodDropGeo = new THREE.SphereGeometry(0.085, 6, 5);
     this.splatterDecalGeo = new THREE.PlaneGeometry(1, 1);
     this.splatterDecalGeo.rotateX(-Math.PI / 2);
@@ -1097,6 +1100,9 @@ export class EmberEngine {
         texture.anisotropy = texture.wrapS === THREE.RepeatWrapping ? limit : Math.min(limit, 8);
         texture.needsUpdate = true;
       }
+    }
+    for(const surface of Object.values(this.tex.armory))for(const t of Object.values(surface)){
+      t.anisotropy=limit;t.needsUpdate=true;
     }
     this.renderer.info.autoReset = false;
     this.contextLost = false;
@@ -3740,6 +3746,7 @@ export class EmberEngine {
       this.projPool.push({ group: p.group, core: p.core, halo: p.halo });
     }
     this.projectiles = [];
+    this.weaponImpacts?.clear();
     for (const arc of this.lightningArcs) {
       this.scene.remove(arc.line);
       arc.line.geometry.dispose();
@@ -3925,7 +3932,8 @@ export class EmberEngine {
           for (const p of this.projectiles) p.group.position.lerpVectors(p.prevPos, p.pos, alpha);
         }
         try {
-          this.flight.update(this.projectiles, this.camera, this.renderer.domElement.height, this.settings.reduceMotion);
+          this.flight.update(this.projectiles, this.camera, this.renderer.domElement.height, this.settings.reduceMotion,this.isSoftwareGl||this.settings.quality==='low');
+          this.weaponImpacts.update(this.elapsed,this.camera,this.settings.reduceMotion);
           this.renderFrame();
         } finally {
           this.camera.position.copy(this.currentCamera);
@@ -5365,12 +5373,16 @@ export class EmberEngine {
     }
 
     if(fromPlayer&&kind&&(kind!=='daggers'||this.armory.sigil==='shard')) geo=this.spellCores.get(kind) ?? geo;
+    if(!geo.hasAttribute('color')){
+      const white=new Float32Array(geo.getAttribute('position').count*3);white.fill(1);
+      geo.setAttribute('color',new THREE.BufferAttribute(white,3));
+    }
     let pooled = this.projPool.pop();
     if (!pooled) {
       const group = new THREE.Group();
       const core = new THREE.Mesh(
         geo,
-        new THREE.MeshBasicMaterial({ color: 0xffffff })
+        new THREE.MeshBasicMaterial({ color: 0xffffff,vertexColors:true })
       );
       const halo = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -5397,7 +5409,7 @@ export class EmberEngine {
     group.quaternion.identity();
     const coreColor=(core.material as THREE.MeshBasicMaterial).color;
     coreColor.setHex(fromPlayer?color:0xffcf78);
-    if(fromPlayer && kind!=='halberd' && kind!=='plaguebell')coreColor.lerp(_whiteHot,.42);
+    if(fromPlayer && kind!=='halberd' && kind!=='plaguebell')coreColor.lerp(_whiteHot,.21);
     group.position.copy(origin);
     core.rotation.set(0, 0, 0);
     const spin =
@@ -6876,9 +6888,11 @@ export class EmberEngine {
       }
 
       const projDt = !p.fromPlayer && this.chronoRemaining > 0 ? dt * 0.5 : dt;
+      this.flight.record(p,p.pos,Math.max(0,p.life-dt));
       p.prevPos.copy(p.pos);
       p.pos.addScaledVector(p.vel, projDt);
       p.group.position.copy(p.pos);
+      if(p.fromPlayer&&p.guided&&p.weaponKind) p.group.lookAt(_vecC.copy(p.pos).add(p.vel));
       if (p.weaponKind === 'plaguebell') {
         const expand = 0.9 + Math.min(2.6, p.life * 2.1);
         p.core.scale.setScalar(expand);
@@ -7063,7 +7077,7 @@ export class EmberEngine {
             this.hp = Math.min(this.maxHp, this.hp + fx.healOnHit);
             _vecB.copy(p.vel).normalize();
             this.damageEnemy(j, dmg, isCrit, p.guided, protectedAura, p.pos, _vecB, p.knockback, isHeadshot, fx.healOnKill);
-            if(!isCrit && p.weaponKind) this.playWeaponHitAccent(p);
+            if(p.weaponKind&&p.splashRadius<=0) this.playWeaponHitAccent(p,isCrit);
 
             if (p.chainArc && this.enemies.length > 1) {
               for (let k = 0; k < this.enemies.length; k++) {
@@ -8029,9 +8043,10 @@ export class EmberEngine {
   }
 
   private lastWeaponFxAt = -1;
-  private playWeaponHitAccent(p:ProjectileEntity) {
+  private playWeaponHitAccent(p:ProjectileEntity,critical=false) {
     if(!p.weaponKind || (this.elapsed>=this.lastWeaponFxAt && this.elapsed-this.lastWeaponFxAt<.07))return;
     this.lastWeaponFxAt=this.elapsed;const q=WEAPON_FEEDBACK[p.weaponKind];
+    this.weaponImpacts.emit(p.weaponKind,p.pos,p.vel,p.color,this.elapsed,critical);
     this.pulseImpactLight(p.pos,p.color,q.impact*.65,8,24);
     if(q.wisps>1)this.spawnFireWisps(p.pos,p.color,Math.min(2,q.wisps),.36);
     else if(q.ring>0)this.spawnShockwave(p.pos,p.color,q.ring*.65,.22);
@@ -8039,6 +8054,7 @@ export class EmberEngine {
   private spawnProjectileBlast(pos:THREE.Vector3,p:ProjectileEntity) {
     if(!p.fromPlayer||!p.weaponKind) {this.spawnExplosionFX(pos,p.color,p.splashRadius,1.05);return;}
     const q=WEAPON_FEEDBACK[p.weaponKind];
+    this.weaponImpacts.emit(p.weaponKind,pos,p.vel,p.color,this.elapsed);
     // Match the visible radius to the existing damage radius; never modify it.
     this.spawnShockwave(pos,p.color,p.splashRadius,p.weaponKind==='plaguebell'?.54:.38);
     this.spawnFireWisps(pos,p.color,Math.max(2,q.wisps*2),.75);
@@ -8049,7 +8065,8 @@ export class EmberEngine {
   private spawnWeaponSurfaceFX(pos:THREE.Vector3,p:ProjectileEntity) {
     if(!p.weaponKind)return;
     const q=WEAPON_FEEDBACK[p.weaponKind];
-    this.spawnSparks(pos,p.color,q.sparks,1.05,undefined,.65);
+    this.weaponImpacts.emit(p.weaponKind,pos,p.vel,p.color,this.elapsed);
+    this.spawnSparks(pos,p.color,q.sparks,1.05,_vecB.copy(p.vel).normalize(),.65);
     if(q.wisps)this.spawnFireWisps(pos,p.color,q.wisps,.45);
     if(q.smoke)this.spawnSmokeBurst(pos,0x51483c,q.smoke,.56);
     if(q.ring)this.spawnShockwave(pos,p.color,q.ring,.27);
