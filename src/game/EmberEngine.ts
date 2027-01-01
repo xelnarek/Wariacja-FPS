@@ -2,6 +2,7 @@ import { TALENTS } from './heroTalents';
 import { FlightVisuals } from './flight';
 import { attachCentipedeAsset, followHead, hitsSpine, type Spine } from './centipede';
 import { loadCentipedeAsset } from './centipedeAsset';
+import { attachHoundAsset, loadHoundAsset } from './houndAsset';
 import { PortalGate } from './gate';
 import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
 import { releaseTree } from './sceneResources';
@@ -3472,6 +3473,7 @@ export class EmberEngine {
       const restoredEnemy = {...e, bundle, pos: vector(pos), chargeDir: vector(chargeDir)};
       this.enemies.push(restoredEnemy);
       if (restoredEnemy.kind === 'centipede') this.activateCentipedeAsset(restoredEnemy.id);
+      if (restoredEnemy.kind === 'hound') this.activateHoundAsset(restoredEnemy.id);
     }
     for (const {pos, vel, hitIds, ...p} of c.projectiles) {
       const speed = vector(vel).length();
@@ -5831,6 +5833,7 @@ export class EmberEngine {
       eyeState: kind === 'oracleboss' ? Array(bundle.parts.orbitEyes?.length ?? 6).fill(true) : undefined,
     });
     if (kind === 'centipede') this.activateCentipedeAsset(enemyId);
+    if (kind === 'hound') this.activateHoundAsset(enemyId);
   }
 
   private activateCentipedeAsset(enemyId: number): void {
@@ -5855,6 +5858,27 @@ export class EmberEngine {
       }
     }).catch((error: unknown) => {
       console.warn('[Wariacja FPS] Centipede GLB failed to load; keeping procedural fallback.', error);
+    });
+  }
+
+
+  private activateHoundAsset(enemyId: number): void {
+    void loadHoundAsset().then((model) => {
+      if (this.disposed) return;
+      const enemy = this.enemies.find((candidate) => candidate.id === enemyId);
+      if (!enemy || enemy.kind !== 'hound') return;
+      const rig = attachHoundAsset(enemy.bundle.group, model);
+      if (!rig) {
+        console.warn('[Wariacja FPS] Hound GLB is missing its body, weak point, jaw or four leg pivots; keeping procedural fallback.');
+        return;
+      }
+      enemy.bundle.bodyMat = rig.bodyMat;
+      enemy.bundle.weakMat = rig.weakMat;
+      enemy.bundle.weakPoint = rig.weakPoint;
+      enemy.bundle.parts.legs = rig.legs;
+      enemy.bundle.parts.jaw = rig.jaw;
+    }).catch((error: unknown) => {
+      console.warn('[Wariacja FPS] Hound GLB failed to load; keeping procedural fallback.', error);
     });
   }
 
