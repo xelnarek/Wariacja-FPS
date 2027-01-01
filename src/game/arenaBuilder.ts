@@ -1,3 +1,4 @@
+import { batchArchitecture, releaseTree } from './sceneResources';
 import * as THREE from 'three/webgpu';
 import {
   abs,
@@ -855,7 +856,11 @@ export function buildArenaEnvironment(
     }
   };
 
+  let layoutKey = '';
   const rebuildLayout = (style: ArenaStyle, size: ArenaSize) => {
+    if (layoutKey === style + size) return;
+    layoutKey = style + size;
+    releaseTree(dynamicRoot);
     while (dynamicRoot.children.length > 0) {
       dynamicRoot.remove(dynamicRoot.children[0]);
     }
@@ -1437,6 +1442,12 @@ export function buildArenaEnvironment(
       dynamicRoot.add(mon);
       floatingMonoliths.push(mon);
     }
+    const moving = new Set<THREE.Object3D>([
+      ...floatingMonoliths, ...astrolabes, ...giantTentacles, ...swayingBells,
+      ...crows.map(c => c.pivot), ...chains.map(c => c.pivot), ...firePlumes.map(f => f.group),
+    ]);
+    if (trackingEye) moving.add(trackingEye);
+    batchArchitecture(dynamicRoot, moving);
   };
 
   const applyTheme = (

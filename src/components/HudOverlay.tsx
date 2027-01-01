@@ -1,3 +1,4 @@
+import { DROP_KILLS } from '../game/loadout';
 import {
   Brain,
   Clock,
@@ -41,6 +42,7 @@ interface HudOverlayProps {
   onToggleMute: () => void;
   onSelectWeapon: (mode: HudSnapshot['focusMode']) => void;
   onCycleWeapon?: () => void;
+  onBell: () => void;
   onTriggerNova: () => void;
   onTriggerMode2: () => void;
   onReload: () => void;
@@ -133,6 +135,7 @@ export function HudOverlay({
   onToggleMute,
   onSelectWeapon,
   onCycleWeapon,
+  onBell,
   onTriggerNova,
   onTriggerMode2,
   onReload,
@@ -148,6 +151,8 @@ export function HudOverlay({
   const fMeta = FOCUS_META[hud.focusMode];
   const heroMeta = HERO_META[hud.hero];
   const weaponLabel = hud.evolved ? t.evolvedNames[hud.focusMode] : t.focusNames[hud.focusMode];
+  const currentSlot = hud.pickedWeapons.indexOf(hud.focusMode) + 1;
+  const dropProgress = `${hud.dropKills}/${DROP_KILLS} · ${hud.dropSeconds}s`;
   const amuletSynergies = computeActiveAmuletSynergies(hud.amulets);
   const synergizedAmulets = new Set(amuletSynergies.flat());
   const isHighStyle =
@@ -281,8 +286,13 @@ export function HudOverlay({
       )}
 
       {/* Top-left compact run counters */}
-      <div className="fixed left-3 top-3 flex max-w-[540px] flex-col gap-2 sm:left-4 sm:top-4">
+      <div className="fixed left-3 top-3 flex max-w-[540px] [@media(max-height:540px)]:origin-top-left [@media(max-height:540px)]:scale-[0.78] flex-col gap-2 sm:left-4 sm:top-4">
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          {!hud.trainingMode && hud.locationId !== 'hub' && (
+            <div className="gothic-hud-bar order-last px-2 py-1 text-xs tabular-nums text-[#f3c578]">
+              {lang === 'pl' ? 'Zrzut' : 'Drop'} · {dropProgress}
+            </div>
+          )}
           <div className="gothic-hud-bar px-3.5 py-2 sm:px-4">
             <div className="font-display text-lg font-bold tracking-wider text-[#faf0de] tabular-nums sm:text-xl">
               {formatTime(hud.elapsed)}
@@ -368,6 +378,10 @@ export function HudOverlay({
               {hud.effectiveTouch ? `${t.altar} ×${hud.altarTokens}` : `[B] ${t.altar} ×${hud.altarTokens}`}
             </button>
           )}
+          <button type="button" className="pointer-events-auto border border-amber-500/60 bg-black/70 px-2 py-1 text-amber-200 disabled:opacity-60"
+            onClick={onBell} disabled={hud.bellReady < 1}>
+            {lang === 'pl' ? 'Dzwon' : 'Bell'} {hud.bellReady < 1 ? Math.ceil((1-hud.bellReady)*7.5) + 's' : ''}
+          </button>
           {hud.cursedRelics > 0 && (
             <span className="inline-flex items-center gap-1 border border-[#e04232]/55 bg-[#220c10]/88 px-1.5 py-0.5 text-[#ff9f94] tabular-nums">
               <Skull className="h-2.5 w-2.5" /> {hud.cursedRelics}
@@ -550,13 +564,13 @@ export function HudOverlay({
       )}
 
       {/* Location Lore Intro Toast */}
-      {hud.locationIntroBanner && (
-        <div className="pointer-events-none fixed inset-x-0 top-20 z-20 flex justify-center px-4">
+      {hud.locationIntroBanner && hud.banner?.tone !== 'crimson' && !boss && (
+        <div className="pointer-events-none fixed inset-x-0 top-36 xl:top-20 z-20 flex justify-center px-4">
           <div className="gothic-hud-bar max-w-lg px-5 py-2.5 text-center">
             <div className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#faf0de]">
               {t.arenas[hud.locationIntroBanner.locationId].label}
             </div>
-            <div className="mt-1 text-xs italic text-[#d8cab6]">
+            <div className="mt-1 text-xs italic text-[#d8cab6] [@media(max-height:540px)]:hidden">
               “{t.arenas[hud.locationIntroBanner.locationId].lore}”
             </div>
           </div>
@@ -564,8 +578,8 @@ export function HudOverlay({
       )}
 
       {/* Event banner */}
-      {hud.banner && (
-        <div className="fixed inset-x-0 top-24 flex flex-col items-center">
+      {hud.banner && (!hud.locationIntroBanner || hud.banner.tone === 'crimson') && (
+        <div className="fixed inset-x-0 top-32 flex flex-col items-center xl:top-24">
           <div
             className="border-y px-6 py-2 text-center shadow-lg"
             style={{
@@ -700,6 +714,9 @@ export function HudOverlay({
             <Sparkles className="h-3.5 w-3.5" />
             <span>
               {!hud.effectiveTouch ? '[T] ' : ''}
+              {hud.pickedWeapons.length === 2
+                ? (lang === 'pl' ? `Wymień broń ${currentSlot} na ` : `Replace slot ${currentSlot} with `)
+                : (lang === 'pl' ? 'Podnieś ' : 'Take ')}
               {t.rarities[hud.nearWeaponDrop.rarity]} {t.focusNames[hud.nearWeaponDrop.weapon]} (
               {t.affixes[hud.nearWeaponDrop.affix].name})
             </span>
@@ -841,7 +858,7 @@ export function HudOverlay({
                       className="truncate"
                       style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}
                     >
-                      {weaponLabel}
+                      {currentSlot}/{hud.pickedWeapons.length} · {weaponLabel}
                     </span>
                     <span className="shrink-0 text-[#f5e7cf]">
                       {hud.reloading
@@ -994,7 +1011,7 @@ export function HudOverlay({
             </div>
           )}
 
-          <div className="gothic-hud-bar grid grid-cols-1 items-center gap-2.5 px-4 py-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4 sm:py-2.5">
+          <div className="gothic-hud-bar grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1.3fr)] items-center gap-2 px-2 py-2 lg:gap-4 lg:px-4 lg:py-2.5">
             {/* Health & Dash */}
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between text-xs font-bold tracking-[0.12em] tabular-nums">
@@ -1036,21 +1053,19 @@ export function HudOverlay({
               </div>
             </div>
 
-            {/* 8 Weapons selector + Mode 2 + Reload + Unified Killstreak Special [Q] */}
+            {/* Equipped slots and combat actions */}
             <div className="pointer-events-auto flex items-center justify-center gap-1">
-              {FOCUS_ORDER.map((mode, idx) => {
+              {(hud.trainingMode ? FOCUS_ORDER : hud.pickedWeapons).map((mode, idx) => {
                 const meta = FOCUS_META[mode];
-                const unlocked = hud.level >= meta.unlockLevel || mode === heroMeta.startForm;
                 const active = hud.focusMode === mode;
                 return (
                   <button
                     key={mode}
                     type="button"
-                    disabled={!unlocked}
                     onClick={() => onSelectWeapon(mode)}
                     aria-label={`${t.focusNames[mode]} (${idx + 1})`}
                     title={`${t.focusNames[mode]} (${idx + 1})`}
-                    className="flex h-9 w-7 cursor-pointer flex-col items-center justify-center border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-30 sm:w-8"
+                    className={`flex h-10 ${hud.trainingMode ? 'w-6' : 'w-16 lg:w-20'} cursor-pointer flex-col items-center justify-center border text-xs font-bold transition-colors`}
                     style={{
                       borderColor: active
                         ? hud.evolved
@@ -1062,10 +1077,16 @@ export function HudOverlay({
                     }}
                   >
                     {idx + 1}
+                    {!hud.trainingMode && <span className="max-w-20 truncate px-1 text-[10px]">{t.focusNames[mode]}</span>}
                   </button>
                 );
               })}
 
+              {!hud.trainingMode && hud.pickedWeapons.length === 1 && (
+                <span className="grid h-10 w-16 place-content-center border border-dashed border-stone-600 text-center text-xs text-stone-400 lg:w-20">
+                  2 · {lang === 'pl' ? 'wolne' : 'empty'}
+                </span>
+              )}
               {/* Mode 2 (RMB) */}
               <button
                 type="button"
@@ -1139,7 +1160,7 @@ export function HudOverlay({
             </div>
 
             {/* Weapon Ammo / Tier / Mode description */}
-            <div className="flex flex-col gap-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <div className="flex items-center justify-between gap-2 text-xs font-bold tracking-[0.08em] tabular-nums">
                 <span className="truncate" style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}>
                   {t.tier} {hud.level} · {weaponLabel}

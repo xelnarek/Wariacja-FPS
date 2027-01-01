@@ -42,6 +42,13 @@ for (const backend of ['WebGL2','WebGPU']) {
       await page.keyboard.press('p');
       const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ember_midrun_v2')!));
       expect(saved.elapsed).toBeGreaterThan(0);
+      expect(saved.schemaVersion).toBe(3);
+      expect(saved.checkpoint.state.shotParity).toBeGreaterThan(0);
+      expect(saved.checkpoint.enemies.length).toBeGreaterThan(0);
+      if (touch) {
+        // Force the recovery path using only the IndexedDB backup.
+        await page.evaluate(() => localStorage.removeItem('ember_midrun_v2'));
+      }
       await context.setOffline(true);
       await page.reload({waitUntil:'domcontentloaded'});
       const resume = page.getByRole('button',{name:/WZNÓW PRÓBĘ/i});
@@ -49,6 +56,10 @@ for (const backend of ['WebGL2','WebGPU']) {
       await expect(page.getByText(/Ładowanie katedry/)).toHaveCount(0);
       await resume.click();
       await expect(page.getByText(/ZABÓJSTWA/i).first()).toBeVisible();
+      await page.keyboard.press('p');
+      const resumed = await page.evaluate(() => JSON.parse(localStorage.getItem('ember_midrun_v2')!));
+      expect(resumed.runId).toBe(saved.runId);
+      expect(resumed.checkpoint.state.shotParity).toBe(saved.checkpoint.state.shotParity);
       expect(errors).toEqual([]);
     });
   });

@@ -1,4 +1,9 @@
-import { FireBuffer, movementAxes } from './input';
+import { PortalGate } from './gate';
+import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
+import { releaseTree } from './sceneResources';
+import { shotEffects, EVOLUTION } from './combat';
+import { balanceSpawn, isShooter, pactToll, pressure } from './director';
+import { FireBuffer, movementAxes, resolveKey } from './input';
 import { FrameTimes, SimulationClock } from './simulation';
 import { _colHit, _segHit, getEnemyVerticalBounds, resolveCircleVsArenaCollider, segmentVsArenaCollider, segmentVsPointDistSq, segmentVsVerticalCapsuleDistSq } from './physics';
 import * as THREE from 'three/webgpu';
@@ -181,6 +186,7 @@ interface EnemyEntity {
 }
 
 interface ProjectileEntity {
+  effects: ReturnType<typeof shotEffects>;
   group: THREE.Group;
   core: THREE.Mesh;
   halo: THREE.Sprite;
@@ -336,6 +342,8 @@ export interface EngineCallbacks {
   onHudUpdate: (snap: HudSnapshot) => void;
   onKill: (kind: EnemyKind) => void;
   onRunComplete: (summary: {
+    runId: string;
+    config: RunConfig;
     time: number;
     kills: number;
     wave: number;
@@ -438,7 +446,10 @@ export class EmberEngine {
   private lastEssenceEarned = 0;
   private deathReason: 'hp' | 'fall' | 'retire' = 'hp';
   private rng = new SeededRandom(Date.now());
+  private gate: PortalGate;
   private currentSeed = 0;
+  private runId = '';
+  private checkpointAt = 0;
   private random = () => this.rng.next();
   private fireBuffer = new FireBuffer();
   private clock = new SimulationClock();
@@ -459,6 +470,10 @@ export class EmberEngine {
     this.bellCooldown = Math.max(0, this.bellCooldown - dt);
     this.lastCamera.copy(this.camera.position);
     this.updateGameplay(dt);
+    if (this.phase !== 'playing' || this.elapsed >= this.checkpointAt) {
+      this.saveMidRun();
+      this.checkpointAt = this.elapsed + 10;
+    }
     if (!this.cameraPrimed) this.lastCamera.copy(this.camera.position);
     this.cameraPrimed = true;
   };
@@ -608,10 +623,14 @@ export class EmberEngine {
 
   // Randomized world weapon drops, rare Cataclysm shard drops, & Narrator queue
   private weaponDrops: WeaponDropEntity[] = [];
-  private weaponDropTimer = 18;
-  private activeWeaponDrop: WeaponDropSpec | null = null;
+  private weaponDropTimer = DROP_SECONDS;
+  private dropKills = 0;
+  private eliteDrop = false;
+  private slots: WeaponSlot[] = [];
+  private get activeWeaponDrop() {
+    return this.slots.find(s => s.weapon === this.focusMode)?.spec ?? null;
+  }
   private nearWeaponDrop: WeaponDropEntity | null = null;
-  private pickedWeapons = new Set<FocusMode>();
   private killstreakCount = 0;
   private readonly killstreakTarget = 12;
   private cataclysmDrops: Array<{ group: THREE.Group; pos: THREE.Vector3; age: number }> = [];
@@ -639,6 +658,18 @@ export class EmberEngine {
   // Spawning / pacing
   private nextEnemyId = 1;
   private spawnTimer = 1.0;
+  private nextVolley = 0;
+  private stageKills = 0;
+
+  private getPressure() {
+    let nearby = 0;
+    let boss = false;
+    for (const enemy of this.enemies) {
+      if (enemy.pos.distanceToSquared(this.playerPos) < 49) nearby++;
+      if (ENEMY_INFO[enemy.kind].isBoss) boss = true;
+    }
+    return pressure(this.wave, this.runConfig.mode, this.hp / this.maxHp, nearby, boss);
+  }
   private relicTimer: number = ARENA_CONSTANTS.relicInterval;
   private nextVeilBossAt = 64;
   private nextOracleBossAt = 102;
@@ -763,10 +794,10 @@ export class EmberEngine {
     this.scene.add(this.camera);
 
     // Lovecraftian 3-point dark cathedral lighting (readable silhouettes & stone detail)
-    this.hemiLight = new THREE.HemisphereLight(0x755c96, 0x2c2038, 1.55);
+    this.hemiLight = new THREE.HemisphereLight(0x755c96, 0x2c2038, 2.45);
     this.scene.add(this.hemiLight);
 
-    this.keyLight = new THREE.DirectionalLight(0xebd4b8, 2.4);
+    this.keyLight = new THREE.DirectionalLight(0xebd4b8, 3.2);
     this.keyLight.position.set(16, 30, 12);
     if (!this.isSoftwareGl) {
       this.keyLight.castShadow = true;
@@ -900,6 +931,7 @@ export class EmberEngine {
     this.tex = createProceduralTextures();
     this.arena = buildArenaEnvironment(this.tex, this.settings.arenaStyle, this.runConfig.arenaSize);
     this.scene.add(this.arena.group);
+    this.gate = new PortalGate(this.arena.portalGroup, this.tex, this.settings.quality === 'low');
     this.arena.applyTheme(this.settings.arenaStyle, this.scene, this.keyLight, this.hemiLight, this.rimLight);
 
     // Title showcase Avatar of the Sunken Eye & Hero Duel Diorama
@@ -1167,9 +1199,9 @@ export class EmberEngine {
 
   private applyQualityPixelRatio(q: GraphicsQuality): void {
     if (this.isSoftwareGl) {
-      this.maxDynamicDpr = 1;
-      this.dynamicDpr = 1;
-      this.renderer.setPixelRatio(1);
+      this.maxDynamicDpr = Math.min(1, Math.sqrt(480000 / Math.max(1, this.container.clientWidth * this.container.clientHeight)));
+      this.dynamicDpr = this.maxDynamicDpr;
+      this.renderer.setPixelRatio(this.dynamicDpr);
       return;
     }
     const mobileCap = this.effectiveTouch ? 2.0 : 2.5;
@@ -1188,6 +1220,7 @@ export class EmberEngine {
   }
 
   private isWeaponEvolved(): boolean {
+    if (this.level >= 2 && this.amulets.includes(EVOLUTION[this.focusMode])) return true;
     if (this.level < 3) return false;
     return (this.perks.focus ?? 0) >= 1 && (this.perks.quickfire ?? 0) >= 1;
   }
@@ -1195,7 +1228,15 @@ export class EmberEngine {
   private scheduleNextFrame(): void {
     if (this.disposed) return;
     if (this.isSoftwareGl && this.rendererReady) {
-      this.afterDraw(() => this.tick());
+      if (this.backendLabel === 'WebGPU') {
+        // Do not queue unbounded work on software adapters.
+        void this.renderer.waitForGPU().then(
+          () => { if (!this.disposed) this.frameId = requestAnimationFrame(() => this.tick()); },
+          () => { this.recoverDevice(); this.scheduleNextFrame(); }
+        );
+      } else {
+        this.afterDraw(() => this.tick());
+      }
     } else {
       this.frameId = requestAnimationFrame(() => this.tick());
     }
@@ -1424,7 +1465,8 @@ export class EmberEngine {
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
-    const code = e.code;
+    if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement || e.repeat) return;
+    const code = this.phase === 'playing' ? resolveKey(e.code, this.settings.bindings) : e.code;
     if (code === 'F3') {
       e.preventDefault();
       this.showDebug = !this.showDebug;
@@ -1508,6 +1550,7 @@ export class EmberEngine {
     else if (code === 'KeyE') this.triggerWeaponMode2();
     else if (code === 'KeyQ' || code === 'KeyV' || code === 'KeyC') this.triggerKillstreakSpecial();
     else if (code === 'KeyR') this.reloadWeapon();
+    else if (code === 'KeyH') this.triggerBell();
     else if (code === 'KeyL') this.toggleFlashlight();
     else if (code === 'KeyT') this.pickupWeaponDrop();
     else if (code === 'KeyG') this.enterPortal();
@@ -1516,18 +1559,15 @@ export class EmberEngine {
     else if (code === 'KeyX') {
       this.settings = { ...this.settings, autoFire: !this.settings.autoFire };
       this.emitHud();
-    } else if (code === 'Digit1') this.selectWeapon('daggers');
-    else if (code === 'Digit2') this.selectWeapon('lance');
-    else if (code === 'Digit3') this.selectWeapon('scythe');
-    else if (code === 'Digit4') this.selectWeapon('emberstar');
-    else if (code === 'Digit5') this.selectWeapon('stormorb');
-    else if (code === 'Digit6') this.selectWeapon('halberd');
-    else if (code === 'Digit7') this.selectWeapon('mercurypistol');
-    else if (code === 'Digit8') this.selectWeapon('plaguebell');
+    } else if (/^Digit[1-8]$/.test(code)) {
+      const index = Number(code.slice(5)) - 1;
+      const mode = this.trainingMode ? FOCUS_ORDER[index] : this.slots[index]?.weapon;
+      if (mode) this.selectWeapon(mode);
+    }
   };
 
   private onKeyUp = (e: KeyboardEvent): void => {
-    this.keys.delete(e.code);
+    this.keys.delete(resolveKey(e.code, this.settings.bindings));
   };
 
   // Public API
@@ -1558,12 +1598,14 @@ export class EmberEngine {
   }
 
   updateSettings(next: GameSettings, paletteId: number): void {
+    if (this.phase !== 'title') next = { ...next, arenaStyle: this.settings.arenaStyle };
     const styleChanged = next.arenaStyle !== this.settings.arenaStyle;
     const fovChanged = next.fov !== this.settings.fov;
     const qualChanged = next.quality !== this.settings.quality;
     const autoDprChanged = next.autoDpr !== this.settings.autoDpr;
     this.settings = { ...next };
     this.paletteId = paletteId;
+    if ((next.muted || next.narratorMuted) && 'speechSynthesis' in window) speechSynthesis.cancel();
     this.audio.setVolumes(next.volume, next.sfxVolume, next.muted);
 
     if (fovChanged) {
@@ -1718,7 +1760,21 @@ export class EmberEngine {
   }
 
   triggerBell(): void {
-    this.triggerKillstreakSpecial();
+    if (this.phase !== 'playing' || this.bellCooldown > 0) return;
+    this.bellCooldown = 7.5;
+    this.bellPulse = 1;
+    this.audio.playBell(0.35, 155.6);
+    this.spawnShockwave(this.playerPos, 0xffc777, 7, 0.45);
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const p = this.projectiles[i];
+      if (!p.fromPlayer && p.pos.distanceToSquared(this.playerPos) < 49) this.removeProjectile(i);
+    }
+    for (const e of this.enemies) {
+      if (e.pos.distanceToSquared(this.playerPos) > 49 || ENEMY_INFO[e.kind].isBoss) continue;
+      e.staggerTimer = 0.6;
+      if (e.chargeState === 1) { e.phaseCycle = 3.75; e.chargeState = 0; }
+      if (isShooter(e.kind)) e.actionTimer = Math.max(1.35, e.actionTimer);
+    }
   }
 
   triggerNova(): void {
@@ -1932,12 +1988,14 @@ export class EmberEngine {
 
   pickupWeaponDrop(): void {
     if (this.phase !== 'playing' || !this.nearWeaponDrop) return;
+    if (this.nearWeaponDrop.pos.distanceToSquared(this.playerPos) > 16) return;
     this.equipWeaponDrop(this.nearWeaponDrop);
   }
 
   private equipWeaponDrop(drop: WeaponDropEntity): void {
     const idx = this.weaponDrops.indexOf(drop);
-    if (idx !== -1) this.weaponDrops.splice(idx, 1);
+    if (idx === -1) return;
+    this.weaponDrops.splice(idx, 1);
     this.scene.remove(drop.group);
     drop.group.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
@@ -1946,8 +2004,7 @@ export class EmberEngine {
       }
     });
     this.nearWeaponDrop = null;
-    this.activeWeaponDrop = drop.spec;
-    this.pickedWeapons.add(drop.spec.weapon);
+    this.slots = equip(this.slots, this.focusMode, {weapon: drop.spec.weapon, spec: drop.spec});
     this.focusMode = drop.spec.weapon;
     this.ammoMap[this.focusMode] = FOCUS_META[this.focusMode].magSize;
     this.reloadingTimer = 0;
@@ -1962,25 +2019,21 @@ export class EmberEngine {
       drop.spec.rarity === 'ancient' ? 'gold' : drop.spec.rarity === 'cursed' ? 'crimson' : 'cyan',
       2.6
     );
+    this.saveMidRun();
     this.emitHud();
   }
 
   cycleWeapon(direction = 1): void {
-    const heroStart = HERO_META[this.runConfig.hero].startForm;
-    const idx = FOCUS_ORDER.indexOf(this.focusMode);
-    for (let i = 1; i <= FOCUS_ORDER.length; i++) {
-      const c = FOCUS_ORDER[(idx + direction * i + FOCUS_ORDER.length) % FOCUS_ORDER.length];
-      if (this.trainingMode || this.level >= FOCUS_META[c].unlockLevel || c === heroStart || this.pickedWeapons.has(c)) {
-        this.selectWeapon(c);
-        return;
-      }
-    }
+    const pool = this.trainingMode ? FOCUS_ORDER : this.slots.map(s => s.weapon);
+    if (pool.length < 2) return;
+    this.selectWeapon(pool[(pool.indexOf(this.focusMode) + direction + pool.length) % pool.length]);
   }
 
   selectWeapon(mode: FocusMode): void {
-    const heroStart = HERO_META[this.runConfig.hero].startForm;
-    if (!this.trainingMode && this.level < FOCUS_META[mode].unlockLevel && mode !== heroStart && !this.pickedWeapons.has(mode)) {
-      return;
+    if (this.phase !== 'playing' || mode === this.focusMode) return;
+    if (!this.slots.some(s => s.weapon === mode)) {
+      if (!this.trainingMode) return;
+      this.slots = equip(this.slots, this.focusMode, {weapon: mode, spec: null});
     }
     this.focusMode = mode;
     this.reloadingTimer = 0;
@@ -2160,13 +2213,14 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
     this.audio.playBell(0.28, 220);
     this.emitHud();
   }
 
   selectAmulet(id: AmuletId): void {
-    if (this.phase !== 'amulet') return;
+    if (this.phase !== 'amulet' || !this.amuletChoices.includes(id)) return;
     if (!this.amulets.includes(id) && this.amulets.length < 10) {
       this.amulets.push(id);
       if (id === 'boneReliquary') {
@@ -2189,6 +2243,8 @@ export class EmberEngine {
       this.audio.playRelic();
     }
     this.amuletChoices = [];
+    this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
+    this.checkpointAt = this.elapsed;
     this.resetClock();
     this.phase = 'playing';
     this.lastTime = performance.now();
@@ -2204,6 +2260,7 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
     this.audio.playBell(0.32, 164.8);
     this.emitHud();
@@ -2221,27 +2278,22 @@ export class EmberEngine {
   selectCircleNode(nodeId: string): void {
     if (this.phase !== 'circlemap') return;
     const node = this.circleNodes.find((n) => n.id === nodeId);
-    if (!node) return;
-    this.circleStage = Math.min(5, node.stage + 1);
+    if (!node?.available || node.cleared) return;
+    this.stageKills = 0;
+    this.clearEntities();
+    this.circleStage = node.stage === 5 ? 0 : Math.min(5, node.stage + 1);
     const loc = node.location;
     this.settings = { ...this.settings, arenaStyle: loc };
     this.arena.rebuildLayout(loc, this.runConfig.arenaSize);
     this.arena.applyTheme(loc, this.scene, this.keyLight, this.hemiLight, this.rimLight);
     this.arena.setPortalActive(false);
     this.arena.setSecretBroken(false);
+    this.pendingShopTimer = 0;
     this.portalActive = false;
     this.secretFound = false;
     this.secretWallHp = 3;
     (this.emberPoints.material as THREE.PointsMaterial).color.setHex(this.ambientEmberHex(loc));
 
-    // Clear active enemies & move player near entrance
-    for (const e of this.enemies) {
-      this.scene.remove(e.bundle.group, e.bundle.shadow);
-      if (e.bundle.telegraphRing) this.scene.remove(e.bundle.telegraphRing);
-      e.bundle.bodyMat.dispose();
-      e.bundle.weakMat?.dispose();
-    }
-    this.enemies = [];
     const spawnZ = Math.min(11, this.arenaRadius * 0.4);
     this.playerPos.set(0, groundHeightAt(0, spawnZ, this.arenaRadius, loc), spawnZ);
     this.playerVel.set(0, 0, 0);
@@ -2249,8 +2301,24 @@ export class EmberEngine {
     this.locationIntroBanner = { locationId: loc, life: 4.0 };
     this.resetClock();
     this.phase = 'playing';
-    this.lastTime = performance.now();
+    this.checkpointAt = this.elapsed;
 
+    if (loc === 'hub') {
+      this.portalActive = true;
+      this.arena.setPortalActive(true);
+    } else {
+      const toll = pactToll(this.runConfig.pact, node.stage);
+      this.hp = Math.max(1, this.hp - toll.hp);
+      this.sanity = Math.max(0, this.sanity - toll.sanity);
+      this.obols += toll.obols;
+      this.obolsEarned += toll.obols;
+      this.altarTokens = Math.min(5, this.altarTokens + toll.altar);
+      if (toll.ambush) {
+        this.spawnEnemy('hound');
+        this.spawnEnemy('wraith');
+        this.spawnWeaponDrop(this.playerPos, true);
+      }
+    }
     if (node.nodeType === 'hub') {
       this.hp = Math.min(this.maxHp, this.hp + 35);
       this.sanity = Math.min(100, this.sanity + 35);
@@ -2576,6 +2644,7 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
     this.audio.playBell(0.32, 146.8);
     this.sayNarrator('shop', 2, 'violet');
@@ -2800,10 +2869,11 @@ export class EmberEngine {
     this.mode2Cooldown = 0;
     this.perfectDodgeTimer = 0;
     this.flameLightTimer = 0;
-    this.activeWeaponDrop = null;
+    this.slots = [{weapon: HERO_META[this.runConfig.hero].startForm, spec: null}];
     this.nearWeaponDrop = null;
-    this.pickedWeapons.clear();
-    this.weaponDropTimer = 18;
+    this.dropKills = 0;
+    this.eliteDrop = false;
+    this.weaponDropTimer = DROP_SECONDS;
     this.killstreakCount = 0;
     this.cataclysmDropCooldown = 0;
     this.portalActive = false;
@@ -2900,6 +2970,7 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.spawnTrainingDummies();
 
     const t = COPY[this.settings.lang];
@@ -2919,6 +2990,13 @@ export class EmberEngine {
     this.arena.applyTheme(this.settings.arenaStyle, this.scene, this.keyLight, this.hemiLight, this.rimLight);
 
     const seed = config.mode === 'daily' ? dailySeed() : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+    this.runId = crypto.randomUUID?.() ?? `${Date.now()}-${seed}`;
+    this.shotParity = 0;
+    this.nextVolley = 0;
+    this.stageKills = 0;
+    this.ashRiftTimer = 0;
+    this.weatherPrev = 'none';
+    this.checkpointAt = 0;
     this.currentSeed = seed;
     this.rng.reseed(seed);
     this.nextEnemyId = 1;
@@ -2994,7 +3072,9 @@ export class EmberEngine {
     this.perks = {};
     this.amulets = [];
     this.amuletChoices = [];
-    this.circleStage = this.settings.arenaStyle === 'hub' ? 0 : 1;
+    this.circleStage = this.settings.arenaStyle === 'hub' ? 0
+      : this.settings.arenaStyle === 'city' ? 5 : this.settings.arenaStyle === 'crypt' ? 4
+      : this.settings.arenaStyle === 'port' ? 3 : 2;
     this.circleNodes = buildCircleMapNodes(this.circleStage, this.settings.arenaStyle);
     this.giftChoices = [];
     this.resetTelemetry();
@@ -3057,6 +3137,7 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.bellPulse = 1;
     this.audio.playBell(0.26, 130.8);
     this.locationIntroBanner = { locationId: this.settings.arenaStyle, life: 3.8 };
@@ -3065,16 +3146,14 @@ export class EmberEngine {
       this.portalActive = true;
       this.arena.setPortalActive(true);
     } else {
-      this.spawnEnemy('cultist');
+      // Give the first shot a readable target in front of the player.
+      this.spawnEnemy('cultist', new THREE.Vector3(0, 0, startZ - 15), true);
       this.spawnEnemy('cultist');
       this.spawnEnemy('squid');
       if (config.mode === 'siege') {
         this.spawnEnemy('hound');
         this.spawnEnemy('rlyeh');
       }
-      // Spawn one randomized starter weapon drop nearby to invite exploration
-      const dropZ = Math.max(-4, startZ - 10);
-      this.spawnWeaponDrop(new THREE.Vector3(this.rng.range(-4.5, 4.5), 0, dropZ), false);
     }
 
     const t = COPY[this.settings.lang];
@@ -3096,6 +3175,8 @@ export class EmberEngine {
     this.arena.rebuildLayout(saved.arenaStyle, saved.runConfig.arenaSize);
     this.arena.applyTheme(saved.arenaStyle, this.scene, this.keyLight, this.hemiLight, this.rimLight);
 
+    this.runId = saved.runId ?? `legacy-${saved.seed}-${saved.savedAtUtc}`;
+    this.checkpointAt = saved.elapsed + 10;
     this.currentSeed = saved.seed;
     this.rng.reseed(saved.seed);
 
@@ -3159,6 +3240,7 @@ export class EmberEngine {
     this.resetTelemetry();
     this.resetWeaponAmmoAndStage();
     this.focusMode = saved.focusMode;
+    this.slots = restoreSlots(this.focusMode, HERO_META[this.runConfig.hero].startForm);
     this.bossesSpawned = saved.bossesSpawned;
     this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
 
@@ -3188,37 +3270,238 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.bellPulse = 1;
     this.audio.playBell(0.26, 155.6);
 
-    this.spawnEnemy('cultist');
-    this.spawnEnemy('squid');
-    if (this.wave >= 3) this.spawnEnemy('ripper');
+    if (saved.checkpoint) {
+      this.restoreCheckpoint(saved.checkpoint);
+    } else {
+      this.killstreakCount = Math.round(this.novaCharge * this.killstreakTarget / 100);
+      this.spawnEnemy('cultist');
+      this.spawnEnemy('squid');
+      if (this.wave >= 3) this.spawnEnemy('ripper');
+      this.refreshSynergies(false);
+    }
+    this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
 
     const t = COPY[this.settings.lang];
     this.showBanner(`${t.resumeRun} · ${t.wave} ${this.wave}`, `${t.obols}: ${this.obols}`, 'cyan', 2.4);
     this.sayNarrator('resumed', 2, 'cyan');
-    this.requestPointerLock();
+    if (this.phase === 'playing') this.requestPointerLock();
     this.emitHud();
+  }
+
+  private checkpointState() {
+    return {
+      yaw: this.yaw,
+      pitch: this.pitch,
+      grounded: this.grounded,
+      coyoteTimer: this.coyoteTimer,
+      jumpBufferTimer: this.jumpBufferTimer,
+      dashTimer: this.dashTimer,
+      dashCooldown: this.dashCooldown,
+      invulnTimer: this.invulnTimer,
+      hitStopTimer: this.hitStopTimer,
+      bobPhase: this.bobPhase,
+      recoil: this.recoil,
+      recoilPitch: this.recoilPitch,
+      recoilRoll: this.recoilRoll,
+      shopState: this.shopState,
+      pendingShopTimer: this.pendingShopTimer,
+      activeSynergies: this.activeSynergies,
+      synergyIcd: this.synergyIcd,
+      dmgWindowEvents: this.dmgWindowEvents,
+      peakDps: this.peakDps,
+      maxCombo: this.maxCombo,
+      totalDamageDealt: this.totalDamageDealt,
+      critsLanded: this.critsLanded,
+      executesPerformed: this.executesPerformed,
+      altCasts: this.altCasts,
+      synergyProcs: this.synergyProcs,
+      obolsEarned: this.obolsEarned,
+      bestStyleIdx: this.bestStyleIdx,
+      lastHitSource: this.lastHitSource,
+      combo: this.combo,
+      comboTimer: this.comboTimer,
+      inLight: this.inLight,
+      flashlightOn: this.flashlightOn,
+      styleScore: this.styleScore,
+      lastStyleTag: this.lastStyleTag,
+      styleDecayDelay: this.styleDecayDelay,
+      veilActive: this.veilActive,
+      hasteRemaining: this.hasteRemaining,
+      gravityRemaining: this.gravityRemaining,
+      bloodfuryRemaining: this.bloodfuryRemaining,
+      chronoRemaining: this.chronoRemaining,
+      fireCooldown: this.fireCooldown,
+      mode2Cooldown: this.mode2Cooldown,
+      homingCooldown: this.homingCooldown,
+      quietTimer: this.quietTimer,
+      shotParity: this.shotParity,
+      ammoMap: this.ammoMap,
+      reloadingTimer: this.reloadingTimer,
+      reloadTotal: this.reloadTotal,
+      perfectDodgeTimer: this.perfectDodgeTimer,
+      flameLightTimer: this.flameLightTimer,
+      amuletChoices: this.amuletChoices,
+      portalActive: this.portalActive,
+      secretFound: this.secretFound,
+      secretWallHp: this.secretWallHp,
+      activeEvent: this.activeEvent,
+      nextEventAt: this.nextEventAt,
+      ashRiftTimer: this.ashRiftTimer,
+      giftChoices: this.giftChoices,
+      giftReason: this.giftReason,
+      weaponDropTimer: this.weaponDropTimer,
+      dropKills: this.dropKills,
+      eliteDrop: this.eliteDrop,
+      killstreakCount: this.killstreakCount,
+      cataclysmDropCooldown: this.cataclysmDropCooldown,
+      deathsDoor: this.deathsDoor,
+      deathsDoorHits: this.deathsDoorHits,
+      deathsDoorEntries: this.deathsDoorEntries,
+      deathblowResistBonus: this.deathblowResistBonus,
+      deathsDoorCinematic: this.deathsDoorCinematic,
+      supplies: this.supplies,
+      curioState: this.curioState,
+      campState: this.campState,
+      campCritBonus: this.campCritBonus,
+      campReloadMult: this.campReloadMult,
+      campSanityResist: this.campSanityResist,
+      campAmbushPending: this.campAmbushPending,
+      lastExpeditionWave: this.lastExpeditionWave,
+      nextEnemyId: this.nextEnemyId,
+      spawnTimer: this.spawnTimer,
+      nextVolley: this.nextVolley,
+      stageKills: this.stageKills,
+      relicTimer: this.relicTimer,
+      nextVeilBossAt: this.nextVeilBossAt,
+      nextOracleBossAt: this.nextOracleBossAt,
+      bellCooldown: this.bellCooldown,
+      weatherKind: this.weatherKind,
+      weatherPhase: this.weatherPhase,
+      weatherDeadline: this.weatherDeadline,
+      nextWeatherAt: this.nextWeatherAt,
+      weatherPrev: this.weatherPrev,
+    };
+  }
+
+  captureCheckpoint() {
+    return {
+      state: this.checkpointState(),
+      phase: this.phase,
+      playerPos: this.playerPos.toArray(),
+      playerVel: this.playerVel.toArray(),
+      dashDir: this.dashDir.toArray(),
+      weapons: this.slots.map(s => ({...s})),
+      secretBroken: this.arena.secretBroken,
+      rng: this.rng.snapshot(),
+      enemies: this.enemies.map(({bundle, pos, chargeDir, ...e}) => ({
+        ...e, pos: pos.toArray(), chargeDir: chargeDir.toArray(),
+      })),
+      projectiles: this.projectiles.map(({group, core, halo, pos, prevPos, vel, hitIds, trailAnchor, ...p}) => ({
+        ...p, pos: pos.toArray(), vel: vel.toArray(), hitIds: [...hitIds],
+      })),
+      gems: this.gemsList.map(({mesh, pos, vel, ...g}) => ({...g, pos: pos.toArray(), vel: vel.toArray()})),
+      relics: this.relics.map(({kind, age, pos}) => ({kind, age, pos: pos.toArray()})),
+      drops: this.weaponDrops.map(({spec, age, pos}) => ({spec, age, pos: pos.toArray()})),
+      shards: this.cataclysmDrops.map(({age, pos}) => ({age, pos: pos.toArray()})),
+      holes: this.blackHoles.map(({group, core, ring, pos, ...h}) => ({...h, pos: pos.toArray()})),
+    };
+  }
+
+  private restoreCheckpoint(c: NonNullable<MidRunSave['checkpoint']>) {
+    const vector = (coords: number[]) => new THREE.Vector3().fromArray(coords);
+    this.playerPos.fromArray(c.playerPos);
+    this.playerVel.fromArray(c.playerVel);
+    this.dashDir.fromArray(c.dashDir);
+    this.slots = restoreSlots(this.focusMode, HERO_META[this.runConfig.hero].startForm, c.weapons);
+    // Only assign fields from the engine's allowlist, never arbitrary keys from storage.
+    const state = this.checkpointState();
+    for (const key of Object.keys(state) as Array<keyof typeof state>) {
+      if (Object.hasOwn(c.state, key)) Object.assign(state, { [key]: c.state[key] });
+    }
+    Object.assign(this, state);
+    this.arena.setSecretBroken(c.secretBroken);
+    this.arena.setPortalActive(this.portalActive);
+    this.flashlight.intensity = this.flashlightOn ? 15.5 : 0;
+    this.camera.position.copy(this.eyePosition());
+    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    for (const {pos, chargeDir, ...e} of c.enemies) {
+      const bundle = buildEnemyModel(e.kind, this.tex);
+      bundle.group.position.fromArray(pos);
+      bundle.shadow.position.set(pos[0], groundHeightAt(pos[0], pos[2], this.arenaRadius, this.settings.arenaStyle) + 0.04, pos[2]);
+      bundle.parts.orbitEyes?.forEach((eye, i) => { eye.visible = e.eyeState?.[i] ?? true; });
+      this.scene.add(bundle.group, bundle.shadow);
+      if (bundle.telegraphRing) this.scene.add(bundle.telegraphRing);
+      this.enemies.push({...e, bundle, pos: vector(pos), chargeDir: vector(chargeDir)});
+    }
+    for (const {pos, vel, hitIds, ...p} of c.projectiles) {
+      const speed = vector(vel).length();
+      this.spawnProjectile(vector(pos), vector(vel).normalize(), speed, p.damage, p.fromPlayer,
+        p.guided, p.radius, p.splashRadius, p.pierce, p.color, p.critBonus, p.chillOnHit,
+        p.weaponKind, p.knockback, p.chainArc);
+      const shot = this.projectiles.at(-1)!;
+      shot.vel.fromArray(vel);
+      shot.hitIds = new Set(hitIds);
+      shot.effects = p.effects ?? shot.effects;
+      shot.life = p.life;
+      shot.maxLife = p.maxLife;
+    }
+    for (const g of c.gems) {
+      this.spawnGem(vector(g.pos), g.value);
+      const gem = this.gemsList.at(-1)!;
+      gem.pos.fromArray(g.pos);
+      gem.vel.fromArray(g.vel);
+      gem.age = g.age;
+      gem.phase = g.phase;
+    }
+    for (const {kind, age, pos} of c.relics) {
+      const group = buildRelicModel(kind, this.tex);
+      group.position.fromArray(pos);
+      this.scene.add(group);
+      this.relics.push({kind, age, pos: vector(pos), group});
+    }
+    for (const {spec, age, pos} of c.drops) {
+      const group = buildWeaponDropModel(spec, this.tex);
+      group.position.fromArray(pos);
+      this.scene.add(group);
+      this.weaponDrops.push({spec, age, pos: vector(pos), group});
+    }
+    for (const shard of c.shards) {
+      this.spawnCataclysmDrop(vector(shard.pos));
+      this.cataclysmDrops.at(-1)!.age = shard.age;
+    }
+    for (const {pos, ...h} of c.holes) {
+      const mesh = buildBlackHoleMesh();
+      mesh.group.position.fromArray(pos);
+      this.scene.add(mesh.group);
+      this.blackHoles.push({...h, ...mesh, pos: vector(pos)});
+    }
+    this.rng.reseed(c.rng);
+    if (['gift', 'shop', 'camp', 'curio', 'amulet', 'circlemap', 'deathsdoor'].includes(c.phase)) this.phase = c.phase;
   }
 
   saveMidRun(): void {
     if (this.trainingMode) return;
-    if (this.phase !== 'playing' && this.phase !== 'paused' && this.phase !== 'gift' && this.phase !== 'shop') return;
+    if (!this.runId || this.phase === 'title' || this.phase === 'gameover') return;
     if (this.hp <= 0) return;
     saveMidRunSave({
-      schemaVersion: 2,
+      schemaVersion: 3,
+      runId: this.runId,
+      checkpoint: this.captureCheckpoint(),
       savedAtUtc: new Date().toISOString(),
       runConfig: { ...this.runConfig },
       arenaStyle: this.settings.arenaStyle,
       elapsed: this.elapsed,
       wave: this.wave,
       kills: this.kills,
-      score: Math.round(this.score),
-      hp: Math.ceil(this.hp),
+      score: this.score,
+      hp: this.hp,
       maxHp: this.maxHp,
       ward: this.ward,
-      sanity: Math.round(this.sanity),
+      sanity: this.sanity,
       mindState: this.mindState,
       obols: this.obols,
       level: this.level,
@@ -3228,11 +3511,11 @@ export class EmberEngine {
       perks: { ...this.perks },
       amulets: [...this.amulets],
       circleStage: this.circleStage,
-      novaCharge: Math.round(this.novaCharge),
+      novaCharge: this.novaCharge,
       litBraziers: [],
       bossesSpawned: this.bossesSpawned,
       seed: this.currentSeed,
-      altCharge: Math.round(this.altCharge),
+      altCharge: this.altCharge,
       weaponForgeLevel: this.weaponForgeLevel,
       cursedRelics: this.cursedRelics,
       transmutedCount: this.transmutedCount,
@@ -3251,6 +3534,7 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
     this.emitHud();
   }
@@ -3266,18 +3550,18 @@ export class EmberEngine {
   }
 
   returnToTitle(): void {
-    if (this.phase === 'playing' || this.phase === 'paused' || this.phase === 'gift' || this.phase === 'shop') {
-      this.saveMidRun();
-    }
+    this.saveMidRun();
     this.clearEntities();
     this.execTargetId = null;
     this.execRing.visible = false;
     this.shopState = null;
     this.phase = 'title';
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
     this.fireBuffer.reset();
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.showcaseBoss.group.visible = true;
     this.showcaseBoss.shadow.visible = true;
     this.showcaseHero.group.visible = true;
@@ -3294,8 +3578,8 @@ export class EmberEngine {
 
   retireRun(): void {
     if (this.trainingMode) {
-      this.trainingMode = false;
       this.returnToTitle();
+      this.trainingMode = false;
       return;
     }
     if (this.phase === 'playing' || this.phase === 'paused' || this.phase === 'gift' || this.phase === 'shop') {
@@ -3304,7 +3588,7 @@ export class EmberEngine {
   }
 
   selectGift(perk: PerkKind): void {
-    if (this.phase !== 'gift') return;
+    if (this.phase !== 'gift' || !this.giftChoices.includes(perk)) return;
     this.perks[perk] = (this.perks[perk] ?? 0) + 1;
     if (perk === 'ward') this.ward = Math.min(4, this.ward + 1);
     if (perk === 'bastion') {
@@ -3317,6 +3601,7 @@ export class EmberEngine {
     this.resetClock();
     this.phase = 'playing';
     this.giftChoices = [];
+    this.saveMidRun();
     this.lastTime = performance.now();
     const info = COPY[this.settings.lang].perks[perk];
     this.showBanner(info.name, this.isWeaponEvolved() ? COPY[this.settings.lang].evolvedNames[this.focusMode] : info.desc, 'gold', 2.4);
@@ -3337,18 +3622,18 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
     this.emitHud();
   }
 
   private endRun(reason: 'hp' | 'fall' | 'retire'): void {
     if (this.trainingMode) {
-      this.trainingMode = false;
       this.returnToTitle();
+      this.trainingMode = false;
       return;
     }
     if (this.phase === 'gameover') return;
-    clearMidRunSave();
     this.phase = 'gameover';
     this.deathReason = reason;
     this.execTargetId = null;
@@ -3357,6 +3642,7 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
     this.postMortem = {
       peakDps: Math.round(this.peakDps),
@@ -3377,6 +3663,8 @@ export class EmberEngine {
       this.sayNarrator('death', 0, 'crimson');
     }
     const result = this.callbacks.onRunComplete({
+      runId: this.runId,
+      config: this.runConfig,
       time: this.elapsed,
       kills: this.kills,
       wave: this.wave,
@@ -3385,6 +3673,7 @@ export class EmberEngine {
       reason,
       madnessRank: this.runConfig.madnessRank ?? 0,
     });
+    clearMidRunSave();
     this.isNewRecord = result.isNewRecord;
     this.lastEssenceEarned = result.essenceEarned;
     if (result.isNewRecord) this.bestTime = this.elapsed;
@@ -3400,8 +3689,9 @@ export class EmberEngine {
     for (const e of this.enemies) {
       this.scene.remove(e.bundle.group, e.bundle.shadow);
       if (e.bundle.telegraphRing) this.scene.remove(e.bundle.telegraphRing);
-      e.bundle.bodyMat.dispose();
-      e.bundle.weakMat?.dispose();
+      releaseTree(e.bundle.group);
+      releaseTree(e.bundle.shadow);
+      if (e.bundle.telegraphRing) releaseTree(e.bundle.telegraphRing);
     }
     this.enemies = [];
     for (const p of this.projectiles) {
@@ -3433,7 +3723,7 @@ export class EmberEngine {
       (g.mesh.material as THREE.Material).dispose();
     }
     this.gemsList = [];
-    for (const r of this.relics) this.scene.remove(r.group);
+    for (const r of this.relics) { this.scene.remove(r.group); releaseTree(r.group); }
     this.relics = [];
     for (const s of this.sparks) {
       this.scene.remove(s.mesh);
@@ -3540,11 +3830,11 @@ export class EmberEngine {
         this.fpsSamples = 0;
         this.fpsTimer = 0;
         if (!this.isSoftwareGl && this.settings.autoDpr && this.phase === 'playing') {
-          if (this.currentFps < 46 && this.dynamicDpr > 1.0) {
+          if (this.currentFps < 46 && this.dynamicDpr > 0.7) {
             this.lowFpsAccum += 0.5;
             this.highFpsAccum = 0;
             if (this.lowFpsAccum >= 2.0) {
-              this.dynamicDpr = Math.max(1.0, Math.round((this.dynamicDpr - 0.15) * 20) / 20);
+              this.dynamicDpr = Math.max(0.7, Math.round((this.dynamicDpr - 0.15) * 20) / 20);
               this.renderer.setPixelRatio(this.dynamicDpr);
               this.lowFpsAccum = 0;
             }
@@ -3706,6 +3996,7 @@ export class EmberEngine {
       this.arena.trackingEye.lookAt(this.playerPos.x, this.playerPos.y + 1.5, this.playerPos.z);
     }
     if (this.arena.portalGroup.visible) {
+      if (!this.settings.reduceMotion) this.gate.update(dt);
       this.arena.portalCore.rotation.z += dt * 1.45;
       const pulse = 1 + Math.sin(this.clockTime * 4) * 0.08;
       this.arena.portalCore.scale.setScalar(pulse);
@@ -4150,7 +4441,7 @@ export class EmberEngine {
 
     // Portal & secret shrine triggers
     if (!this.trainingMode && this.settings.arenaStyle !== 'hub') {
-      if (!this.portalActive && this.kills >= Math.max(16, (this.circleStage + 1) * 14)) {
+      if (!this.portalActive && this.settings.arenaStyle !== 'city' && this.stageKills >= 12 + this.circleStage * 2) {
         this.portalActive = true;
         this.arena.setPortalActive(true);
         this.audio.playBell(0.32, 164.8);
@@ -4237,7 +4528,9 @@ export class EmberEngine {
     this.updateCataclysmDrops(dt);
     this.updateExecuteTarget();
     this.updateSpawnDirector(dt);
+    if (this.phase !== 'playing') return;
     this.updateEnemies(dt);
+    if (this.phase !== 'playing') return;
     this.updateProjectiles(dt);
     this.updateGems(dt, firing);
     this.updateRelics(dt);
@@ -4328,6 +4621,19 @@ export class EmberEngine {
     this.narratorTimer = priority === 0 ? 4.2 : 3.4;
     if (priority >= 3) this.narratorCooldown = 12;
     this.audio.playNarratorCue(tone);
+    if (!this.settings.muted && this.settings.sfxVolume > 0 && 'speechSynthesis' in window) {
+      const voice = speechSynthesis.getVoices().find(v => v.localService && v.lang.startsWith(this.settings.lang));
+      if (voice) {
+        const line = new SpeechSynthesisUtterance(text);
+        line.voice = voice;
+        line.lang = voice.lang;
+        line.pitch = 0.76;
+        line.rate = 0.94;
+        line.volume = this.settings.sfxVolume;
+        speechSynthesis.cancel();
+        speechSynthesis.speak(line);
+      }
+    }
   }
 
   private updateSanityAndLantern(dt: number): void {
@@ -4413,15 +4719,32 @@ export class EmberEngine {
     this.nearWeaponDrop = nearest;
   }
 
+  private dropWeaponReward(pos: THREE.Vector3, elite: boolean) {
+    this.weaponDropTimer = DROP_SECONDS;
+    this.dropKills = 0;
+    this.spawnWeaponDrop(pos, elite || this.eliteDrop);
+    this.eliteDrop = false;
+    this.checkpointAt = this.elapsed;
+    const t = COPY[this.settings.lang];
+    const spec = this.weaponDrops.at(-1)!.spec;
+    this.showBanner(t.focusNames[spec.weapon], this.settings.lang === 'pl'
+      ? 'Broń na ziemi · podejdź, by ją podnieść' : 'Weapon dropped · approach to pick up', 'gold', 2);
+  }
+
   private spawnWeaponDrop(customPos?: THREE.Vector3, isEliteOrBoss = false): void {
-    if (this.weaponDrops.length >= 3) return;
+    if (this.weaponDrops.length >= 3) {
+      const oldest = this.weaponDrops.shift()!;
+      this.scene.remove(oldest.group);
+      releaseTree(oldest.group);
+      if (this.nearWeaponDrop === oldest) this.nearWeaponDrop = null;
+    }
     const spec = rollWeaponDrop(
       this.wave,
       isEliteOrBoss,
       this.rng.next(),
       this.rng.next(),
       this.rng.next(),
-      this.focusMode
+      [...this.slots.map(s => s.weapon), ...this.weaponDrops.map(d => d.spec.weapon)]
     );
     let pos: THREE.Vector3;
     if (customPos) {
@@ -4698,7 +5021,7 @@ export class EmberEngine {
     const evolved = this.isWeaponEvolved();
     const hero = HERO_META[this.runConfig.hero];
     const mod = this.armory.mods[this.focusMode] ?? 'a';
-    const pactRate = this.runConfig.pact === 'whisper' ? 0.82 : 1.0;
+    const pactRate = this.runConfig.pact === 'whisper' ? 1 / 1.3 : 1.0;
     const pactDmg = this.runConfig.pact === 'blood' ? 1.3 : this.runConfig.pact === 'shadow' ? 0.8 : 1.0;
     const quickMult = Math.max(
       0.72,
@@ -5003,6 +5326,11 @@ export class EmberEngine {
     chainArc = false
   ): void {
     const kind = fromPlayer ? (weaponKind ?? this.focusMode) : undefined;
+    if (!fromPlayer) {
+      const dx = origin.x - this.playerPos.x;
+      const dz = origin.z - this.playerPos.z;
+      this.audio.playIncoming(dx * Math.cos(this.yaw) - dz * Math.sin(this.yaw), Math.hypot(dx, dz));
+    }
     let geo: THREE.BufferGeometry = this.projGeo;
     if (!fromPlayer) {
       geo = this.orbGeo;
@@ -5081,6 +5409,9 @@ export class EmberEngine {
     this.scene.add(group);
 
     this.projectiles.push({
+      effects: shotEffects(kind, this.runConfig.hero, this.activeWeaponDrop, this.amulets,
+        this.perks, this.skillTree, this.inLight, this.mindState, this.bloodfuryRemaining > 0,
+        this.campCritBonus, this.bonusCritBonus, this.bonusDmgMult, this.hasSynergy('cryoVolley')),
       group,
       core,
       halo,
@@ -5278,10 +5609,12 @@ export class EmberEngine {
     const idleBreathY = Math.cos(this.clockTime * 1.8) * 0.005;
     const swayX = Math.sin(this.bobPhase * 0.5) * 0.018 + idleBreathX;
     const swayY = Math.abs(Math.cos(this.bobPhase * 0.5)) * 0.014 + idleBreathY;
-    this.gauntlet.root.position.set(0.34 + swayX, -0.32 - swayY, -0.48 + this.recoil * 0.25);
+    const loading = this.reloadingTimer > 0 ? Math.sin(Math.PI * this.reloadingTimer / this.reloadTotal) : 0;
+    const tilt = this.settings.reduceMotion ? 0.25 : 1;
+    this.gauntlet.root.position.set(0.31 + swayX * tilt - loading * 0.045, -0.225 - swayY * tilt - loading * 0.065, -0.52 + this.recoil * 0.25);
     this.gauntlet.root.scale.setScalar(0.86);
-    this.gauntlet.root.rotation.x = this.recoil * 0.52;
-    this.gauntlet.root.rotation.z = -swayX * 1.2;
+    this.gauntlet.root.rotation.x = this.recoil * 0.52 + loading * tilt * 0.38;
+    this.gauntlet.root.rotation.z = (-swayX * 1.2 + loading * 0.55) * tilt;
     if (this.gauntlet.revolverCylinder) {
       this.gauntlet.revolverCylinder.rotation.z += dt * (firing ? 18 : 0.4);
     }
@@ -5362,7 +5695,6 @@ export class EmberEngine {
       if (this.amulets.includes('elderSigil')) {
         this.ward = Math.min(4, this.ward + 1);
       }
-      this.saveMidRun();
       // Periodic skippable Darkest Dungeon interludes (Curio Corridor & Campfire Respite)
       if (this.wave >= 3 && this.wave !== this.lastExpeditionWave) {
         if (this.wave === 3 || (this.wave > 5 && (this.wave - 3) % 4 === 0)) {
@@ -5400,11 +5732,11 @@ export class EmberEngine {
     }
 
     this.weaponDropTimer -= dt;
-    if (this.weaponDropTimer <= 0) {
-      this.weaponDropTimer = 34 + this.rng.range(0, 16);
-      if (this.weaponDrops.length < 2) {
-        this.spawnWeaponDrop();
-      }
+    if (this.weaponDropTimer <= 1e-8) {
+      const ahead = this.aimDirection().setY(0).normalize().multiplyScalar(2.5);
+      const pos = ahead.add(this.playerPos);
+      if (pos.length() > this.arenaRadius - 2) pos.copy(this.playerPos);
+      this.dropWeaponReward(pos, false);
     }
 
     const hasBoss = this.enemies.some((e) => ENEMY_INFO[e.kind].isBoss);
@@ -5433,11 +5765,11 @@ export class EmberEngine {
     const maxEnemies = Math.min(34, (isSiege ? 14 : 9) + this.wave * 2 + (this.difficulty === 'nightmare' ? 4 : 0));
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && this.enemies.length < maxEnemies) {
-      const interval = Math.max(0.55, (isSiege ? 1.5 : 2.25) - Math.min(1.4, t * 0.01));
-      this.spawnTimer = interval * (this.runConfig.mode === 'bossrush' ? 1.25 : 1.0);
-      const kind = this.pickEnemyKind();
+      const plan = this.getPressure();
+      this.spawnTimer = plan.interval;
+      const kind = balanceSpawn(this.pickEnemyKind(), this.enemies, plan.shooters);
       this.spawnEnemy(kind);
-      if ((kind === 'cultist' && this.wave >= 2) || isSiege) {
+      if (plan.reinforcements && this.enemies.length < maxEnemies && ((kind === 'cultist' && this.wave >= 2) || isSiege)) {
         this.spawnEnemy('cultist');
       }
     }
@@ -5451,7 +5783,7 @@ export class EmberEngine {
     return pickLocationEnemy(this.settings.arenaStyle, this.elapsed, this.rng.next());
   }
 
-  private spawnEnemy(kind: EnemyKind, customPos?: THREE.Vector3): void {
+  private spawnEnemy(kind: EnemyKind, customPos?: THREE.Vector3, exact = false): void {
     const info = ENEMY_INFO[kind];
     const diffMod = DIFFICULTY_MODS[this.difficulty];
     const bundle = buildEnemyModel(kind, this.tex);
@@ -5460,7 +5792,7 @@ export class EmberEngine {
     if (customPos) {
       pos = customPos.clone();
       const ang = this.rng.range(0, Math.PI * 2);
-      const offset = 1.45 + info.radius;
+      const offset = exact ? 0 : 1.45 + info.radius;
       pos.x += Math.cos(ang) * offset;
       pos.z += Math.sin(ang) * offset;
       if (!info.flying) {
@@ -5507,8 +5839,7 @@ export class EmberEngine {
     const madnessHp = 1 + mRank * 0.06;
     const madnessSpd = 1 + mRank * 0.025;
     const bloodMoonHp = this.activeEvent?.id === 'bloodMoon' ? 1.15 : 1.0;
-    const waveHpScale = info.isBoss ? 1 + (this.wave - 1) * 0.08 : 1 + (this.wave - 1) * 0.05;
-    const maxHp = Math.max(1, info.hp * diffMod.enemyHp * waveHpScale * madnessHp * bloodMoonHp);
+    const maxHp = Math.max(1, info.hp * diffMod.enemyHp * madnessHp * bloodMoonHp);
 
     this.enemies.push({
       id: this.nextEnemyId++,
@@ -5583,6 +5914,10 @@ export class EmberEngine {
       e.staggerTimer = Math.max(0, e.staggerTimer - dt);
       e.slowTimer = Math.max(0, e.slowTimer - dt);
       e.actionTimer -= dt;
+      if (isShooter(e.kind) && e.actionTimer <= 0.7 && e.actionTimer + dt > 0.7) {
+        if (this.nextVolley > this.elapsed) e.actionTimer = 0.7 + this.nextVolley - this.elapsed;
+        else this.nextVolley = this.elapsed + this.getPressure().volleyGap;
+      }
 
       e.burnTimer = Math.max(0, e.burnTimer - dt);
       e.bleedTimer = Math.max(0, e.bleedTimer - dt);
@@ -5814,6 +6149,11 @@ export class EmberEngine {
         e.pos.y = gy + 1.8 + Math.sin(e.age * 3.4 + e.bobSeed) * 0.35;
       } else if (e.kind === 'brute') {
         e.phaseCycle = (e.phaseCycle + dt * slowFactor) % 4.6;
+        e.chargeState = e.phaseCycle >= 2.75 && e.phaseCycle <= 3.6 ? 1 : 0;
+        if (e.bundle.telegraphRing) {
+          e.bundle.telegraphRing.visible = e.chargeState === 1;
+          (e.bundle.telegraphRing.material as THREE.MeshBasicMaterial).opacity = 0.25 + (e.phaseCycle - 2.75) * 0.65;
+        }
         if (e.phaseCycle > 3.6 && e.phaseCycle - dt * slowFactor <= 3.6) {
           this.spawnShockwave(e.pos, 0xcc1b24, 5.2, 0.48);
           this.shake = Math.max(this.shake, 0.24);
@@ -5821,8 +6161,10 @@ export class EmberEngine {
             this.damagePlayer(16 * diffMod.enemyDamage, COPY[this.settings.lang].enemies.brute.name);
           }
         }
-        e.pos.x += dx * e.speed * slowFactor * dt;
-        e.pos.z += dz * e.speed * slowFactor * dt;
+        if (e.phaseCycle < 2.75) {
+          e.pos.x += dx * e.speed * slowFactor * dt;
+          e.pos.z += dz * e.speed * slowFactor * dt;
+        }
         e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
       } else if (e.kind === 'arachnid') {
         e.orbitAngle += dt * 2.1 * slowFactor;
@@ -5994,7 +6336,9 @@ export class EmberEngine {
       if (e.bundle.parts.jaw) e.bundle.parts.jaw.rotation.x = Math.abs(Math.sin(e.age * 4.5)) * 0.35;
 
       const dy = Math.abs(e.pos.y - (this.playerPos.y + 1.0));
-      if (horizDist < e.radius + 0.92 && dy < (info.isBoss ? 3.8 : 1.75)) {
+      const canStrike = e.staggerTimer <= 0 && e.chargeState !== 1 &&
+        (e.kind !== 'brute' || e.phaseCycle < 2.75) && (e.kind !== 'ripper' || e.phaseCycle < 3.7);
+      if (canStrike && nextDist < e.radius + 1.3 && dy < (info.isBoss ? 3.8 : 1.75)) {
         this.damagePlayer(info.damage * diffMod.enemyDamage, COPY[this.settings.lang].enemies[e.kind].name);
       }
     }
@@ -6136,6 +6480,7 @@ export class EmberEngine {
     this.keys.clear();
       this.mouseDown = false;
       this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
       this.exitPointerLock();
       this.audio.playBell(0.42, 82.4);
       this.bellPulse = 1;
@@ -6270,6 +6615,7 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
     this.audio.playBell(0.24, 146.8);
     this.emitHud();
@@ -6380,6 +6726,7 @@ export class EmberEngine {
     this.keys.clear();
     this.mouseDown = false;
     this.touchFiring = false;
+    this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
     this.audio.playBell(0.24, 196);
     this.emitHud();
@@ -6467,7 +6814,6 @@ export class EmberEngine {
   }
 
   private updateProjectiles(dt: number): void {
-    const hero = HERO_META[this.runConfig.hero];
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.life += dt;
@@ -6632,7 +6978,7 @@ export class EmberEngine {
                 this.addStyle(22, 'eye');
                 p.hitIds.add(e.id);
                 _vecB.copy(p.vel).normalize();
-                this.damageEnemy(j, p.damage * 2.2, true, p.guided, false, _vecC, _vecB, p.knockback, true);
+                this.damageEnemy(j, p.damage * 2.2, true, p.guided, false, _vecC, _vecB, p.knockback, true, p.effects.healOnKill);
                 break;
               }
             }
@@ -6675,25 +7021,15 @@ export class EmberEngine {
                 isCrit = true;
               }
             }
-            const pearlBonus = this.amulets.includes('blackPearl') ? 0.1 : 0;
-            if (
-              !isCrit &&
-              (this.inLight || this.mindState === 'virtue' || pearlBonus > 0 || this.campCritBonus > 0) &&
-              this.rng.next() < (this.mindState === 'virtue' ? 0.2 : 0.1) + pearlBonus + this.campCritBonus
-            ) {
-              isCrit = true;
-            }
+            const fx = p.effects;
+            if (!isCrit && fx.critChance > 0) isCrit = this.rng.next() < fx.critChance;
             const protectedAura = this.isProtectedByProphet(e) && !isCrit;
             const shieldMult = (e.shielded || protectedAura) && !isCrit ? 0.35 : 1.0;
-            const bloodCrit = this.bloodfuryRemaining > 0 ? 1.25 : 1.0;
-            const virtueCrit = this.mindState === 'virtue' ? 1.2 : 1.0;
-            const treeCrit = 1 + (this.skillTree.cruelFocus ?? 0) * 0.12 + (this.amulets.includes('blackPearl') ? 0.18 : 0);
-            const headshotMult = isHeadshot ? 1.22 : 1.0;
-            const critFactor = isCrit ? 1.65 * hero.critMult * p.critBonus * this.bonusCritBonus * bloodCrit * virtueCrit * treeCrit * headshotMult : 1.0;
-            const execRank = this.skillTree.executioner ?? 0;
+            const critFactor = isCrit ? fx.critScale * p.critBonus * (isHeadshot ? 1.22 : 1) : 1;
+            const execRank = fx.executeRank;
             const execMult =
               execRank > 0 && (e.hp / e.maxHp < 0.4 || ENEMY_INFO[e.kind].isBoss) ? 1 + execRank * 0.25 : 1.0;
-            const cryoMult = e.slowTimer > 0 && this.hasSynergy('cryoVolley') ? 1.22 : 1.0;
+            const cryoMult = e.slowTimer > 0 && fx.cryoVolley ? 1.22 : 1.0;
             const dmg = p.damage * critFactor * shieldMult * execMult * cryoMult;
 
             e.markStacks = Math.min(6, e.markStacks + 1);
@@ -6701,23 +7037,20 @@ export class EmberEngine {
               const rhythmBonus = this.combo >= 8 && this.tryTriggerSynergy('endlessRhythm') ? 6 : 0;
               this.altCharge = Math.min(100, this.altCharge + (isHeadshot ? 16 : isCrit ? 12 : 7) + rhythmBonus);
             }
-            if ((this.perks.anchor ?? 0) > 0 || p.chillOnHit) {
+            if (fx.slow || p.chillOnHit) {
               e.slowTimer = Math.max(e.slowTimer, p.weaponKind === 'mercurypistol' ? 1.8 : 2.5);
             }
-            if (p.weaponKind === 'emberstar' || p.weaponKind === 'plaguebell') {
-              const saltLanternMult = this.amulets.includes('ironLantern') && this.amulets.includes('saltPouch') ? 1.3 : 1.0;
-              e.burnTimer = p.weaponKind === 'plaguebell' ? 4.0 : 3.2;
-              e.burnDps = Math.max(e.burnDps, (p.weaponKind === 'plaguebell' ? 2.1 : 1.9) * this.bonusDmgMult * saltLanternMult);
+            if (fx.burn > 0) {
+              e.burnTimer = Math.max(e.burnTimer, p.weaponKind === 'plaguebell' ? 4 : 3.2);
+              e.burnDps = Math.max(e.burnDps, fx.burn);
             }
-            if (p.weaponKind === 'scythe' || p.weaponKind === 'halberd') {
-              e.bleedTimer = p.weaponKind === 'halberd' ? 4.2 : 3.8;
-              e.bleedDps = Math.max(e.bleedDps, (p.weaponKind === 'halberd' ? 2.1 : 1.85) * this.bonusDmgMult);
-              if (this.amulets.includes('bleedingChalice')) {
-                this.hp = Math.min(this.maxHp, this.hp + 2);
-              }
+            if (fx.bleed > 0) {
+              e.bleedTimer = Math.max(e.bleedTimer, p.weaponKind === 'halberd' ? 4.2 : 3.8);
+              e.bleedDps = Math.max(e.bleedDps, fx.bleed);
             }
+            this.hp = Math.min(this.maxHp, this.hp + fx.healOnHit);
             _vecB.copy(p.vel).normalize();
-            this.damageEnemy(j, dmg, isCrit, p.guided, protectedAura, p.pos, _vecB, p.knockback, isHeadshot);
+            this.damageEnemy(j, dmg, isCrit, p.guided, protectedAura, p.pos, _vecB, p.knockback, isHeadshot, fx.healOnKill);
 
             if (p.chainArc && this.enemies.length > 1) {
               for (let k = 0; k < this.enemies.length; k++) {
@@ -6753,7 +7086,7 @@ export class EmberEngine {
               }
             }
 
-            if ((this.perks.bloodchain ?? 0) > 0 && this.enemies.length > 1) {
+            if (fx.chain > 0 && this.enemies.length > 1) {
               for (let k = 0; k < this.enemies.length; k++) {
                 const ally = this.enemies[k];
                 if (!ally || ally.id === e.id) continue;
@@ -6763,7 +7096,7 @@ export class EmberEngine {
                     this.hp = Math.min(this.maxHp, this.hp + 1);
                     ally.markStacks = Math.min(6, ally.markStacks + 1);
                   }
-                  this.damageEnemy(k, dmg * 0.36 * this.perks.bloodchain!, false, p.guided, false);
+                  this.damageEnemy(k, dmg * 0.36 * fx.chain, false, p.guided, false);
                   break;
                 }
               }
@@ -6779,8 +7112,11 @@ export class EmberEngine {
         }
         if (destroyed) continue;
       } else {
-        _vecA.set(this.playerPos.x, this.playerPos.y + 1.1, this.playerPos.z);
-        if (p.pos.distanceTo(_vecA) <= p.radius + 0.65) {
+        const hit = segmentVsVerticalCapsuleDistSq(
+          p.prevPos.x, p.prevPos.y, p.prevPos.z, p.pos.x, p.pos.y, p.pos.z,
+          this.playerPos.x, this.playerPos.y + 0.55, this.playerPos.y + 1.42, this.playerPos.z
+        );
+        if (hit <= (p.radius + 0.52) ** 2) {
           this.damagePlayer(p.damage, this.settings.lang === 'pl' ? 'Pocisk otchłani' : 'Void bolt');
           this.spawnSparks(p.pos, p.color, 6);
           this.removeProjectile(i);
@@ -6789,7 +7125,7 @@ export class EmberEngine {
     }
 
     // Assign fixed pre-allocated dynamic PointLight pool to highest-priority nearby projectiles (zero array GC)
-    if (this.projLights.length > 0 && this.projectiles.length > 0) {
+    if (this.projLights.length > 0) {
       const scored = this.projScoreBuf;
       scored.length = 0;
       for (let i = 0; i < this.projectiles.length; i++) {
@@ -6832,7 +7168,8 @@ export class EmberEngine {
     impactPos?: THREE.Vector3,
     hitDir?: THREE.Vector3,
     knockback = 0,
-    isHeadshot = false
+    isHeadshot = false,
+    healOnKill = 0
   ): void {
     const e = this.enemies[index];
     if (!e) return;
@@ -6850,7 +7187,12 @@ export class EmberEngine {
     if (isHeadshot) {
       this.headshotFlash = 1.0;
       e.staggerTimer = Math.max(e.staggerTimer, info.isBoss ? 0.14 : 0.38);
-      if (!info.isBoss && e.chargeState === 1) e.chargeState = 0;
+      if (!info.isBoss && e.chargeState === 1) {
+        e.chargeState = 0;
+        e.phaseCycle = 3.75;
+        e.staggerTimer = 0.65;
+      }
+      if (isShooter(e.kind) && e.actionTimer <= 0.65) e.actionTimer = info.isBoss ? 1.2 : 2.2;
     } else if (knockback >= 2.0) {
       e.staggerTimer = Math.max(e.staggerTimer, info.isBoss ? 0.08 : 0.24);
     }
@@ -6912,11 +7254,14 @@ export class EmberEngine {
       const pos = e.pos.clone();
       this.scene.remove(e.bundle.group, e.bundle.shadow);
       if (e.bundle.telegraphRing) this.scene.remove(e.bundle.telegraphRing);
-      e.bundle.bodyMat.dispose();
-      e.bundle.weakMat?.dispose();
+      releaseTree(e.bundle.group);
+      releaseTree(e.bundle.shadow);
+      if (e.bundle.telegraphRing) releaseTree(e.bundle.telegraphRing);
       this.enemies.splice(index, 1);
 
       this.kills++;
+      this.stageKills++;
+      if (!this.trainingMode && ++this.dropKills >= DROP_KILLS) this.dropWeaponReward(pos, info.isBoss);
       this.combo++;
       this.comboTimer = 3.2;
       const prevStreak = this.killstreakCount;
@@ -6937,9 +7282,7 @@ export class EmberEngine {
 
       const hero = HERO_META[this.runConfig.hero];
       if (hero.lifesteal > 0) this.hp = Math.min(this.maxHp, this.hp + hero.lifesteal);
-      if (this.activeWeaponDrop && this.activeWeaponDrop.lifesteal > 0) {
-        this.hp = Math.min(this.maxHp, this.hp + this.activeWeaponDrop.lifesteal);
-      }
+      if (healOnKill > 0) this.hp = Math.min(this.maxHp, this.hp + healOnKill);
       const titheRank = this.skillTree.bloodTithe ?? 0;
       if (titheRank > 0) {
         const every = titheRank === 1 ? 6 : titheRank === 2 ? 5 : 4;
@@ -7030,8 +7373,8 @@ export class EmberEngine {
         this.critFovKick = Math.max(this.critFovKick, 3.2);
         this.spawnCritShockwave(pos, 7.2, 0.58);
         this.bellPulse = 1;
-        this.saveMidRun();
-        this.spawnWeaponDrop(pos, true);
+        this.checkpointAt = this.elapsed;
+        if (!this.trainingMode && this.dropKills > 0) this.eliteDrop = true;
         this.showBanner(
           COPY[this.settings.lang].bossSlain,
           COPY[this.settings.lang].bossNames[e.kind as 'veilboss' | 'oracleboss'],
@@ -7040,10 +7383,6 @@ export class EmberEngine {
         );
       } else if (e.kind === 'mimic' && this.amulets.length < 10) {
         this.openAmuletSelection();
-      } else if (e.kind === 'brute' || e.kind === 'ripper' || e.kind === 'paladin') {
-        if (this.rng.next() < 0.28) {
-          this.spawnWeaponDrop(pos, false);
-        }
       }
     }
   }
@@ -7253,9 +7592,7 @@ export class EmberEngine {
       this.bellPulse = 1;
       this.audio.playTierUp();
       this.showBanner(`${COPY[this.settings.lang].tierUp} ${this.level}`, undefined, 'gold', 2.8);
-      if (this.level === 2) this.selectWeapon('lance');
-      else if (this.level === 3) this.selectWeapon('scythe');
-      else if (this.level === 4) this.selectWeapon('stormorb');
+      this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
       this.openGiftSelection('tier');
     }
   }
@@ -8164,6 +8501,9 @@ export class EmberEngine {
       markedCount: this.enemies.reduce((acc, e) => acc + (e.markStacks > 0 ? 1 : 0), 0),
       activeSynergies: [...this.activeSynergies],
       trainingMode: this.trainingMode,
+      pickedWeapons: this.slots.map(s => s.weapon),
+      dropKills: this.dropKills,
+      dropSeconds: Math.ceil(this.weaponDropTimer),
       trainingDps: Math.round(
         this.dmgWindowEvents.reduce((sum, ev) => sum + ev.dmg, 0) / 3.0
       ),
@@ -8265,6 +8605,8 @@ export class EmberEngine {
     this.scene.remove(this.execRing);
     this.execRing.geometry.dispose();
     (this.execRing.material as THREE.Material).dispose();
+    this.gate.dispose();
+    releaseTree(this.scene);
     this.tex.dispose();
     this.projGeo.dispose();
     this.spireGeo.dispose();
@@ -8282,6 +8624,7 @@ export class EmberEngine {
     this.critRingGeo.dispose();
     this.critCoreGeo.dispose();
     this.sparkStreakGeo.dispose();
+    if ('speechSynthesis' in window) speechSynthesis.cancel();
     this.audio.dispose();
     this.releasePasses();
     if (this.rendererReady) {

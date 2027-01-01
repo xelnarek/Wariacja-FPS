@@ -53,6 +53,7 @@ import {
   isSigilUnlocked,
   isSkinUnlocked,
   loadMidRunSave,
+  clearMidRunSave,
   loadSaveData,
   persistSaveData,
   recordRun,
@@ -169,6 +170,8 @@ export default function App() {
 
   const handleRunComplete = useCallback(
     (summary: {
+      runId: string;
+      config: RunConfig;
       time: number;
       kills: number;
       wave: number;
@@ -177,9 +180,10 @@ export default function App() {
       reason: 'hp' | 'fall' | 'retire';
       madnessRank: number;
     }) => {
-      const cfg = runConfigRef.current;
+      const cfg = summary.config;
       const prev = saveRef.current;
       const { updated, isNewRecord, essenceEarned } = recordRun(prev, cfg.mode, cfg.difficulty, {
+        runId: summary.runId,
         time: summary.time,
         kills: summary.kills,
         wave: summary.wave,
@@ -191,6 +195,7 @@ export default function App() {
       if (newly.length > 0) {
         setRecentUnlocks((curr) => [...new Set([...curr, ...newly])]);
       }
+      saveRef.current = updated;
       setSave(updated);
       setMidRunSave(null);
       return { isNewRecord, essenceEarned };
@@ -346,6 +351,8 @@ export default function App() {
   const resetData = useCallback(() => {
     const fresh = defaultSaveData();
     fresh.settings.lang = saveRef.current.settings.lang;
+    clearMidRunSave();
+    setMidRunSave(null);
     persistSaveData(fresh);
     setSave(fresh);
     setRecentUnlocks([]);
@@ -466,6 +473,7 @@ export default function App() {
             onToggleMute={() => updateSettings({ muted: !save.settings.muted })}
             onSelectWeapon={(w) => engineRef.current?.selectWeapon(w)}
             onCycleWeapon={() => engineRef.current?.cycleWeapon()}
+            onBell={() => engineRef.current?.triggerBell()}
             onTriggerNova={() => engineRef.current?.triggerKillstreakSpecial()}
             onTriggerMode2={() => engineRef.current?.triggerWeaponMode2()}
             onReload={() => engineRef.current?.reloadWeapon()}
@@ -632,7 +640,7 @@ export default function App() {
                     className="gothic-btn font-display flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border-[#d99d4e]/80 px-4 py-2 text-xs font-bold tracking-[0.12em] text-[#f7dca8] transition-colors hover:text-white sm:text-sm"
                   >
                     <Play className="h-4 w-4 fill-current text-[#f0a548]" />
-                    {t.resumeRun} · {t.wave} {midRunSave.wave} ({midRunSave.hp} HP)
+                    {t.resumeRun} · {t.wave} {midRunSave.wave} ({Math.ceil(midRunSave.hp)} HP)
                   </button>
                 )}
                 <button

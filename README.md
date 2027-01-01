@@ -1,3 +1,27 @@
+# Ember Abyss · Wariacja FPS
+
+[Uruchom grę w przeglądarce](https://xelnarek.github.io/Wariacja-FPS/)
+
+Wersja PWA działa na komputerze i urządzeniach dotykowych. Przy pierwszym uruchomieniu poczekaj na pobranie zasobów. Kolejne uruchomienia mogą działać bez sieci. Zapisy pozostają w profilu przeglądarki.
+
+## Broń i walka
+
+Zaczynasz z bronią swojej klasy. Co 40 zabójstw albo po 90 sekundach walki wypada losowa broń. Oba liczniki zerują się przy zrzucie. Zabicie bossa zwiększa szansę na rzadką broń przy kolejnym zrzucie. Pakt Cienia zapewnia osobną zdobycz przy wejściu do obszaru walki.
+
+- Podnieś broń klawiszem **T** lub dotknij nazwy zdobyczy. Gdy oba miejsca są zajęte, wymienisz aktywną broń.
+- Zmieniaj broń rolką, klawiszami **1–2** lub przyciskiem broni na ekranie. W treningu klawisze **1–8** pozwalają wybrać dowolną broń.
+- LPM i PPM uruchamiają ataki broni. MMB lub **Q** uruchamia Katarzys. **H** uruchamia Dzwon. **F3** pokazuje statystyki renderera.
+- **P** lub **Esc** wstrzymuje grę i zapisuje próbę. Wcześniejsze zapisy v2 zachowują aktywną broń i postęp. Dane, których v2 nie przechowywała, pojawią się w kolejnych zapisach.
+
+## Projekt webowy
+
+Użyj Bun i Node.js 22 lub nowszego. Uruchom `bun install --frozen-lockfile`, a następnie `bun run dev`. Kontrole przed publikacją to `bun run lint`, `bun run test` oraz `bun run build`. Testy Playwright uruchamia `bun run e2e` po kompilacji i instalacji Chromium. Zmienna `CHROMIUM` może wskazywać lokalną przeglądarkę.
+
+Model portalu powstaje poleceniem `blender -b -t 2 -P art/gate.py -- gate.glb`. Skompresuj oba wyeksportowane pliki poleceniem `gltf-transform meshopt` i umieść je w `src/assets/models` pod oryginalnymi nazwami.
+
+<details>
+<summary>Archiwalne notatki o odrębnym projekcie Unity</summary>
+
 # EMBER ABYSS — FPS arena survival
 
 ## Głosy i ostrzeżenia we wszystkich pięciu trybach Unity
@@ -413,3 +437,5 @@ Tryb i trudność wybiera się w dolnym rzędzie karty menu przed rozpoczęciem.
 - Ciepłe światło główne, mocniejszy chłodny kontur i miękkie cienie kontaktowe pod przeciwnikami; bez nowych lamp na każdym wrogu.
 - Zachowane modele i hitboxy, gładsze wspólne powierzchnie z poprawnym szwem UV, materiały metalu i czaszki importowane do 1024 px, proceduralne ziarno 256 px.
 - Android: średnia jakość do 810, wysoka do 1080 linii, limit 2,4 mln pikseli i automatyczne skalowanie. Rzeczywista rozdzielczość zależy od ekranu oraz obciążenia; pomiar FPS na fizycznym telefonie pozostaje wymagany.
+
+</details>

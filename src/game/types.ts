@@ -245,7 +245,9 @@ export interface ShopState {
 }
 
 export interface MidRunSave {
-  schemaVersion: 2;
+  schemaVersion: 2 | 3;
+  runId?: string;
+  checkpoint?: ReturnType<import('./EmberEngine').EmberEngine['captureCheckpoint']>;
   savedAtUtc: string;
   runConfig: RunConfig;
   arenaStyle: ArenaStyle;
@@ -946,6 +948,7 @@ export interface ScoreEntry {
 }
 
 export interface SaveData {
+  settledRuns?: string[];
   bestTime: number;
   bestScore: number;
   essence: number;
@@ -961,6 +964,7 @@ export interface SaveData {
 }
 
 export interface GameSettings {
+  bindings?: Record<string, string>;
   volume: number;
   sfxVolume: number;
   sensitivity: number;
@@ -1150,6 +1154,9 @@ export interface HudSnapshot {
   markedCount: number;
   activeSynergies: SynergyId[];
   trainingMode: boolean;
+  pickedWeapons: FocusMode[];
+  dropSeconds: number;
+  dropKills: number;
   trainingDps: number;
   madnessRank: number;
   postMortem: PostMortemSummary | null;

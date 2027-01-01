@@ -1,5 +1,9 @@
+import { BindingsEditor } from './Bindings';
+import { EVOLUTION } from '../game/combat';
+import { AMULET_MAP } from '../game/synergies';
 import { BookOpen, HelpCircle, Settings, Trophy, X } from 'lucide-react';
 import {
+  FOCUS_ORDER,
   BESTIARY_ORDER,
   HERO_META,
   bestiaryNext,
@@ -427,6 +431,7 @@ export function GameModal({
                 </label>
               </div>
 
+              <BindingsEditor pl={lang === 'pl'} bindings={save.settings.bindings} update={bindings => onUpdateSettings({bindings})} />
               {/* Toggles */}
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {[
@@ -524,9 +529,13 @@ export function GameModal({
                 ))}
               </div>
               <div className="gothic-card p-4 text-sm leading-relaxed text-[#dfd3c2]">
+                <h3 className="mb-2 text-[#efba76]">{lang === 'pl' ? 'Ewolucje od poziomu 2' : 'Evolutions at level 2'}</h3>
+                {FOCUS_ORDER.map(mode => <div key={mode}>{t.focusNames[mode]} + {AMULET_MAP[EVOLUTION[mode]].name[lang]} → {t.evolvedNames[mode]}</div>)}
+              </div>
+              <div className="gothic-card p-4 text-sm leading-relaxed text-[#dfd3c2]">
                 {lang === 'pl'
-                  ? '8 unikalnych broni (klawisze 1–8): Sztylety, Lanca, Kosa, Gwiazda Żaru, Kula Burzy, Halabarda Kościana, Pistolety Rtęciowe i Dzwon Zarazy. Każda broń posiada Tryb 1 (LPM), alternatywny Tryb 2 (PPM), magazynek oraz przeładowanie [R]. Na mapie odnajdziesz losowe upuszczone bronie z rzadkościami (Pradawna, Przeklęta) i afiksami (Wampiryczna, Krwawiąca, Solona, Cienia, Żaru) zbierane klawiszem [T]. Pasowa latarnia naftowa [L] rozświetla ciemność i chroni Poczytalność. Perfekcyjny Unik [Shift] w chwili ataku daje spowolnienie czasu i styl; Egzekucja [F] leczy PŻ. Klawisz [F3] pokazuje diagnostykę silnika (domyślny WebGPU z fallbackiem WebGL2 na ustawieniach Ultra).'
-                  : '8 unique horror weapons (keys 1–8): Daggers, Lance, Scythe, Ember Star, Storm Orb, Bone Halberd, Mercury Pistols, and Plague Bell. Each features Mode 1 (LMB), Mode 2 (RMB), ammo & Reload [R]. Pick up randomized world weapon drops with Rarities (Ancient, Cursed) and Affixes (Vampiric, Bleeding, Salt, Shadow, Ember) via [T]. The belt lantern [L] pierces the dark and maintains Sanity. Perfect Dodge [Shift] grants slow-mo and style; Execute [F] restores HP. Press [F3] for engine diagnostics (default WebGPU with WebGL2 fallback on Ultra quality).'}
+                  ? 'Zaczynasz z bronią klasy. Drugie miejsce uzupełniasz zrzutem. Przy pełnym ekwipunku T wymienia aktywną broń. Dostępne bronie to Sztylety, Lanca, Kosa, Gwiazda Żaru, Kula Burzy, Halabarda Kościana, Pistolety Rtęciowe i Dzwon Zarazy. Każda broń posiada Tryb 1 (LPM), alternatywny Tryb 2 (PPM), magazynek oraz przeładowanie [R]. Na mapie odnajdziesz losowe upuszczone bronie z rzadkościami (Pradawna, Przeklęta) i afiksami (Wampiryczna, Krwawiąca, Solona, Cienia, Żaru) zbierane klawiszem [T]. Pasowa latarnia naftowa [L] rozświetla ciemność i chroni Poczytalność. Perfekcyjny Unik [Shift] w chwili ataku daje spowolnienie czasu i styl; Egzekucja [F] leczy PŻ. Klawisz [F3] pokazuje diagnostykę silnika (domyślny WebGPU z fallbackiem WebGL2 na ustawieniach Ultra).'
+                  : 'Start with your class weapon. Pick up a second weapon. When full, T replaces the active one. Available weapons include Daggers, Lance, Scythe, Ember Star, Storm Orb, Bone Halberd, Mercury Pistols, and Plague Bell. Each features Mode 1 (LMB), Mode 2 (RMB), ammo & Reload [R]. Pick up randomized world weapon drops with Rarities (Ancient, Cursed) and Affixes (Vampiric, Bleeding, Salt, Shadow, Ember) via [T]. The belt lantern [L] pierces the dark and maintains Sanity. Perfect Dodge [Shift] grants slow-mo and style; Execute [F] restores HP. Press [F3] for engine diagnostics (default WebGPU with WebGL2 fallback on Ultra quality).'}
               </div>
             </div>
           )}

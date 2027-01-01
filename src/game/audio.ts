@@ -815,6 +815,25 @@ export class ProceduralAudio {
     }
   }
 
+  playIncoming(lateral: number, distance: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.masterGain || !this.noiseBuffer || this.sfxLevel <= 0) return;
+    const source = ctx.createBufferSource();
+    source.buffer = this.noiseBuffer;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = Math.max(-1, Math.min(1, lateral / Math.max(distance, 1)));
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    const now = ctx.currentTime;
+    filter.frequency.setValueAtTime(1900, now);
+    filter.frequency.exponentialRampToValueAtTime(450, now + 0.24);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(this.sfxLevel * 0.65 / (1 + distance / 16), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    source.connect(filter).connect(gain).connect(pan).connect(this.masterGain);
+    source.start(now, 0, 0.25);
+  }
+
   playNarratorCue(tone: 'gold' | 'violet' | 'crimson' | 'cyan'): void {
     const ctx = this.ctx;
     const master = this.masterGain;

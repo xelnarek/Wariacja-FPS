@@ -1,3 +1,4 @@
+import { readCheckpoint, writeCheckpoint } from './checkpointStore';
 import { ALL_WEAPON_MODES } from './worldRules';
 import {
   BESTIARY_ORDER,
@@ -31,7 +32,7 @@ import {
 } from './types';
 
 const STORAGE_KEY = 'ember_abyss_web_v2';
-const MIDRUN_KEY = 'ember_midrun_v2';
+
 
 function normalizeHeroId(raw: unknown): HeroId {
   if (typeof raw === 'string' && HERO_ORDER.includes(raw as HeroId)) return raw as HeroId;
@@ -167,6 +168,7 @@ export function loadSaveData(): SaveData {
     return {
       bestTime: typeof parsed.bestTime === 'number' && Number.isFinite(parsed.bestTime) ? parsed.bestTime : 0,
       bestScore: maxScore,
+      settledRuns: Array.isArray(parsed.settledRuns) ? parsed.settledRuns.filter(id => typeof id === 'string').slice(-128) : [],
       essence: savedEssence,
       totalEssenceEarned: savedTotal,
       unlockedHeroes,
@@ -231,16 +233,27 @@ export function persistSaveData(data: SaveData): void {
 
 export function loadMidRunSave(): MidRunSave | null {
   try {
-    const raw = localStorage.getItem(MIDRUN_KEY);
+    const raw = readCheckpoint();
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<MidRunSave>;
-    if (!p || p.schemaVersion !== 2 || !p.runConfig) return null;
+    if (!p || (p.schemaVersion !== 2 && p.schemaVersion !== 3) || !p.runConfig) return null;
     if (typeof p.hp !== 'number' || p.hp <= 0 || !Number.isFinite(p.hp)) return null;
     if (typeof p.wave !== 'number' || p.wave < 1) return null;
+    const runId = typeof p.runId === 'string' ? p.runId : `legacy-${p.seed}-${p.savedAtUtc}`;
+    if (loadSaveData().settledRuns?.includes(runId)) return null;
+    const c = p.checkpoint;
+    const valid = p.schemaVersion === 3 && c && Number.isInteger(c.rng) &&
+      c.state && c.state.ammoMap && Array.isArray(c.playerPos) && c.playerPos.every(Number.isFinite) &&
+      [c.enemies, c.projectiles, c.gems, c.relics, c.drops, c.shards, c.holes, c.weapons].every(Array.isArray) &&
+      c.enemies.length <= 256 && c.projectiles.length <= 2048 &&
+      c.enemies.every(e => BESTIARY_ORDER.includes(e.kind) && Array.isArray(e.pos)) &&
+      c.projectiles.every(p => Array.isArray(p.vel) && Array.isArray(p.pos) && Array.isArray(p.hitIds));
     const mind: MindState =
       p.mindState === 'virtue' || p.mindState === 'affliction' ? p.mindState : 'neutral';
     return {
-      schemaVersion: 2,
+      schemaVersion: valid ? 3 : 2,
+      checkpoint: valid ? c : undefined,
+      runId,
       savedAtUtc: typeof p.savedAtUtc === 'string' ? p.savedAtUtc : new Date().toISOString(),
       runConfig: {
         ...DEFAULT_RUN_CONFIG,
@@ -251,7 +264,7 @@ export function loadMidRunSave(): MidRunSave | null {
       elapsed: Math.max(0, Number(p.elapsed) || 0),
       wave: Math.max(1, Math.floor(Number(p.wave) || 1)),
       kills: Math.max(0, Math.floor(Number(p.kills) || 0)),
-      score: Math.max(0, Math.floor(Number(p.score) || 0)),
+      score: Math.max(0, Number(p.score) || 0),
       hp: Math.max(1, Math.min(Number(p.maxHp) || 100, Number(p.hp) || 100)),
       maxHp: Math.max(50, Math.floor(Number(p.maxHp) || 100)),
       ward: Math.max(0, Math.min(4, Math.floor(Number(p.ward) || 0))),
@@ -286,19 +299,11 @@ export function loadMidRunSave(): MidRunSave | null {
 }
 
 export function saveMidRunSave(data: MidRunSave): void {
-  try {
-    localStorage.setItem(MIDRUN_KEY, JSON.stringify(data));
-  } catch {
-    // ignore storage quota errors
-  }
+  writeCheckpoint(JSON.stringify(data));
 }
 
 export function clearMidRunSave(): void {
-  try {
-    localStorage.removeItem(MIDRUN_KEY);
-  } catch {
-    // ignore storage errors
-  }
+  writeCheckpoint(null);
 }
 
 export function totalBestiaryKills(save: SaveData): number {
@@ -428,8 +433,12 @@ export function recordRun(
   data: SaveData,
   mode: GameMode,
   diff: Difficulty,
-  entry: { time: number; kills: number; wave: number; score: number; hero: HeroId; madnessRank?: number }
+  entry: { runId?: string; time: number; kills: number; wave: number; score: number; hero: HeroId; madnessRank?: number }
 ): { updated: SaveData; isNewRecord: boolean; essenceEarned: number } {
+  const settled = data.settledRuns ?? [];
+  if (entry.runId && (settled.includes(entry.runId) || loadSaveData().settledRuns?.includes(entry.runId))) {
+    return { updated: settled.includes(entry.runId) ? data : loadSaveData(), isNewRecord: false, essenceEarned: 0 };
+  }
   const key = variantKey(mode, diff);
   const existing = [...(data.hallOfFame[key] ?? [])];
   const fullEntry: ScoreEntry = {
@@ -447,6 +456,7 @@ export function recordRun(
   existing.sort((a, b) => b.time - a.time || b.score - a.score);
   const updated: SaveData = {
     ...data,
+    settledRuns: entry.runId ? [...settled, entry.runId].slice(-128) : settled,
     bestTime: Math.max(prevBest, entry.time),
     bestScore: Math.max(data.bestScore ?? 0, entry.score),
     essence: (data.essence ?? 0) + essenceEarned,
@@ -480,6 +490,8 @@ export class SeededRandom {
   reseed(seed: number): void {
     this.state = (seed >>> 0) || 0x9e3779b9;
   }
+
+  snapshot(): number { return this.state; }
 
   next(): number {
     let x = this.state;

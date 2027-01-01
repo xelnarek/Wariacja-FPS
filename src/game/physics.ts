@@ -260,4 +260,3 @@ export function segmentVsArenaCollider(
   _segHit.hit = false;
   return false;
 }
-

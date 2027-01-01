@@ -211,7 +211,7 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
             const pos = nodePos(node);
             const color = NODE_COLORS[node.nodeType];
             const isCurrent = node.location === hud.locationId && node.stage === hud.circleStage;
-            const clickable = node.available;
+            const clickable = node.available && !node.cleared;
             return (
               <div
                 key={node.id}

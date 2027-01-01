@@ -16,3 +16,11 @@ createServer(async (req, res) => {
   }
   res.writeHead(404).end();
 }).listen(4262, '127.0.0.1');
+
+// Source imports for deterministic combat testing, never shipped with dist.
+const { createServer: createVite } = await import('vite');
+const dev = await createVite({
+  base: '/',
+  server: { host: '127.0.0.1', port: 4263, strictPort: true, hmr: false },
+});
+await dev.listen();

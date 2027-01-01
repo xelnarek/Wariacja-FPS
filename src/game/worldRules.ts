@@ -145,12 +145,13 @@ export function rollWeaponDrop(
   r1 = Math.random(),
   r2 = Math.random(),
   r3 = Math.random(),
-  excludeWeapon?: FocusModeId
+  excludeWeapon?: FocusModeId | FocusModeId[]
 ): WeaponDropSpec {
   const clamp01 = (v: number) => Math.max(0, Math.min(0.999999, v));
   let pool = ALL_WEAPON_MODES;
   if (excludeWeapon && ALL_WEAPON_MODES.length > 1) {
-    const filtered = ALL_WEAPON_MODES.filter((w) => w !== excludeWeapon);
+    const excluded = Array.isArray(excludeWeapon) ? excludeWeapon : [excludeWeapon];
+    const filtered = ALL_WEAPON_MODES.filter(w => !excluded.includes(w));
     if (filtered.length > 0) pool = filtered;
   }
   const weapon = pool[Math.floor(clamp01(r1) * pool.length)];
