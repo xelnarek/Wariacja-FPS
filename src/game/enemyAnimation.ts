@@ -54,7 +54,8 @@ export function animateEnemyVisuals(
 ): void {
   const time = Math.max(0, Number.isFinite(frame.age) ? frame.age : 0);
   const seed = Number.isFinite(frame.bobSeed) ? frame.bobSeed : 0;
-  const motion = THREE.MathUtils.clamp(Number.isFinite(frame.moveFactor) ? frame.moveFactor : 0, 0, 1.8);
+  const aggression = frame.enraged ? 1.16 : 1;
+  const motion = THREE.MathUtils.clamp((Number.isFinite(frame.moveFactor) ? frame.moveFactor : 0) * aggression, 0, 1.8);
   const hit = clamp01(frame.hitFlash);
   const stagger = clamp01(frame.staggerTimer / 0.55);
   const windup = frame.chargeState === 1 ? 1 : 0;
@@ -108,6 +109,8 @@ export function animateEnemyVisuals(
       jawOpen = 0.035 + (0.5 + 0.5 * Math.sin(time * 4.8 + seed)) * 0.075 + lunge * 0.27 + hit * 0.08;
     } else if (kind === 'mimic') {
       jawOpen = 0.11 + (0.5 + 0.5 * Math.sin(time * 2.3 + seed)) * 0.16 + windup * 0.16;
+    } else if (kind === 'centipede') {
+      jawOpen = 0.045 + (0.5 + 0.5 * Math.sin(time * 6.2 + seed)) * 0.09 + lunge * 0.12;
     }
     rotateFromRest(rig.parts.jaw, jawOpen);
   }
