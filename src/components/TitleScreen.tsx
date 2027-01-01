@@ -1,5 +1,5 @@
 import { BookMarked, BookOpen, Compass, Flame, HelpCircle, Play, Settings, Shield, Sparkles, Swords, Trophy } from 'lucide-react';
-import type { MidRunSave, SaveData } from '../game/types';
+import { BESTIARY_ORDER, type MidRunSave, type SaveData } from '../game/types';
 import { COPY } from '../game/i18n';
 import { PWAInstallButton } from './PWAInstallButton';
 import './title.css';
@@ -24,6 +24,7 @@ export function TitleScreen({save, resume, start, continueRun, train, configure,
   const {lang, reduceMotion} = save.settings;
   const {hero, difficulty, mode} = save.runConfig;
   const t = COPY[lang];
+  const known = BESTIARY_ORDER.filter(kind => save.bestiaryKills[kind] > 0).length;
   const pl = lang === 'pl';
   return (
     <main className="bell-title" lang={lang}>
@@ -55,7 +56,10 @@ export function TitleScreen({save, resume, start, continueRun, train, configure,
         </div>
       </section>
       <nav aria-label={pl ? 'Menu gry' : 'Game menu'}>
-        {library.map(([id, Icon]) => <button key={id} onClick={() => open(id)}><Icon/>{t[id]}</button>)}
+        {library.map(([id, Icon]) => <button key={id} aria-label={t[id]} onClick={() => open(id)}>
+          <Icon/>{t[id]}
+          {id === 'bestiary' && <span className="bell-count" title={pl ? 'Pokonane gatunki' : 'Species defeated'}>{known}/{BESTIARY_ORDER.length}</span>}
+        </button>)}
       </nav>
     </main>
   );

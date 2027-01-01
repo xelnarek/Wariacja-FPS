@@ -6,6 +6,9 @@ import { giftPreview, GIFT_CAPS } from './game/gifts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookMarked,
+  Crown,
+  Eclipse,
+  Hourglass,
   BookOpen,
   Compass,
   Flame,
@@ -21,6 +24,7 @@ import {
 import { EmberEngine } from './game/EmberEngine';
 import {
   DEFAULT_SKILL_TREE,
+  DIFFICULTY_MODS,
   HERO_META,
   HERO_ORDER,
   LORE_ORDER,
@@ -606,7 +610,7 @@ export default function App() {
                 </span>
                 <span className="text-[#9e8870]" aria-hidden="true">·</span>
                 <span className="tabular-nums text-[#d8c6b0]">
-                  {skillRankCount}/27 · {unlockedLoreCount}/{LORE_ORDER.length}
+                  {save.settings.lang === 'pl' ? 'Talenty' : 'Talents'} {skillRankCount}/27 · {t.lore} {unlockedLoreCount}/{LORE_ORDER.length}
                 </span>
                 {save.bestTime > 0 && (
                   <>
@@ -737,9 +741,13 @@ export default function App() {
                     {t.mode}
                   </div>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                    {ALL_MODES.map((m) => (
+                    {ALL_MODES.map((m) => {
+                      const Icon = {survival: Compass, bossrush: Crown, daily: Hourglass, siege: Eclipse}[m];
+                      return (
                       <button
                         key={m}
+                        aria-pressed={runConfig.mode === m}
+                        data-expedition={m}
                         type="button"
                         onClick={() => {
                           playClick();
@@ -751,6 +759,7 @@ export default function App() {
                             : 'gothic-card text-[#cbbba8] hover:border-[#e3a858]/60 hover:text-white'
                         }`}
                       >
+                        <Icon size={22} strokeWidth={1.5} className="mb-2 text-[#e7b671]" />
                         <span className="text-sm font-bold tracking-wide text-[#f8eedb]">
                           {t.modes[m].label}
                         </span>
@@ -758,7 +767,7 @@ export default function App() {
                           {t.modes[m].desc}
                         </span>
                       </button>
-                    ))}
+                    );})}
                   </div>
                 </div>
 
@@ -770,6 +779,7 @@ export default function App() {
                     {ALL_DIFFS.map((d) => (
                       <button
                         key={d}
+                        aria-pressed={runConfig.difficulty === d}
                         type="button"
                         onClick={() => {
                           playClick();
@@ -781,7 +791,13 @@ export default function App() {
                             : 'gothic-card text-[#cbbba8] hover:border-[#e3a858]/60 hover:text-white'
                         }`}
                       >
-                        {t.difficulties[d]}
+                        <span className="flex items-center justify-between gap-2">
+                          {t.difficulties[d]}
+                          <span className="text-xs tracking-normal text-[#f3c779]">×{DIFFICULTY_MODS[d].scoreMult.toLocaleString(save.settings.lang)} {save.settings.lang === 'pl' ? 'pkt' : 'score'}</span>
+                        </span>
+                        <span className="block text-[11px] font-normal tracking-normal text-[#d9c9b5]">
+                          {save.settings.lang === 'pl' ? 'Obrażenia wrogów' : 'Enemy damage'} {Math.round(DIFFICULTY_MODS[d].enemyDamage * 100)}%
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -918,6 +934,7 @@ export default function App() {
                       return (
                         <button
                           key={style}
+                          aria-pressed={active}
                           type="button"
                           onClick={() => {
                             playClick();

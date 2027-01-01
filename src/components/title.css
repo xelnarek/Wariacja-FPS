@@ -51,3 +51,9 @@
   .bell-sub {margin-bottom:2dvh}
   .bell-start {min-height:40px}
 }
+.bell-title nav button:is(:hover,:focus-visible) {color:#ffd196;text-shadow:0 0 12px #9c4c28}
+.bell-count {color:#eac18a;letter-spacing:.03em;font-variant-numeric:tabular-nums}
+[data-expedition] {position:relative;overflow:hidden;background:linear-gradient(125deg,#30241c,#110e10 75%)}
+[data-expedition][aria-pressed=true] {border-color:#f0bb70;background:linear-gradient(130deg,#61291c,#211212 75%)}
+[data-expedition][aria-pressed=true]::after {content:"";position:absolute;right:13px;top:15px;width:9px;height:9px;transform:rotate(45deg);background:#ffd293;box-shadow:0 0 12px #fc792c}
+@media (max-width:920px) {.bell-count {display:none}}

@@ -1,10 +1,8 @@
+import { Bestiary } from './Bestiary';
 import { useState } from 'react';
 import { BookMarked, BookOpen, Compass, Lock, X } from 'lucide-react';
 import {
-  BESTIARY_ORDER,
   LORE_ORDER,
-  bestiaryNext,
-  bestiaryRank,
   type Lang,
   type LoreChapterId,
   type SaveData,
@@ -35,7 +33,7 @@ export function LoreModal({ open, save, onClose, onUiClick }: LoreModalProps) {
 
   return (
     <div data-menu-dialog role="dialog" aria-modal="true" aria-label={t.lore} className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 p-3 safe-top safe-bottom safe-x sm:p-5">
-      <div className="gothic-panel relative flex max-h-[calc(100dvh-24px)] w-[min(920px,96vw)] flex-col">
+      <div className={`gothic-panel relative flex max-h-[calc(100dvh-24px)] w-[min(920px,96vw)] flex-col ${tab === 'bestiary' ? 'folio-panel' : ''}`}>
         {/* Brass corner filigree */}
         <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
         <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
@@ -204,49 +202,7 @@ export function LoreModal({ open, save, onClose, onUiClick }: LoreModalProps) {
           </div>
         )}
 
-        {/* Tab 3: Integrated Bestiary */}
-        {tab === 'bestiary' && (
-          <div className="ember-scroll flex-1 overflow-y-auto p-5 sm:p-6">
-            <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-              {BESTIARY_ORDER.map((kind) => {
-                const kills = save.bestiaryKills[kind] ?? 0;
-                const info = t.enemies[kind];
-                const rank = bestiaryRank(kind, kills);
-                const next = bestiaryNext(kind, kills);
-                const pct = Math.min(100, (kills / next) * 100);
-                return (
-                  <div key={kind} className="gothic-card p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-base font-bold tracking-wider text-[#f7ebd4]">
-                        {info.name}
-                      </span>
-                      <span className="text-xs font-semibold tracking-[0.12em] text-[#e8b464]">
-                        {kills <= 0 ? t.undiscovered : t.mastery[rank]}
-                      </span>
-                    </div>
-                    <div className="mt-1 text-xs font-semibold tracking-[0.1em] text-[#b5a492]">
-                      {info.threat}
-                    </div>
-                    <p className="mt-2.5 text-sm leading-relaxed text-[#dfd3c2]">{info.desc}</p>
-                    <div className="mt-2.5 text-xs sm:text-[13px] text-[#f0c584]">
-                      <span className="text-[#b5a492]">{t.weakPoint}: </span>
-                      {info.weak}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between text-xs text-[#bfb09e] tabular-nums">
-                      <span>{t.killsLabel}</span>
-                      <span className="font-semibold text-[#f3e5cd]">
-                        {kills} / {next}
-                      </span>
-                    </div>
-                    <div className="mt-1.5 h-1.5 w-full bg-[#241c2c]">
-                      <div className="h-full bg-[#d49a4e]" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {tab === 'bestiary' && <div className="ember-scroll folio-scroll overflow-y-auto"><Bestiary save={save} click={click}/></div>}
       </div>
     </div>
   );
