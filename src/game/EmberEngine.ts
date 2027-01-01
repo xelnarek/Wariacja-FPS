@@ -3,6 +3,7 @@ import { FlightVisuals } from './flight';
 import { attachCentipedeAsset, followHead, hitsSpine, type Spine } from './centipede';
 import { loadCentipedeAsset } from './centipedeAsset';
 import { attachHoundAsset, loadHoundAsset } from './houndAsset';
+import { attachRipperAsset, loadRipperAsset } from './ripperAsset';
 import { PortalGate } from './gate';
 import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
 import { releaseTree } from './sceneResources';
@@ -3474,6 +3475,7 @@ export class EmberEngine {
       this.enemies.push(restoredEnemy);
       if (restoredEnemy.kind === 'centipede') this.activateCentipedeAsset(restoredEnemy.id);
       if (restoredEnemy.kind === 'hound') this.activateHoundAsset(restoredEnemy.id);
+      if (restoredEnemy.kind === 'ripper') this.activateRipperAsset(restoredEnemy.id);
     }
     for (const {pos, vel, hitIds, ...p} of c.projectiles) {
       const speed = vector(vel).length();
@@ -5834,6 +5836,7 @@ export class EmberEngine {
     });
     if (kind === 'centipede') this.activateCentipedeAsset(enemyId);
     if (kind === 'hound') this.activateHoundAsset(enemyId);
+    if (kind === 'ripper') this.activateRipperAsset(enemyId);
   }
 
   private activateCentipedeAsset(enemyId: number): void {
@@ -5879,6 +5882,26 @@ export class EmberEngine {
       enemy.bundle.parts.jaw = rig.jaw;
     }).catch((error: unknown) => {
       console.warn('[Wariacja FPS] Hound GLB failed to load; keeping procedural fallback.', error);
+    });
+  }
+
+
+  private activateRipperAsset(enemyId: number): void {
+    void loadRipperAsset().then((model) => {
+      if (this.disposed) return;
+      const enemy = this.enemies.find((candidate) => candidate.id === enemyId);
+      if (!enemy || enemy.kind !== 'ripper') return;
+      const rig = attachRipperAsset(enemy.bundle.group, model);
+      if (!rig) {
+        console.warn('[Wariacja FPS] Ripper GLB is missing its torso, chest weakpoint or cleaver pivot; keeping procedural fallback.');
+        return;
+      }
+      enemy.bundle.bodyMat = rig.bodyMat;
+      enemy.bundle.weakMat = rig.weakMat;
+      enemy.bundle.weakPoint = rig.weakPoint;
+      enemy.bundle.parts.bell = rig.weaponArm;
+    }).catch((error: unknown) => {
+      console.warn('[Wariacja FPS] Ripper GLB failed to load; keeping procedural fallback.', error);
     });
   }
 
@@ -6157,6 +6180,26 @@ export class EmberEngine {
           e.pos.x += dx * e.speed * 0.85 * slowFactor * dt;
           e.pos.z += dz * e.speed * 0.85 * slowFactor * dt;
           if (e.bundle.telegraphRing) e.bundle.telegraphRing.visible = false;
+        }
+        // Visual-only hooked cleaver telegraph and follow-through. The existing
+        // 2.2s wind-up, 3.0s charge start and 3.7s end remain unchanged.
+        if (e.bundle.parts.bell) {
+          const windup = e.phaseCycle >= 2.2 && e.phaseCycle < 3.0;
+          const charge = e.phaseCycle >= 3.0 && e.phaseCycle < 3.7;
+          const lift = windup ? (e.phaseCycle - 2.2) / 0.8 : 0;
+          const follow = charge ? (e.phaseCycle - 3.0) / 0.7 : 0;
+          e.bundle.parts.bell.rotation.x = windup
+            ? -1.08 * lift
+            : charge
+              ? -1.08 + 1.72 * follow
+              : Math.sin(e.age * 3.1) * 0.055;
+          e.bundle.parts.bell.rotation.z = Math.sin(e.age * 2.4) * 0.045;
+        }
+        if (e.bundle.weakMat) {
+          const telegraph = e.phaseCycle >= 2.2 && e.phaseCycle < 3.0
+            ? (e.phaseCycle - 2.2) / 0.8
+            : 0;
+          e.bundle.weakMat.emissiveIntensity = 1.15 + telegraph * 2.25;
         }
       } else if (e.kind === 'mimic') {
         if (!e.mimicRevealed) {
