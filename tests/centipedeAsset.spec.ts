@@ -12,7 +12,6 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
   const result = await page.evaluate(async () => {
     const { loadCentipedeAsset } = await import('/src/game/centipedeAsset.ts');
     const { attachCentipedeAsset } = await import('/src/game/centipede.ts');
-    const THREE = await import('three/webgpu');
     const model = await loadCentipedeAsset();
     const names: string[] = [];
     let meshCount = 0;
@@ -44,7 +43,7 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
       weakMat: Boolean(rig.weakMat),
     };
 
-    function objectVisible(root: import('three').Object3D, name: string) {
+    function objectVisible(root: { getObjectByName: (name: string) => { visible: boolean } | undefined }, name: string) {
       return Boolean(root.getObjectByName(name)?.visible);
     }
   });
