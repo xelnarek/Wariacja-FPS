@@ -55,85 +55,10 @@ export const RARITY_HEX: Record<WeaponRarity, string> = {
 
 export type GroundBiomeStyle = 'hub' | 'cathedral' | 'corridors' | 'port' | 'crypt' | 'city';
 
-/**
- * Deterministic multi-octave biome terrain displacement: creates varied elevation
- * (stepped terraces, sunken basins, tidal mudflats, crypt tiers, and non-Euclidean ramps)
- * while keeping the spawn center calm and the outer parapet rim flush.
- */
-export function groundHeightAt(
-  x: number,
-  z: number,
-  arenaRadius: number,
-  style: GroundBiomeStyle = 'cathedral'
-): number {
-  if (!Number.isFinite(arenaRadius) || arenaRadius <= 0) return 0;
-  const r = Math.hypot(x, z);
-  if (r < 1.8 || r >= arenaRadius - 0.65) return 0;
-
-  const smoothstep = (edge0: number, edge1: number, v: number) => {
-    const t = Math.max(0, Math.min(1, (v - edge0) / (edge1 - edge0)));
-    return t * t * (3 - 2 * t);
-  };
-
-  const innerBlend = smoothstep(1.8, 4.6, r);
-  const outerBlend = 1 - smoothstep(arenaRadius - 4.0, arenaRadius - 0.7, r);
-  const envelope = innerBlend * outerBlend;
-  const ang = Math.atan2(z, x);
-
-  const micro =
-    Math.sin(x * 0.48 - z * 0.41) * 0.055 +
-    Math.cos(x * 0.37 + z * 0.57) * 0.045;
-
-  if (style === 'hub') {
-    // Raised circular stone courtyard terrace & calm hearth basin
-    const terrace = smoothstep(11, 16, r) * (1 - smoothstep(28, 34, r)) * 0.52;
-    const cobble = Math.sin(x * 0.31 + z * 0.22) * 0.06;
-    return (terrace + cobble + micro * 0.7) * envelope;
-  }
-
-  if (style === 'corridors') {
-    // Radial vaulted stone hallways: raised stone walkways and sunken trap troughs
-    const outerZone = smoothstep(10.5, 16.5, r);
-    const radialWing = Math.cos(ang * 4) * 0.65;
-    const ringStep = smoothstep(20, 24, r) * 0.55;
-    return (outerZone * (radialWing + ringStep) + micro) * envelope;
-  }
-
-  if (style === 'port') {
-    // Elevated wooden causeway docks along cardinal axes over sunken tidal mudflats
-    const dockCross = Math.max(
-      1 - smoothstep(3.2, 6.2, Math.abs(x)),
-      1 - smoothstep(3.2, 6.2, Math.abs(z))
-    );
-    const outerTide = smoothstep(9.5, 15.5, r);
-    const dockHeight = dockCross * 0.58 * outerTide;
-    const mudBasin = (1 - dockCross) * outerTide * (-0.58 + Math.sin(x * 0.26 + z * 0.31) * 0.14);
-    return (dockHeight + mudBasin + micro * 0.5) * envelope;
-  }
-
-  if (style === 'crypt') {
-    // Concentric stepped ossuary stone tiers rising toward the outer crypt walls
-    const tier1 = smoothstep(12.5, 15.5, r) * 0.58;
-    const tier2 = smoothstep(23.5, 27.5, r) * 0.72;
-    const trench = smoothstep(18, 20, r) * (1 - smoothstep(21.5, 23.5, r)) * -0.22;
-    return (tier1 + tier2 + trench + micro * 0.65) * envelope;
-  }
-
-  if (style === 'city') {
-    // Non-Euclidean tilted basalt planes, sunken fracture, and spiraling ziggurat steps
-    const outerRamp = smoothstep(10.0, 16.0, r);
-    const tiltedPlane = Math.sin(x * 0.085 - z * 0.065) * 0.95;
-    const spiral = Math.sin(ang * 3 + r * 0.19) * 0.52;
-    const ridge = smoothstep(24, 29, r) * 0.65;
-    return (outerRamp * (tiltedPlane + spiral + ridge) + micro) * envelope;
-  }
-
-  // 'cathedral' default: calm sunken nave at r<=11 (keeps <=0.4m at r=10), rising side-aisle terraces & north choir dais
-  const naveBasin = -0.24 * smoothstep(5.5, 9.5, r) * (1 - smoothstep(12.5, 17.0, r));
-  const aisleTerrace = smoothstep(14.5, 20.5, Math.abs(x)) * 0.95;
-  const northChoir = smoothstep(13.5, 21.0, -z) * 0.85;
-  const wave = Math.sin(x * 0.21 + z * 0.15) * 0.09 + Math.cos(z * 0.24 - x * 0.16) * 0.07;
-  return (naveBasin + aisleTerrace + northChoir + wave + micro * 0.75) * envelope;
+/** Single collision plane. All visual terrain relief is represented by PBR materials.
+ * Keep the existing signature for arena entities, projectiles and older saves. */
+export function groundHeightAt(_x:number,_z:number,_arenaRadius:number,_style:GroundBiomeStyle='cathedral'): number {
+  return 0;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { WEAPON_FEEDBACK } from './weaponFeedback';
 import { canUpgrade, giftOffers, EXHAUSTED_GIFT_OBOLS } from './gifts';
 import { TALENTS } from './heroTalents';
 import { FlightVisuals } from './flight';
@@ -2084,6 +2085,7 @@ export class EmberEngine {
     const origin = this.eyePosition().addScaledVector(baseDir, 0.74);
     origin.y -= 0.08;
     const muzzleWorld = _vecC;
+    this.gauntlet.syncMuzzle(this.focusMode,this.shotParity);
     this.gauntlet.flare.getWorldPosition(muzzleWorld);
     const dmg = meta.damage * this.bonusDmgMult * dropBonus * (evolved ? 1.28 : 1.0);
     const color = this.getActiveWeaponColor();
@@ -2095,10 +2097,11 @@ export class EmberEngine {
     this.shake = Math.max(this.shake, 0.28);
     this.critFovKick = Math.max(this.critFovKick, 1.8);
     this.audio.playShot(mode, true, evolved);
-    this.spawnSmokeBurst(muzzleWorld, color, 4, 0.82);
-    this.spawnSparks(muzzleWorld, color, 12, 1.2, baseDir);
-    this.spawnFireWisps(muzzleWorld, color, 5, 0.62, baseDir);
-    this.pulseImpactLight(muzzleWorld, color, 4.8, 15, 34);
+    const feedback=WEAPON_FEEDBACK[mode];
+    if(feedback.smoke) this.spawnSmokeBurst(muzzleWorld,0x51483c,Math.min(4,feedback.smoke+1),.43);
+    this.spawnSparks(muzzleWorld,color,Math.min(10,feedback.sparks+2),.9,baseDir,.38);
+    if(feedback.wisps)this.spawnFireWisps(muzzleWorld,color,feedback.wisps,.36,baseDir);
+    this.pulseImpactLight(muzzleWorld,color,feedback.impact,12,34);
 
     if (mode === 'daggers') {
       const shots = this.ammoMap.daggers;
@@ -3435,6 +3438,8 @@ export class EmberEngine {
       if (Object.hasOwn(c.state, key)) Object.assign(state, { [key]: c.state[key] });
     }
     Object.assign(this, state);
+    // Legacy grounded checkpoints may store a height from the old uneven disc.
+    if(this.grounded) {this.playerPos.y=0;this.playerVel.y=0;}
     this.arena.setSecretBroken(c.secretBroken);
     this.arena.setPortalActive(this.portalActive);
     this.flashlight.intensity = this.flashlightOn ? 15.5 : 0;
@@ -4974,7 +4979,7 @@ export class EmberEngine {
       this.lastBobStepSign = stepSign;
     }
     this.pollGamepad(dt);
-    const bobY = this.settings.reduceMotion ? 0 : Math.sin(this.bobPhase) * 0.045 * Math.min(1, horizSpd / 10);
+    // Walk at a constant camera eye height; footstep timing and weapon sway remain.
     const motionScale = this.settings.reduceMotion ? 0.2 : 1.0;
     const generalShake = this.shake * this.settings.screenShake * motionScale;
     const criticalShake = this.shakeCrit * this.settings.critShake * motionScale;
@@ -4985,7 +4990,7 @@ export class EmberEngine {
 
     this.camera.position.set(
       this.playerPos.x + sx,
-      this.playerPos.y + ARENA_CONSTANTS.eyeHeight + bobY + sy,
+      this.playerPos.y + ARENA_CONSTANTS.eyeHeight + sy,
       this.playerPos.z
     );
     this.camera.rotation.order = 'YXZ';
@@ -5121,6 +5126,7 @@ export class EmberEngine {
     const origin = this.eyePosition().addScaledVector(baseDir, 0.25);
     origin.y -= 0.05;
     const muzzleWorld = _vecC;
+    this.gauntlet.syncMuzzle(this.focusMode,this.shotParity);
     this.gauntlet.flare.getWorldPosition(muzzleWorld);
 
     const mindDmgMult = this.mindState === 'affliction' ? 1.28 : 1.0;
@@ -5275,15 +5281,12 @@ export class EmberEngine {
       this.reloadWeapon();
     }
 
-    // Muzzle barrel directional sparks, flame wisps & gunsmoke on heavy weapons
-    this.spawnSparks(muzzleWorld, boltColor, this.focusMode === 'lance' ? 11 : this.focusMode === 'stormorb' ? 8 : 5, 1.1, baseDir);
-    if (this.focusMode === 'emberstar' || this.focusMode === 'lance' || this.focusMode === 'daggers' || this.focusMode === 'scythe') {
-      this.spawnFireWisps(muzzleWorld, boltColor, this.focusMode === 'emberstar' ? 3 : 2, this.focusMode === 'emberstar' ? 0.55 : 0.4, baseDir);
-    }
-    if (this.focusMode !== 'mercurypistol') {
-      this.spawnSmokeBurst(muzzleWorld, this.focusMode === 'daggers' || this.focusMode === 'lance' ? 0x6a635c : boltColor, this.focusMode === 'lance' ? 4 : 2, 0.65);
-    }
-    this.pulseImpactLight(muzzleWorld, boltColor, this.focusMode === 'lance' ? 5.2 : 3.2, 13, 36);
+    // Weapon-specific muzzle feedback: sparks near the lens stay compact.
+    const feedback=WEAPON_FEEDBACK[this.focusMode];
+    this.spawnSparks(muzzleWorld,boltColor,Math.min(7,feedback.sparks),.9,baseDir,.35);
+    if(feedback.wisps)this.spawnFireWisps(muzzleWorld,boltColor,feedback.wisps,.32,baseDir);
+    if(feedback.smoke)this.spawnSmokeBurst(muzzleWorld,0x51483c,feedback.smoke,.35);
+    this.pulseImpactLight(muzzleWorld,boltColor,feedback.impact*.8,11,36);
 
     // Tempest perk: chance to launch an extra seeking lightning bolt
     const tempestRank = this.perks.tempest ?? 0;
@@ -5372,12 +5375,14 @@ export class EmberEngine {
     }
 
     const { group, core, halo } = pooled;
-    halo.material.map = fromPlayer ? this.flight.friendly : this.flight.hostile;
+    halo.material.map = fromPlayer ? this.flight.markerFor(kind) : this.flight.hostile;
     halo.material.color.setHex(fromPlayer ? color : 0xff532a);
     halo.material.toneMapped = false;
     group.scale.setScalar(1);
     group.quaternion.identity();
-    (core.material as THREE.MeshBasicMaterial).color.setHex(fromPlayer ? (kind === 'halberd' || kind === 'plaguebell' ? color : 0xfff5dc) : 0xffcf78);
+    const coreColor=(core.material as THREE.MeshBasicMaterial).color;
+    coreColor.setHex(fromPlayer?color:0xffcf78);
+    if(fromPlayer && kind!=='halberd' && kind!=='plaguebell')coreColor.lerp(_whiteHot,.42);
     group.position.copy(origin);
     core.rotation.set(0, 0, 0);
     const spin =
@@ -5401,6 +5406,10 @@ export class EmberEngine {
     if (kind === 'daggers') group.lookAt(_vecB.copy(origin).add(dir));
     const trailAnchor = origin.clone();
     if (fromPlayer && origin.distanceToSquared(this.camera.position) < 1.5) {
+      // Twin relics originate at distinct visible muzzle positions, even within a salvo.
+      const lateral=(origin.x-this.playerPos.x)*Math.cos(this.yaw)-(origin.z-this.playerPos.z)*Math.sin(this.yaw);
+      const visualParity=kind==='mercurypistol'&&Math.abs(lateral)>.05?(lateral<0?0:1):this.shotParity;
+      this.gauntlet.syncMuzzle(kind ?? this.focusMode,visualParity);
       this.gauntlet.flare.getWorldPosition(trailAnchor);
     }
     this.scene.add(group);
@@ -5569,8 +5578,9 @@ export class EmberEngine {
   }
 
   private updateGauntlet(dt: number, firing: boolean): void {
-    this.recoil = Math.max(0, this.recoil - dt * 1.45);
-    this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 13);
+    const feedback=WEAPON_FEEDBACK[this.focusMode];
+    this.recoil = Math.max(0, this.recoil - dt * feedback.returnRate);
+    this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * feedback.decay);
 
     const idleBreathX = Math.sin(this.clockTime * 1.4) * 0.004;
     const idleBreathY = Math.cos(this.clockTime * 1.8) * 0.005;
@@ -5581,10 +5591,10 @@ export class EmberEngine {
     const tilt = this.settings.reduceMotion ? 0.25 : 1;
     this.drawTime = Math.max(0, this.drawTime - dt);
     const draw = (this.drawTime / 0.19) ** 2;
-    const kick = this.recoil * tilt;
+    const kick = this.recoil * tilt * feedback.kick;
     const root = this.gauntlet.root;
-    root.position.set(0.31 + (swayX - loading * 0.062) * tilt,
-      -0.225 - (swayY + loading * 0.043 + draw * 0.18) * tilt,
+    root.position.set(0.31 + (swayX - loading * 0.062 * feedback.reload) * tilt,
+      -0.225 - (swayY + loading * 0.043 * feedback.reload + draw * 0.18) * tilt,
       -0.52 + kick * 0.21 + draw * 0.09 * tilt);
     root.scale.setScalar(0.86);
     root.rotation.set(kick * 0.52 + (loading * 0.25 - draw * 0.62) * tilt,
@@ -5614,16 +5624,16 @@ export class EmberEngine {
 
     const fAlpha = Math.pow(this.muzzleFlash, 0.85);
     this.gauntlet.flareMat.opacity = fAlpha * 0.96;
-    this.gauntlet.flare.scale.setScalar(0.68 + this.muzzleFlash * 1.25);
+    this.gauntlet.flare.scale.setScalar((0.55 + this.muzzleFlash * 1.05) * feedback.flash);
     this.gauntlet.flare.rotation.z = this.muzzleSpin;
 
     this.gauntlet.flareCoreMat.opacity = Math.min(1, fAlpha * 1.15);
-    this.gauntlet.flareCore.scale.setScalar(0.5 + this.muzzleFlash * 0.95);
+    this.gauntlet.flareCore.scale.setScalar((0.4 + this.muzzleFlash * 0.85) * feedback.flash);
     this.gauntlet.flareCore.rotation.z = -this.muzzleSpin * 0.6 + Math.PI * 0.25;
 
     const activeColor = this.getActiveWeaponColor();
     this.handLight.color.setHex(activeColor);
-    this.handLight.intensity = this.muzzleFlash * 6.8 + (firing ? 1.15 : 0.55) + (this.combo >= 10 ? 0.55 : 0);
+    this.handLight.intensity = this.muzzleFlash * 4.0 + (firing ? 0.9 : 0.32) + (this.combo >= 10 ? 0.35 : 0);
   }
 
   private updateSpawnDirector(dt: number): void {
@@ -6874,11 +6884,10 @@ export class EmberEngine {
         if (segmentVsArenaCollider(p.prevPos.x, p.prevPos.y, p.prevPos.z, p.pos.x, p.pos.y, p.pos.z, p.radius, cols[ci])) {
           _vecA.set(_segHit.x, _segHit.y, _segHit.z);
           if (p.splashRadius > 0) {
-            this.spawnExplosionFX(_vecA, p.color, p.splashRadius, 1.05);
+            this.spawnProjectileBlast(_vecA,p);
           } else {
-            this.spawnSparks(_vecA, p.color, 9, 1.1);
-            this.spawnFireWisps(_vecA, p.color, 2, 0.42);
-            this.pulseImpactLight(_vecA, p.color, 3.8, 13, 28);
+            if(p.fromPlayer && p.weaponKind) this.spawnWeaponSurfaceFX(_vecA,p);
+            else {this.spawnSparks(_vecA, p.color, 9, 1.1);this.spawnFireWisps(_vecA, p.color, 2, 0.42);this.pulseImpactLight(_vecA, p.color, 3.8, 13, 28);}
             if (p.fromPlayer) this.audio.playRicochet(false);
           }
           hitCover = true;
@@ -6893,11 +6902,10 @@ export class EmberEngine {
       const projFloorY = groundHeightAt(p.pos.x, p.pos.z, this.arenaRadius, this.settings.arenaStyle);
       if (p.pos.y <= projFloorY + 0.05 && p.pos.x * p.pos.x + p.pos.z * p.pos.z <= this.arenaRadius * this.arenaRadius) {
         if (p.splashRadius > 0) {
-          this.spawnExplosionFX(p.pos, p.color, p.splashRadius, 1.05);
+          this.spawnProjectileBlast(p.pos,p);
         } else {
-          this.spawnSparks(p.pos, p.color, 7, 0.9);
-          this.spawnFireWisps(p.pos, p.color, 2, 0.42);
-          this.pulseImpactLight(p.pos, p.color, 3.6, 12, 30);
+          if(p.fromPlayer && p.weaponKind) this.spawnWeaponSurfaceFX(p.pos,p);
+          else {this.spawnSparks(p.pos, p.color, 7, 0.9);this.spawnFireWisps(p.pos, p.color, 2, 0.42);this.pulseImpactLight(p.pos, p.color, 3.6, 12, 30);}
         }
         this.removeProjectile(i);
         continue;
@@ -7040,6 +7048,7 @@ export class EmberEngine {
             this.hp = Math.min(this.maxHp, this.hp + fx.healOnHit);
             _vecB.copy(p.vel).normalize();
             this.damageEnemy(j, dmg, isCrit, p.guided, protectedAura, p.pos, _vecB, p.knockback, isHeadshot, fx.healOnKill);
+            if(!isCrit && p.weaponKind) this.playWeaponHitAccent(p);
 
             if (p.chainArc && this.enemies.length > 1) {
               for (let k = 0; k < this.enemies.length; k++) {
@@ -7065,7 +7074,7 @@ export class EmberEngine {
             }
 
             if (p.splashRadius > 0) {
-              this.spawnExplosionFX(p.pos, p.color, p.splashRadius, 1.15);
+              this.spawnProjectileBlast(p.pos,p);
               for (let k = this.enemies.length - 1; k >= 0; k--) {
                 const other = this.enemies[k];
                 if (!other || other.id === e.id) continue;
@@ -7705,7 +7714,8 @@ export class EmberEngine {
     color: number,
     count: number,
     power = 1.0,
-    dir?: THREE.Vector3
+    dir?: THREE.Vector3,
+    visualScale = 1
   ): void {
     const maxSparks = Math.round(180 * this.fxBudgetMult());
     const budget = Math.min(count, Math.max(0, maxSparks - this.sparks.length));
@@ -7733,7 +7743,7 @@ export class EmberEngine {
         });
         mesh = new THREE.Mesh(this.sparkStreakGeo, mat);
       }
-      const baseScale = (0.16 + Math.random() * 0.16) * (0.8 + power * 0.25);
+      const baseScale = (0.16 + Math.random() * 0.16) * (0.8 + power * 0.25) * visualScale;
       mesh.position.copy(origin);
       mesh.scale.set(baseScale, baseScale * 2.2, baseScale);
 
@@ -8001,6 +8011,34 @@ export class EmberEngine {
       mat.rotation += bm.rotSpeed * dt;
       mat.opacity = bm.baseOpacity * Math.pow(1 - t, 1.45);
     }
+  }
+
+  private lastWeaponFxAt = -1;
+  private playWeaponHitAccent(p:ProjectileEntity) {
+    if(!p.weaponKind || (this.elapsed>=this.lastWeaponFxAt && this.elapsed-this.lastWeaponFxAt<.07))return;
+    this.lastWeaponFxAt=this.elapsed;const q=WEAPON_FEEDBACK[p.weaponKind];
+    this.pulseImpactLight(p.pos,p.color,q.impact*.65,8,24);
+    if(q.wisps>1)this.spawnFireWisps(p.pos,p.color,Math.min(2,q.wisps),.36);
+    else if(q.ring>0)this.spawnShockwave(p.pos,p.color,q.ring*.65,.22);
+  }
+  private spawnProjectileBlast(pos:THREE.Vector3,p:ProjectileEntity) {
+    if(!p.fromPlayer||!p.weaponKind) {this.spawnExplosionFX(pos,p.color,p.splashRadius,1.05);return;}
+    const q=WEAPON_FEEDBACK[p.weaponKind];
+    // Match the visible radius to the existing damage radius; never modify it.
+    this.spawnShockwave(pos,p.color,p.splashRadius,p.weaponKind==='plaguebell'?.54:.38);
+    this.spawnFireWisps(pos,p.color,Math.max(2,q.wisps*2),.75);
+    this.spawnSparks(pos,p.color,Math.max(8,q.sparks),1.25,undefined,.62);
+    if(q.smoke)this.spawnSmokeBurst(pos,p.weaponKind==='plaguebell'?0x39463d:0x51483c,q.smoke,.9);
+    this.pulseImpactLight(pos,p.color,q.impact*1.35,20+p.splashRadius,16);
+  }
+  private spawnWeaponSurfaceFX(pos:THREE.Vector3,p:ProjectileEntity) {
+    if(!p.weaponKind)return;
+    const q=WEAPON_FEEDBACK[p.weaponKind];
+    this.spawnSparks(pos,p.color,q.sparks,1.05,undefined,.65);
+    if(q.wisps)this.spawnFireWisps(pos,p.color,q.wisps,.45);
+    if(q.smoke)this.spawnSmokeBurst(pos,0x51483c,q.smoke,.56);
+    if(q.ring)this.spawnShockwave(pos,p.color,q.ring,.27);
+    this.pulseImpactLight(pos,p.color,q.impact,12,30);
   }
 
   private spawnExplosionFX(

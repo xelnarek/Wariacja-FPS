@@ -1,3 +1,5 @@
+import { makeArchMasonry,makeTatteredBanner,pointedArchPaths } from './arenaArchitecture';
+import { makeArenaSurface, makeFloorInlays } from './arenaSurface';
 import { batchArchitecture, releaseTree } from './sceneResources';
 import * as THREE from 'three/webgpu';
 import {
@@ -96,88 +98,6 @@ export interface ArenaSceneRig {
   ) => void;
 }
 
-function makeDisplacedDiscFloor(radius: number, style: ArenaStyle): THREE.BufferGeometry {
-  const rings = 88;
-  const segs = 112;
-  const positions: number[] = [];
-  const uvs: number[] = [];
-  const colors: number[] = [];
-  const indices: number[] = [];
-
-  const cLow = new THREE.Color();
-  const cMid = new THREE.Color();
-  const cHigh = new THREE.Color();
-  const cTmp = new THREE.Color();
-
-  if (style === 'port') {
-    cLow.setHex(0x3a4844);   // wet tidal mudflats
-    cMid.setHex(0x7c746a);   // damp shoreline slate
-    cHigh.setHex(0xa88f74);  // weathered dock timber
-  } else if (style === 'crypt') {
-    cLow.setHex(0x52454a);   // sunken ash trench
-    cMid.setHex(0x88797c);   // cracked ossuary marble
-    cHigh.setHex(0xafa09a);  // bone-dusted elevated tiers
-  } else if (style === 'city') {
-    cLow.setHex(0x463c66);   // void fissure seam
-    cMid.setHex(0x736c94);   // basalt plane
-    cHigh.setHex(0x6fa89c);  // elder jade monolith ridge
-  } else if (style === 'corridors') {
-    cLow.setHex(0x4c4844);   // mossy sunken trough
-    cMid.setHex(0x82788e);   // hall stone
-    cHigh.setHex(0xa49aa8);  // raised gallery walkway
-  } else if (style === 'hub') {
-    cLow.setHex(0x5c4f46);   // packed earth courtyard
-    cMid.setHex(0x8a7e88);   // courtyard cobble
-    cHigh.setHex(0xa89b94);  // elevated terrace
-  } else {
-    // cathedral
-    cLow.setHex(0x4a455c);   // damp sunken nave
-    cMid.setHex(0x827794);   // chiseled flagstones
-    cHigh.setHex(0xa599b2);  // side-aisle & choir dais
-  }
-
-  for (let r = 0; r <= rings; r++) {
-    const t = r / rings;
-    const rad = t * radius;
-    for (let s = 0; s <= segs; s++) {
-      const a = (s / segs) * Math.PI * 2;
-      const x = Math.cos(a) * rad;
-      const z = Math.sin(a) * rad;
-      const y = groundHeightAt(x, z, radius, style);
-      positions.push(x, y, z);
-      uvs.push(x / 6.0 + 0.5, z / 6.0 + 0.5);
-
-      const hNorm = Math.max(-1, Math.min(1, y / 0.85));
-      if (hNorm < 0) {
-        cTmp.copy(cMid).lerp(cLow, -hNorm);
-      } else {
-        cTmp.copy(cMid).lerp(cHigh, hNorm);
-      }
-      colors.push(cTmp.r, cTmp.g, cTmp.b);
-    }
-  }
-
-  const stride = segs + 1;
-  for (let r = 0; r < rings; r++) {
-    for (let s = 0; s < segs; s++) {
-      const a = r * stride + s;
-      const b = a + 1;
-      const c = (r + 1) * stride + s;
-      const d = c + 1;
-      indices.push(a, c, b);
-      indices.push(b, c, d);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
-  return geo;
-}
-
 export function buildArenaEnvironment(
   tex: ProceduralTextures,
   initialStyle: ArenaStyle,
@@ -228,10 +148,10 @@ export function buildArenaEnvironment(
   const floorMat = new THREE.MeshStandardNodeMaterial({
     map: tex.basaltMap,
     normalMap: tex.basaltNormal,
-    normalScale: new THREE.Vector2(1.45, 1.45),
+    normalScale: new THREE.Vector2(1.05, 1.05),
     roughnessMap: tex.basaltRough,
-    roughness: 0.78,
-    metalness: 0.16,
+    roughness: 0.88,
+    metalness: 0.13,
     color: 0x867a94,
     vertexColors: true,
   });
@@ -724,15 +644,24 @@ export function buildArenaEnvironment(
       const cap = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.46, 1.08), bronzeMat);
       cap.position.set(sx, 0.8 + colH, 0);
       g.add(base, shaft, cap);
+      for(const h of [1.05,2.25,0.8+colH-.28]){
+        const collar=new THREE.Mesh(new THREE.TorusGeometry(.51,.065,8,24),stoneMat);
+        collar.rotation.x=Math.PI/2;collar.position.set(sx,h,0);collar.castShadow=true;g.add(collar);
+      }
     }
-    const archSpan = new THREE.Mesh(
-      new THREE.TorusGeometry(2.4, 0.34, 10, 26, Math.PI * 0.78),
-      stoneMat
-    );
-    archSpan.position.set(0, 5.4, 0);
-    archSpan.rotation.z = 0.28;
-    archSpan.castShadow = true;
-    g.add(archSpan);
+    const archSpan = new THREE.Mesh(makeArchMasonry(),stoneMat);
+    archSpan.castShadow = true;archSpan.receiveShadow=true;g.add(archSpan);
+    for(const path of pointedArchPaths()){
+      const molding=new THREE.Mesh(new THREE.TubeGeometry(path,24,.10,6,false),bronzeMat);
+      molding.position.z=.40;molding.castShadow=true;g.add(molding);
+    }
+    if(style!=='port') {
+      const pivot = new THREE.Group();pivot.position.set(-1.72,6.6,.24);
+      const banner = new THREE.Mesh(makeTatteredBanner(),new THREE.MeshStandardMaterial({color:style==='city'?0x381d4b:0x651e26,roughness:.92,metalness:0,side:THREE.DoubleSide}));
+      banner.castShadow = true;banner.receiveShadow=true;
+      const rail=new THREE.Mesh(new THREE.BoxGeometry(1.0,.07,.07),bronzeMat);pivot.add(rail,banner);g.add(pivot);
+      chains.push({pivot,phase:x*.31+z*.17});
+    }
     const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 1), stoneMat);
     rubble.scale.set(1.5, 0.45, 1.2);
     rubble.position.set(1.8, 0.25, 0.9);
@@ -880,8 +809,8 @@ export function buildArenaEnvironment(
     runeOverlay.geometry = new THREE.CircleGeometry(radius - 0.5, 96);
     prevRuneGeo.dispose();
 
-    // 1. Multi-biome sculpted terrain surface with vertex relief shading & distinct material per location
-    const surfaceGeo = makeDisplacedDiscFloor(radius, style);
+    // 1. Flat, correctly wound PBR pavement with distinct biome materials
+    const surfaceGeo = makeArenaSurface(radius, style);
     const chosenFloorMat =
       style === 'port'
         ? portFloorMat
@@ -895,6 +824,9 @@ export function buildArenaEnvironment(
     const surfaceMesh = new THREE.Mesh(surfaceGeo, chosenFloorMat);
     surfaceMesh.receiveShadow = true;
     dynamicRoot.add(surfaceMesh);
+    const inlays = new THREE.Mesh(makeFloorInlays(radius,style),new THREE.MeshStandardMaterial({vertexColors:true,metalness:.37,roughness:.64,side:THREE.DoubleSide}));
+    inlays.receiveShadow=true;
+    dynamicRoot.add(inlays);
 
     // 2. Solid disc plinth & abyssal under-spire below top surface (high poly)
     const discHeight = 3.2;
@@ -1469,8 +1401,8 @@ export function buildArenaEnvironment(
     } else {
       scene.fog = new THREE.FogExp2(pal.fogHex, pal.fogDensity);
     }
-    floorMat.color.setHex(pal.floorTint);
-    stoneMat.color.setHex(pal.stoneTint);
+    floorMat.color.setHex(pal.floorTint).lerp(new THREE.Color(0xffffff),.25);
+    stoneMat.color.setHex(pal.stoneTint).lerp(new THREE.Color(0xffffff),.18);
     glowMat.color.setHex(pal.accentHex);
     glowMat.emissive.setHex(pal.accentHex);
     floorUniforms.uAccent.value.setHex(pal.accentHex);
