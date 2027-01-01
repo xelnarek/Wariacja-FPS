@@ -967,6 +967,7 @@ export interface SaveData {
 export interface GameSettings {
   bindings?: Record<string, string>;
   volume: number;
+  masterVolume: number;
   sfxVolume: number;
   sensitivity: number;
   fov: number;
@@ -988,7 +989,8 @@ export interface GameSettings {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
-  volume: 0,
+  volume: 0.35,
+  masterVolume: 1,
   sfxVolume: 0.78,
   sensitivity: 1.0,
   fov: 84,
@@ -1076,6 +1078,7 @@ export interface HudSnapshot {
   headshotFlash: number;
   pickupFlash: number;
   enemyCount: number;
+  centipedeWarning?: boolean;
   activeBoss: {
     kind: EnemyKind;
     hp: number;

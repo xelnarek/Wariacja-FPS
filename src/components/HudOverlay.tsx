@@ -621,6 +621,7 @@ export function HudOverlay({
 
       {/* Center Reticle + hitmarker + Execute / Portal / Secret prompts */}
       <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+        {hud.centipedeWarning && <div className="pointer-events-none absolute bottom-12 left-1/2 w-max max-w-[80vw] -translate-x-1/2 border border-[#ff6935]/80 bg-[#160c0a]/95 px-3 py-1 text-center text-xs font-bold tracking-wider text-[#ffbc87]">{lang === 'pl' ? 'SZARŻA · UNIK W BOK' : 'CHARGE · DODGE SIDEWAYS'}</div>}
         {hud.threatDirs.map((ang, idx) => (
           <div
             key={idx}

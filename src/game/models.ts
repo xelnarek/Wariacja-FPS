@@ -887,6 +887,15 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     group.add(head, eye, pupil, jaws);
     parts.spine = makeSpine(group, bodyMat, boneMat, bloodFleshMat);
     telegraphRing = makeTelegraphRing(1.24, 0xff932d);
+    // Head lunge corridor (two narrow rails and arrow tip); no glowing wall.
+    const lane = new THREE.Shape();
+    lane.moveTo(-2.04,0);lane.lineTo(-2.04,0.82);lane.lineTo(0,1);lane.lineTo(2.04,0.82);
+    lane.lineTo(2.04,0);lane.lineTo(1.88,0);lane.lineTo(1.88,0.80);lane.lineTo(0,0.97);
+    lane.lineTo(-1.88,0.80);lane.lineTo(-1.88,0);lane.closePath();
+    parts.lane = new THREE.Mesh(new THREE.ShapeGeometry(lane).rotateX(Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0xff6935,side:THREE.DoubleSide,transparent:true,opacity:0.87,depthWrite:false}));
+    parts.lane.position.y=0.12;parts.lane.visible=false;
+    telegraphRing.add(parts.lane);
     telegraphRing.visible = false;
   } else if (kind === 'brute') {
     group.scale.setScalar(1.3);

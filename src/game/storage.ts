@@ -1,4 +1,5 @@
 import { readCheckpoint, writeCheckpoint } from './checkpointStore';
+import { audioLevel } from './audioBudget';
 import { ALL_WEAPON_MODES } from './worldRules';
 import {
   BESTIARY_ORDER,
@@ -179,6 +180,9 @@ export function loadSaveData(): SaveData {
       settings: {
         ...base.settings,
         ...(parsed.settings ?? {}),
+        masterVolume: audioLevel(parsed.settings?.masterVolume, base.settings.masterVolume),
+        volume: audioLevel(parsed.settings?.volume, base.settings.volume),
+        sfxVolume: audioLevel(parsed.settings?.sfxVolume, base.settings.sfxVolume),
         arenaStyle: normalizeArenaStyle(parsed.settings?.arenaStyle),
         autoDpr:
           typeof parsed.settings?.autoDpr === 'boolean'

@@ -48,6 +48,6 @@ test('spine follows turns, accepts swept hits and ignores shots above the tail',
   for(let i=0;i<100;i++) followHead(spine, {x:Math.min(i,80)/10,y:0,z:Math.max(i-80,0)/10},46,'crypt');
   const tail = spine.at(-1)!;
   expect(tail.x).toBeLessThan(5);
-  expect(hitsSpine(spine,{...tail,y:0.45,z:-2},{...tail,y:0.45,z:2},0.1)).toBe(true);
-  expect(hitsSpine(spine,{...tail,y:3,z:-2},{...tail,y:3,z:2},0.1)).toBe(false);
+  expect(hitsSpine(spine,{x:8,y:0,z:1.9},{...tail,y:0.45,z:-2},{...tail,y:0.45,z:2},0.1)).toBe(true);
+  expect(hitsSpine(spine,{x:8,y:0,z:1.9},{...tail,y:3,z:-2},{...tail,y:3,z:2},0.1)).toBe(false);
 });
