@@ -1,0 +1,1501 @@
+import type { WeaponAffix, WeaponRarity } from './worldRules';
+import type {
+  ArenaSize,
+  ArenaStyle,
+  Difficulty,
+  EnemyKind,
+  FocusMode,
+  GameMode,
+  GraphicsQuality,
+  HeroId,
+  HorrorEventId,
+  Lang,
+  PactKind,
+  PerkKind,
+  ProjectileSigilId,
+  RelicKind,
+  WeaponChromaId,
+  WeaponModChoice,
+  WeaponSkinId,
+  WeatherKind,
+  WeatherPreference,
+} from './types';
+
+interface CopyDict {
+  subtitle: string;
+  start: string;
+  resume: string;
+  restart: string;
+  retire: string;
+  best: string;
+  bestScore: string;
+  mode: string;
+  difficulty: string;
+  arena: string;
+  arenaSizeLabel: string;
+  heroLabel: string;
+  pactLabel: string;
+  weatherLabel: string;
+  startWaveLabel: string;
+  frequentBosses: string;
+  bestiary: string;
+  armory: string;
+  altar: string;
+  lore: string;
+  chronicleTabPrologue: string;
+  chronicleTabChapters: string;
+  chronicleTabBestiary: string;
+  prologueTitle: string;
+  prologueSubtitle: string;
+  prologueBody: string[];
+  essence: string;
+  essenceEarned: string;
+  respec: string;
+  rankLabel: string;
+  requiresPrev: string;
+  nova: string;
+  hall: string;
+  options: string;
+  guide: string;
+  close: string;
+  back: string;
+  menuBtn: string;
+  paused: string;
+  fallen: string;
+  newRecord: string;
+  deathHp: string;
+  deathFall: string;
+  deathRetire: string;
+  wave: string;
+  time: string;
+  kills: string;
+  score: string;
+  combo: string;
+  overdrive: string;
+  tier: string;
+  gems: string;
+  charges: string;
+  homing: string;
+  dash: string;
+  ready: string;
+  auto: string;
+  evolved: string;
+  edgeWarning: string;
+  chooseGift: string;
+  giftTierSub: string;
+  giftWaveSub: string;
+  chooseAmulet: string;
+  amuletSub: string;
+  amuletsLabel: string;
+  circleMapTitle: string;
+  circleMapSub: string;
+  portalReady: string;
+  portalPrompt: string;
+  secretFoundBanner: string;
+  secretPrompt: string;
+  perfectDodgeLabel: string;
+  reloadingLabel: string;
+  clickToLock: string;
+  bossIncoming: string;
+  bossSlain: string;
+  bossFury: string;
+  relicSpawn: string;
+  tierUp: string;
+  wavePrefix: string;
+  weatherForecast: string;
+  unlockBanner: string;
+  noRecords: string;
+  killsLabel: string;
+  volume: string;
+  sfxVolume: string;
+  sensitivity: string;
+  fov: string;
+  screenShake: string;
+  critShake: string;
+  combatFeedback: string;
+  quality: string;
+  invertY: string;
+  reduceMotion: string;
+  autoFire: string;
+  showRadar: string;
+  showDamageNumbers: string;
+  palette: string;
+  lockedAt: string;
+  equipped: string;
+  locked: string;
+  unlockFor: string;
+  language: string;
+  resetScores: string;
+  on: string;
+  off: string;
+  weakPoint: string;
+  mastery: [string, string, string, string];
+  undiscovered: string;
+  tabs: { play: string; hero: string; world: string };
+  armorySections: {
+    skins: string;
+    chromas: string;
+    sigils: string;
+    tuning: string;
+    totalKills: string;
+    highScore: string;
+    bossKills: string;
+  };
+  skins: Record<WeaponSkinId, { name: string; req: string }>;
+  chromas: Record<WeaponChromaId, { name: string; req: string }>;
+  sigils: Record<ProjectileSigilId, { name: string; req: string }>;
+  weaponModes: Record<FocusMode, { mode1: string; mode2: string }>;
+  weaponMods: Record<FocusMode, Record<WeaponModChoice, { name: string; desc: string }>>;
+  modes: Record<GameMode, { label: string; desc: string }>;
+  difficulties: Record<Difficulty, string>;
+  arenas: Record<ArenaStyle, { label: string; desc: string; lore: string }>;
+  arenaSizes: Record<ArenaSize, string>;
+  weatherPrefs: Record<WeatherPreference, string>;
+  qualities: Record<GraphicsQuality, string>;
+  heroes: Record<
+    HeroId,
+    {
+      name: string;
+      title: string;
+      quote: string;
+      desc: string;
+      lore: string;
+      passive: string;
+      skill: string;
+    }
+  >;
+  pacts: Record<PactKind, { name: string; desc: string }>;
+  focusNames: Record<FocusMode, string>;
+  evolvedNames: Record<FocusMode, string>;
+  relics: Record<RelicKind, string>;
+  relicDesc: Record<RelicKind, string>;
+  weather: Record<WeatherKind, string>;
+  events: Record<HorrorEventId, { name: string; desc: string }>;
+  bossNames: Record<'veilboss' | 'oracleboss', string>;
+  bossPhases: Record<string, string>;
+  perks: Record<PerkKind, { name: string; desc: string }>;
+  skillBranches: Record<'wrath' | 'vitality' | 'arcana', { name: string; desc: string }>;
+  skillNodes: Record<
+    'emberEdge' | 'cruelFocus' | 'executioner' | 'ironVessel' | 'bloodTithe' | 'wardborn' | 'windstep' | 'soulMagnet' | 'relicEcho',
+    { name: string; desc: string; stat: string }
+  >;
+  loreChapters: Record<
+    'fall' | 'firstSeal' | 'pacts' | 'veilGuardian' | 'oracleDeep' | 'sunkenCity' | 'whisperLibrary' | 'bloodRain',
+    { title: string; subtitle: string; req: string; body: string }
+  >;
+  enemies: Record<EnemyKind, { name: string; threat: string; weak: string; desc: string }>;
+  controls: Array<[string, string]>;
+  sanity: string;
+  inLight: string;
+  inDark: string;
+  mindStates: Record<'neutral' | 'virtue' | 'affliction', string>;
+  obols: string;
+  style: string;
+  execute: string;
+  resumeRun: string;
+  narratorLabel: string;
+  brazierLit: string;
+  brazierBlast: string;
+  narratorLines: {
+    start: string;
+    virtue: string;
+    affliction: string;
+    execute: string;
+    nova: string;
+    brazierLit: string;
+    brazierBlast: string;
+    bossVeil: string;
+    bossOracle: string;
+    wave: string;
+    death: string;
+    resumed: string;
+    shop: string;
+    cursed: string;
+    forge: string;
+    transmute: string;
+    dualAlt: string;
+    synergy: string;
+    portal: string;
+    secret: string;
+    perfectDodge: string;
+  };
+  trainingBtn: string;
+  trainingBanner: string;
+  trainingSub: string;
+  trainingDps: string;
+  madnessLabel: string;
+  madnessDesc: string;
+  synergiesLabel: string;
+  synergyUnlocked: string;
+  postMortemTitle: string;
+  pmPeakDps: string;
+  pmMaxCombo: string;
+  pmTotalDmg: string;
+  pmCrits: string;
+  pmExecutes: string;
+  pmAltCasts: string;
+  pmSynergyProcs: string;
+  pmKiller: string;
+  pmBestStyle: string;
+  blackAltar: string;
+  blackAltarSub: string;
+  altFire: string;
+  altForge: string;
+  cursedLabel: string;
+  holyLabel: string;
+  minorLabel: string;
+  chaliceLight: string;
+  chaliceLightDesc: string;
+  chaliceInk: string;
+  chaliceInkDesc: string;
+  rerollOffer: string;
+  transmuteBtn: string;
+  transmuteDesc: string;
+  forgeBtn: string;
+  forgeMax: string;
+  purchased: string;
+  leaveAltar: string;
+  cursedRelics: Record<'bloodChalice' | 'madnessEye' | 'boneSeal', { name: string; cost: string; effect: string }>;
+  dualAltNames: Record<FocusMode, string>;
+  rarities: Record<WeaponRarity, string>;
+  affixes: Record<WeaponAffix, { name: string; desc: string }>;
+  weaponDropBanner: string;
+  weaponDropPrompt: string;
+  flashlightLabel: string;
+}
+
+export const COPY: Record<Lang, CopyDict> = {
+  pl: {
+    subtitle: 'MROCZNA KRONIKA OTCHŁANI · LOVECRAFT × DARKEST DUNGEON',
+    start: 'ZEJDŹ W OTCHŁAŃ',
+    resume: 'WZNÓW',
+    restart: 'ZAGRAJ PONOWNIE',
+    retire: 'ROZLICZ PRÓBĘ',
+    best: 'REKORD CZASU',
+    bestScore: 'REKORD PKT',
+    mode: 'TRYB',
+    difficulty: 'POZIOM',
+    arena: 'KRĄG OTCHŁANI',
+    arenaSizeLabel: 'SKALA ARENY',
+    heroLabel: 'ŁOWCA / KLASA',
+    pactLabel: 'PAKT OTCHŁANI',
+    weatherLabel: 'POGODA',
+    startWaveLabel: 'FALA STARTOWA',
+    frequentBosses: 'Częstsi bossowie',
+    bestiary: 'BESTIARIUSZ',
+    armory: 'ZBROJOWNIA',
+    altar: 'OŁTARZ',
+    lore: 'KRONIKA',
+    chronicleTabPrologue: 'PROLOG I CEL',
+    chronicleTabChapters: 'KSIĘGI LORE',
+    chronicleTabBestiary: 'BESTIARIUSZ',
+    prologueTitle: 'ZEJŚCIE POD CZARNE ZAĆMIENIE',
+    prologueSubtitle: 'Rytuał Sześciu Kręgów · Cel Wędrówki',
+    prologueBody: [
+      'Czarne Zaćmienie zawisło nad Zatonionym Wybrzeżem, a pod bazaltową płytą dawnej Katedry otworzyło się sześć połączonych portalami Kręgów Otchłani. Kultyści R’lyeh przebudzili Pradawnych, a noc przestała przepuszczać świt.',
+      'Twoim zadaniem jest zejść przez kolejne lokacje — od Obozu i Zatopionej Katedry, przez Korytarze Szeptów, Port Cienia w Innsmouth i Kryptę Kości, aż po nie-euklidesowe Miasto Pradawnych — rozbijając pieczęcie strażników i zachowując Poczytalność w blasku kadzielnic.',
+      'Zbieraj Obole, kładź Amulety (0/10) na szalę synergii, niszcz spękane ściany kryjące sekretne kapliczki i wykonuj Egzekucje [F] na rannych plugastwach, aby odzyskać krew oraz jasność umysłu.',
+    ],
+    essence: 'ESENCJA',
+    essenceEarned: 'ZDOBYTA ESENCJA',
+    respec: 'ZRESETUJ DRZEWKO',
+    rankLabel: 'RANGA',
+    requiresPrev: 'Wymaga poprzedniej pieczęci',
+    nova: 'NOWA',
+    hall: 'SALA PAMIĘCI',
+    options: 'USTAWIENIA',
+    guide: 'PRZEWODNIK',
+    close: 'ZAMKNIJ',
+    back: 'POWRÓT',
+    menuBtn: 'MENU',
+    paused: 'PAUZA',
+    fallen: 'POCHŁONIĘTY PRZEZ OTCHŁAŃ',
+    newRecord: 'NOWY REKORD',
+    deathHp: 'Zabrakło sił życiowych',
+    deathFall: 'Upadek poza krawędź dysku',
+    deathRetire: 'Próba zakończona dobrowolnie',
+    wave: 'FALA',
+    time: 'CZAS',
+    kills: 'ZABÓJSTWA',
+    score: 'WYNIK',
+    combo: 'SERIA',
+    overdrive: 'FURIA OTCHŁANI',
+    tier: 'POZ.',
+    gems: 'KLEJNOTY',
+    charges: 'ŁADUNKI',
+    homing: 'NAPROWADZANIE',
+    dash: 'UNIK',
+    ready: 'GOTOWE',
+    auto: 'AUTO',
+    evolved: 'EWOLUCJA',
+    edgeWarning: 'KRAWĘDŹ OTCHŁANI',
+    chooseGift: 'WYBIERZ DAR OTCHŁANI',
+    giftTierSub: 'Awans mocy otwiera nową pieczęć',
+    giftWaveSub: 'Nagroda za przetrwanie fali',
+    chooseAmulet: 'WYBIERZ PRADAWNY AMULET',
+    amuletSub: 'Starożytna relikwia dołącza do twojej kolekcji (0–10)',
+    amuletsLabel: 'AMULETY',
+    circleMapTitle: 'MAPA KRĘGÓW OTCHŁANI',
+    circleMapSub: 'Wybierz następny krąg za portalem i zaplanuj trasę do Miasta Pradawnych',
+    portalReady: 'PORTAL OTCHŁANI OTWARTY',
+    portalPrompt: '[G] Wejdź w Portal Kręgów',
+    secretFoundBanner: 'ODKRYTO SEKRETNĄ KAPLICZKĘ',
+    secretPrompt: 'Pęknięta ściana drży pod ostrzałem — zniszcz ją',
+    perfectDodgeLabel: 'PERFEKCYJNY UNIK',
+    reloadingLabel: 'PRZEŁADOWANIE',
+    clickToLock: 'Kliknij ekran, aby zablokować kursor',
+    bossIncoming: 'NADCHODZI STRAŻNIK',
+    bossSlain: 'STRAŻNIK POKONANY',
+    bossFury: 'FURIA BOSSA',
+    relicSpawn: 'POJAWIŁ SIĘ RELIKT',
+    tierUp: 'AWANS MOCY',
+    wavePrefix: 'FALA',
+    weatherForecast: 'ZBLIŻA SIĘ ZJAWISKO',
+    unlockBanner: 'ODBLOKOWANO W ZBROJOWNI',
+    noRecords: 'Brak zapisanych prób dla tego wariantu.',
+    killsLabel: 'Pokonanych',
+    volume: 'Muzyka i atmosfera',
+    sfxVolume: 'Efekty dźwiękowe',
+    sensitivity: 'Czułość myszy',
+    fov: 'Pole widzenia (FOV)',
+    screenShake: 'Intensywność wstrząsów',
+    critShake: 'Wstrząsy trafień krytycznych',
+    combatFeedback: 'Wrażenia z walki',
+    quality: 'Jakość grafiki',
+    invertY: 'Odwróć oś Y',
+    reduceMotion: 'Ogranicz wstrząsy',
+    autoFire: 'Auto-ogień',
+    showRadar: 'Radar taktyczny',
+    showDamageNumbers: 'Liczby obrażeń',
+    palette: 'Skórka broni',
+    lockedAt: 'Odblokuj:',
+    equipped: 'AKTYWNE',
+    locked: 'ZABLOKOWANE',
+    unlockFor: 'ODBLOKUJ ZA',
+    language: 'Język',
+    resetScores: 'Wyczyść zapis',
+    on: 'WŁ',
+    off: 'WYŁ',
+    weakPoint: 'Słaby punkt',
+    mastery: ['OBSERWATOR', 'BADACZ', 'ŁOWCA', 'ARCHIWISTA'],
+    undiscovered: 'NIEODKRYTY',
+    tabs: { play: 'WYPRAWA', hero: 'ŁOWCA I PAKT', world: 'KRĘGI I ZASADY' },
+    armorySections: {
+      skins: 'STOP I PATYNA BRONI',
+      chromas: 'BARWA RUN I POCISKÓW',
+      sigils: 'KSZTAŁT POCISKÓW',
+      tuning: 'TUNING FORMY BRONI',
+      totalKills: 'Zabójstwa bestiariusza',
+      highScore: 'Najwyższy wynik',
+      bossKills: 'Pokonani bossowie',
+    },
+    skins: {
+      bronze: { name: 'Patynowany Brąz', req: 'Domyślna skórka startowa' },
+      obsidian: { name: 'Oksydowany Obsydian', req: '20 Kultystów lub rekord 30s' },
+      bone: { name: 'Kość Wyroczni', req: '40 zabójstw łącznie lub 3 500 pkt' },
+      emerald: { name: 'Zieleń Otchłani', req: '12 Kałamarnic lub rekord 60s' },
+      crimson: { name: 'Krwawy Ichor', req: '10 Rozdzieraczy lub 10 000 pkt' },
+      amethyst: { name: 'Ametyst Proroka', req: '10 Proroków lub rekord 120s' },
+      celestial: { name: 'Patyna R’lyeh', req: 'Pokonaj 1 dowolnego Bossa' },
+      abyssgold: { name: 'Bursztyn Pradawnych', req: '25 000 pkt ORAZ 120 zabójstw' },
+    },
+    chromas: {
+      native: { name: 'Żywioł Własny', req: 'Dostępna od początku' },
+      ember: { name: 'Krew Zaćmienia', req: '30 zabójstw w bestiariuszu' },
+      void: { name: 'Zgniły Fiolet', req: '75 zabójstw w bestiariuszu' },
+      astral: { name: 'Fosfor Otchłani', req: 'Rekord 6 000 punktów' },
+      solar: { name: 'Bursztyn Rytuału', req: 'Rekord 15 000 punktów' },
+      spectral: { name: 'Widmowy Jadeit', req: '150 zabójstw w bestiariuszu' },
+    },
+    sigils: {
+      shard: { name: 'Srebrny Grot', req: 'Domyślny kształt' },
+      spire: { name: 'Iglica Pustki', req: '35 zabójstw w bestiariuszu' },
+      orb: { name: 'Kula Żaru', req: 'Rekord 5 000 punktów' },
+      crown: { name: 'Korona Runiczna', req: 'Pokonaj dowolnego Bossa' },
+    },
+    weaponModes: {
+      daggers: { mode1: 'Celny strzał srebrną kulą', mode2: 'Szybkie opróżnienie bębna (6 strz.)' },
+      lance: { mode1: 'Rozrzut soli + Stagger', mode2: 'Podwójna przeklęta salwa' },
+      scythe: { mode1: 'Przebijający bełt', mode2: 'Wybuchowy bełt Krwawienia (Bleed)' },
+      emberstar: { mode1: 'Strumień ciemnego ognia (Burn + światło)', mode2: 'Rzut płonącą kulą' },
+      stormorb: { mode1: 'Samonaprowadzające macki', mode2: 'Mini Czarna Dziura (−Poczytalność)' },
+      halberd: { mode1: 'Cięcie falą krwi (AoE)', mode2: 'Młotowy wir odpychający cienie' },
+      mercurypistol: { mode1: 'Podwójne rtęciowe kule', mode2: 'Kaskada 10 srebrnych pocisków' },
+      plaguebell: { mode1: 'Fala zarazy i spowolnienia', mode2: 'Dzwon grozy (ogłuszenie + Bleed)' },
+    },
+    weaponMods: {
+      daggers: {
+        a: { name: 'Srebrna Lufa', desc: 'Wyższa celność i +20% obrażeń w słabe punkty.' },
+        b: { name: 'Szybszy Kurek', desc: 'Krótszy czas przeładowania i szybsze opróżnienie bębna.' },
+      },
+      lance: {
+        a: { name: 'Gruba Sól', desc: 'Mocniejszy odrzut i wydłużony Stagger wrogów.' },
+        b: { name: 'Krwawy Śrut', desc: '+2 dodatkowe odłamki śrutu w każdej salwie.' },
+      },
+      scythe: {
+        a: { name: 'Stalowe Cięciwy', desc: '+1 przebicie celu i wyższa prędkość bełtu.' },
+        b: { name: 'Ząbkowany Grot', desc: 'Dłuższe krwawienie (Bleed) i szerszy wybuch Trybu 2.' },
+      },
+      emberstar: {
+        a: { name: 'Bursztynowe Kadzidło', desc: 'Silniejsze podpalenie (Burn) i szersza aura światła.' },
+        b: { name: 'Płonący Łańcuch', desc: 'Kula Trybu 2 pozostawia kałużę ognia na posadzce.' },
+      },
+      stormorb: {
+        a: { name: 'Szepty R’lyeh', desc: 'Macki trafiają w czułe punkty i dodają Styl.' },
+        b: { name: 'Osobliwość Pustki', desc: 'Czarna Dziura wciąga wrogów o 35% mocniej.' },
+      },
+      halberd: {
+        a: { name: 'Ostrze Katowskie', desc: '+25% szerokości łuku cięcia i szansa krwawienia.' },
+        b: { name: 'Ciężka Głowica', desc: 'Tryb 2 ogłusza elity i wzmacnia odrzut.' },
+      },
+      mercurypistol: {
+        a: { name: 'Płynna Rtęć', desc: 'Pociski przebijają pierwszy cel i przyspieszają.' },
+        b: { name: 'Podwójny Kurek', desc: 'Krótsze przeładowanie i +2 kule w kaskadzie.' },
+      },
+      plaguebell: {
+        a: { name: 'Rozbity Spiż', desc: 'Fala zarazy rozprzestrzenia się szerzej.' },
+        b: { name: 'Kadzielnicowy Pył', desc: 'Dzwon przywraca +5 Poczytalności przy ogłuszeniu.' },
+      },
+    },
+    modes: {
+      survival: { label: 'Wyprawa Kręgów', desc: '6 połączonych portalami lokacji, sekrety, amulety i bossowie.' },
+      bossrush: { label: 'Rytuał Strażników', desc: 'Częste starcia z Kardynałem i Awatarem.' },
+      daily: { label: 'Szept Dnia', desc: 'Wspólny seed na dzisiejszą datę UTC.' },
+      siege: { label: 'Oblężenie Zaćmienia', desc: 'Gęste roje kultystów i szybki awans.' },
+    },
+    difficulties: {
+      normal: 'Normalny',
+      dread: 'Groza',
+      nightmare: 'Koszmar',
+    },
+    arenas: {
+      hub: {
+        label: 'Obóz / Zbrojownia',
+        desc: 'Kaplica z ogniskiem, stojak broni, księga Kroniki i brama wyprawy.',
+        lore: 'Płomień ogniska utrzymuje ostatni skrawek rozumu przed zejściem pod ziemię.',
+      },
+      cathedral: {
+        label: 'Zatopiona Katedra',
+        desc: 'Gotycka nawa pod Czarnym Zaćmieniem i gigantycznym Okiem.',
+        lore: 'Nad rozbitymi sklepieniami czuwa Oko Zaćmienia — nigdy nie odwraca wzroku.',
+      },
+      corridors: {
+        label: 'Korytarze Szeptów',
+        desc: 'Wąskie arkady z kolcami pułapek, pochodniami i zasadzkami.',
+        lore: 'Kamień między filarami powtarza imiona poprzednich łowców szeptem.',
+      },
+      port: {
+        label: 'Port Cienia (Innsmouth)',
+        desc: 'Gnijące pomosty nad czarną wodą, wraki i gigantyczne macki.',
+        lore: 'Słona mgła pachnie rozkładem i pradawnym śluzem spod kei.',
+      },
+      crypt: {
+        label: 'Krypta Kości i Wosku',
+        desc: 'Katakumby pełne czaszek, ściekających świec i sarkofagów.',
+        lore: 'Tysiące świec topią się na kościach, nie dając żadnego ciepła.',
+      },
+      city: {
+        label: 'Miasto Pradawnych',
+        desc: 'Nie-euklidesowe pochylone monolity, lewitujące schody i arena finału.',
+        lore: 'Kąty tutejszych murów przeczą geometrii, a grawitacja drży pod ciężarem R’lyeh.',
+      },
+    },
+    arenaSizes: {
+      classic: 'Klasyczna (24m)',
+      wide: 'Rozszerzona (32m)',
+    },
+    weatherPrefs: {
+      dynamic: 'Dynamiczna',
+      clear: 'Spokój',
+      ashen: 'Popielna Zamieć',
+      blood: 'Krwawy Deszcz',
+    },
+    qualities: {
+      low: 'Niska',
+      medium: 'Średnia',
+      high: 'Wysoka',
+      ultra: 'Ultra',
+    },
+    heroes: {
+      hunter: {
+        name: 'Łowca Cieni',
+        title: 'Tropiciel Zaćmienia',
+        quote: '„Srebro pamięta imię każdej bestii, zanim ta zamknie ślepie.”',
+        desc: '+12% szybkości. Co 4 zabójstwa resetuje Unik. Start: Rewolwer z Kości.',
+        lore: 'Weteran z pogranicza Innsmouth, który wymienił lewe oko na celownik z kości lewiatana.',
+        passive: 'Co 4 zabójstwa odnawia Unik · +15% obrażeń kryt.',
+        skill: 'Szybkie dobycie i natychmiastowy Perfekcyjny Unik.',
+      },
+      inquisitor: {
+        name: 'Inkwizytor Popiołów',
+        title: 'Strażnik Kadzielnicy',
+        quote: '„Niech ogień przeczyta wyrok zapisany w waszym czarnym ichorze.”',
+        desc: '+20 PŻ, Tarcza na start, +25% AoE i wyższa odporność Poczytalności.',
+        lore: 'Ostatni egzekutor spalonego zakonu; jego kadzielnica nie gaśnie nawet pod wodą.',
+        passive: '+25% odporności na mrok · +25% zasięgu płomieni.',
+        skill: 'Rozbłysk kadzielnicy oczyszcza obszar i regeneruje światło.',
+      },
+      surgeon: {
+        name: 'Chirurg Zarazy',
+        title: 'Sekcjonista Próżni',
+        quote: '„Każde oko ma nerw, a każde bluźnierstwo da się rozciąć.”',
+        desc: '+15 PŻ, +2 PŻ za zabójstwo i podwójne klejnoty/Esencja z sekcji.',
+        lore: 'Były medyk portowy, który zszył własny płaszcz ze skóry morskiego bóstwa.',
+        passive: '+2 PŻ na zabójstwo · Podwójne klejnoty z ciał.',
+        skill: 'Przebijające bełty wywołują głębokie Krwawienie (Bleed).',
+      },
+      maiden: {
+        name: 'Służebnica Pustki',
+        title: 'Lektor Zakazanej Księgi',
+        quote: '„Słyszę chór z głębin — i zamierzam mu odpowiedzieć.”',
+        desc: 'Start z Księgą Otchłani, Tarcza, co 4 zabójstwa wyzwala falę dusz.',
+        lore: 'Ślepa nowicjuszka czytająca dotykowe runy na skórze Pradawnych bez utraty woli.',
+        passive: 'Fala dusz co 4 zabójstwa · +22% obrażeń od magii Otchłani.',
+        skill: 'Kontrolowana Czarna Dziura wciąga całe roje cieni.',
+      },
+      penitent: {
+        name: 'Żelazny Pokutnik',
+        title: 'Młot Katedry',
+        quote: '„Mój ciężar utrzyma mnie na posadzce, gdy niebo runie.”',
+        desc: '+55 PŻ, Tarcza, +3 PŻ za zabójstwo i +30% siły obłaskawienia solą.',
+        lore: 'Zakuł własną zbroję w brązowe okucia z dzwonu Katedry, by odpokutować grzech milczenia.',
+        passive: '+55 maks. PŻ · Kradzież życia +3 PŻ / zabójstwo.',
+        skill: 'Podwójna przeklęta salwa Garłacza miażdży pancerz i ogłusza.',
+      },
+    },
+    pacts: {
+      none: { name: 'Brak Paktu', desc: 'Standardowe zasady bez modyfikatora ryzyka.' },
+      blood: { name: 'Pakt Krwi', desc: '+30% mocy ataku / +25% otrzymywanych obrażeń.' },
+      whisper: { name: 'Pakt Szeptu', desc: '+30% tempa ataku / −35% zasięgu magnesu.' },
+      shadow: { name: 'Pakt Cienia', desc: '+25% prędkości ruchu / −20% mocy ataku.' },
+    },
+    focusNames: {
+      daggers: 'REWOLWER Z KOŚCI',
+      lance: 'GARŁACZ NA SÓL',
+      scythe: 'KUSZA KOŁOWROTKOWA',
+      emberstar: 'KADZIELNICA PŁOMIENIA',
+      stormorb: 'KSIĘGA OTCHŁANI',
+      halberd: 'HALABARDA KATOWSKA',
+      mercurypistol: 'PISTOLETY NA RTĘĆ',
+      plaguebell: 'DZWON ZARAZY',
+    },
+    evolvedNames: {
+      daggers: 'REWOLWER SREBRNEJ KLĄTWY',
+      lance: 'GARŁACZ CZARNEJ KRWI',
+      scythe: 'KUSZA ROZRUSZNIKA DUSZ',
+      emberstar: 'KADZIELNICA ZAĆMIENIA',
+      stormorb: 'NEKRONOMIKON OTCHŁANI',
+      halberd: 'HALABARDA PRADAWNEGO KATA',
+      mercurypistol: 'BLIŹNIACZA RTĘĆ R’LYEH',
+      plaguebell: 'DZWON CZARNEJ LITANII',
+    },
+    relics: {
+      veil: 'OSŁONA',
+      haste: 'PĘD',
+      gravity: 'GRAWITACJA',
+      bloodfury: 'KRWAWY SZAŁ',
+      chrono: 'PIECZĘĆ CZASU',
+      aegis: 'EGIDA POPIOŁU',
+    },
+    relicDesc: {
+      veil: 'Pochłania następne trafienie.',
+      haste: '+25% prędkości ruchu na 10s.',
+      gravity: 'Przyciąga wszystkie klejnoty na 12s.',
+      bloodfury: '+35% mocy ataku i +25% kryta na 10s.',
+      chrono: 'Spowalnia wrogów i pociski o 45% na 8s.',
+      aegis: '+30 PŻ, +2 Tarcze Otchłani i fala odrzutu.',
+    },
+    weather: {
+      none: 'SPOKÓJ',
+      ashen: 'POPIELNA ZAMIEĆ',
+      blood: 'KRWAWY DESZCZ',
+    },
+    events: {
+      bloodMoon: { name: 'KRWAWY KSIĘŻYC', desc: 'Furia bestii +25%, ale podwójna szansa na Amulet i Obole.' },
+      bloodAltar: { name: 'OŁTARZ KRWI', desc: 'Przemienia ból w siłę: +30% DMG i +1 Token Ołtarza kosztem −12 PŻ.' },
+      madnessWave: { name: 'FALA SZALEŃSTWA', desc: 'Iluzje cieni krążą po arenie — strzeż Poczytalności!' },
+      mimicDescent: { name: 'ZEJŚCIE MIMIKA', desc: 'Otwarta skrzynia ożyła! Pokonaj Mimika, by zdobyć Amulet.' },
+      blessedBell: { name: 'BŁOGOSŁAWIONY DZWON', desc: 'Spiż ogłusza wszystkie plugastwa na 3.5s i przywraca +25 Poczytalności.' },
+      ashIchorRain: { name: 'DESZCZ POPIOŁU I ICHORU', desc: 'Szczeliny pustki zrzucają klejnoty Esencji, lecz parzą nieostrożnych.' },
+    },
+    bossNames: {
+      veilboss: 'KARDYNAŁ ZGNILIZNY',
+      oracleboss: 'AWATAR ZATONIONEGO OKA',
+    },
+    bossPhases: {
+      summon: 'WEZWANIE PROROKÓW',
+      chargeTell: 'FALA MACEK',
+      charge: 'UNIKAJ',
+      exposed: 'ODSTRZEL OCZY',
+      shielded: 'ZASŁONA ŚLEPI',
+      boltTell: 'WYSTRZAŁ OTCHŁANI',
+    },
+    perks: {
+      strider: { name: 'WĘDROWIEC', desc: '+12% prędkości ruchu i szybszy unik.' },
+      resonance: { name: 'REZONANS', desc: '+35% zasięgu przyciągania klejnotów.' },
+      focus: { name: 'SKUPIENIE', desc: 'Ciaśniejszy rozrzut i +14% obrażeń.' },
+      quickfire: { name: 'SZYBKOSTRZAŁ', desc: '+16% tempa ataku i przeładowania.' },
+      capacitor: { name: 'KONDENSATOR', desc: 'Zabójstwo Trybem 2 zwraca ładunek.' },
+      ward: { name: 'TARCZA OTCHŁANI', desc: 'Pochłania jedno pełne trafienie wroga.' },
+      bloodchain: { name: 'ŁAŃCUCH KRWI', desc: 'Trafienia przeskakują na pobliskiego wroga.' },
+      echo: { name: 'ECHO ŻARU', desc: 'Dodatkowy pocisk co drugą salwę.' },
+      harvest: { name: 'ŻNIWA', desc: 'Każde 8 zabójstw przywraca 8 PŻ.' },
+      anchor: { name: 'MROŹNA KOTWICA', desc: 'Trafienia spowalniają wrogów i bossów.' },
+      vampirism: { name: 'ŻAR KRWI', desc: 'Trafienia krytyczne leczą +2 PŻ.' },
+      novaforge: { name: 'SERCE NOWY', desc: 'Wybuch Otchłani ładuje się +35% szybciej i zadaje +40% obrażeń.' },
+      tempest: { name: 'NAWAŁNICA', desc: '+12% szansy na dodatkowy pocisk samonaprowadzający.' },
+      bastion: { name: 'BASTION', desc: '+25 maks. PŻ i natychmiastowe uleczenie 25 PŻ.' },
+    },
+    skillBranches: {
+      wrath: { name: 'GAŁĄŹ WOJNY', desc: 'Obrażenia, słabe punkty i dobijanie strażników.' },
+      vitality: { name: 'GAŁĄŹ WIGORU', desc: 'Żywotność, wysysanie krwi i tarcze startowe.' },
+      arcana: { name: 'GAŁĄŹ RYTUAŁU', desc: 'Mobilność, magnes klejnotów i moc reliktów.' },
+    },
+    skillNodes: {
+      emberEdge: { name: 'Ostrze Żaru', desc: 'Wzmacnia wszystkie bronie łowcy.', stat: '+6% obrażeń / rangę' },
+      cruelFocus: { name: 'Okrutne Skupienie', desc: 'Powiększa moc trafień w słaby punkt.', stat: '+12% kryta / rangę' },
+      executioner: { name: 'Kat Otchłani', desc: 'Miażdży rannych wrogów (<40% PŻ) i bossów.', stat: '+25% dobicia / rangę' },
+      ironVessel: { name: 'Żelazne Naczynie', desc: 'Zwiększa bazową wytrzymałość bohatera.', stat: '+15 maks. PŻ / rangę' },
+      bloodTithe: { name: 'Dziesięcina Krwi', desc: 'Regularnie odnawia siły podczas walki.', stat: '+1 PŻ co 6/5/4 zab.' },
+      wardborn: { name: 'Zrodzony w Tarczy', desc: 'Rozpoczynasz każdą próbę z ochroną.', stat: '+1 Tarcza na start' },
+      windstep: { name: 'Krok Popiołu', desc: 'Przyspiesza bieg i skraca czas uniku.', stat: '+5% pręd. / -8% CD' },
+      soulMagnet: { name: 'Magnes Dusz', desc: 'Zwiększa zasięg klejnotów i wynik.', stat: '+18% zasięg / +10% pkt' },
+      relicEcho: { name: 'Echo Reliktów', desc: 'Relikty trwają dłużej i częściej spadają.', stat: '+20% czas / +15% spawn' },
+    },
+    loreChapters: {
+      fall: {
+        title: 'I. Upadek Katedry',
+        subtitle: 'Księga Popiołów, werset 1–14',
+        req: 'Odblokowano domyślnie',
+        body: 'Zanim bazaltowa płyta Zatopionej Katedry zawisła pod Czarnym Zaćmieniem, dzwony z patynowanego brązu wzywały pielgrzymów. Gdy Pierwszy Płomień pękł, nawy zalała słona mgła R’lyeh, a na niebie otworzyło się gigantyczne Oko pilnujące wejścia w głębsze Kręgi.',
+      },
+      firstSeal: {
+        title: 'II. Arsenał Zakazanej Kuźni',
+        subtitle: 'Rejestr Zbrojowni',
+        req: 'Odblokowano domyślnie',
+        body: 'Łowcy nie schodzą z pustymi rękami: Rewolwer z Kości i Srebra przebija maski kultystów, Garłacz na Sól i Krew odrzuca potwory morskiej pustki, Kusza z Kołowrotkiem tnie ścięgna krwawieniem, Kadzielnica rozgania mrok, a Księga Otchłani otwiera rany grawitacji kosztem Poczytalności.',
+      },
+      pacts: {
+        title: 'III. Pakty Żaru i Krwi',
+        subtitle: 'Spis zakazanych przysiąg',
+        req: '20 zabójstw lub rekord 30s',
+        body: 'Każdy wędrowiec może przysiąc na jedną z trzech pieczęci albo zebrać dziesięć Pradawnych Amuletów. Otchłań nigdy nie daje nic za darmo — jedynie wystawia rachunek w krwi i śnie.',
+      },
+      veilGuardian: {
+        title: 'IV. Kardynał Zgnilizny',
+        subtitle: 'Raport Inkwizytora',
+        req: 'Pokonaj Kardynała Zgnilizny lub 6 000 pkt',
+        body: 'Niegdyś przełożony Zatopionej Katedry, dziś spleciony z czarnych macek i zgniłego jedwabiu. Gasi kandelabry jednym uderzeniem pastorału i przywołuje Śpiewających Proroków, by wyssać z łowcy ostatki rozumu.',
+      },
+      oracleDeep: {
+        title: 'V. Awatar Zatonionego Oka',
+        subtitle: 'Szepty spod Miasta Pradawnych',
+        req: 'Pokonaj Awatara Zatonionego Oka',
+        body: 'W sercu nie-euklidesowego Miasta unosi się Awatar otoczony wieńcem żywych oczu. Dopiero odstrzelenie krążących źrenic odsłania główny rdzeń istoty na śmiertelny cios.',
+      },
+      sunkenCity: {
+        title: 'VI. Port Cienia w Innsmouth',
+        subtitle: 'Dziennik Kapitana Marsha',
+        req: '60 zabójstw lub rekord 90s',
+        body: 'Gnijące drewniane pomosty drżą nad czarną tonią. W zielono-szarej mgle wyłaniają się wraki szkunerów i gigantyczne macki Kałamarnic Otchłani, pilnujące zatopionych skrzyń pełnych Amuletów.',
+      },
+      whisperLibrary: {
+        title: 'VII. Krypta Kości i Wosku',
+        subtitle: 'Katalog Katakumb',
+        req: '100 zabójstw lub 12 000 pkt',
+        body: 'Ściany katakumb wyłożone są czaszkami, po których spływa gorący wosk czarnych świec. W spękanych murach ukryto tajne kapliczki — tylko celny strzał otwiera drogę do Ksiąg Lore i Ołtarzy Krwi.',
+      },
+      bloodRain: {
+        title: 'VIII. Krwawy Księżyc i Ichor',
+        subtitle: 'Ostatnia strona kroniki',
+        req: '160 zabójstw, 2 bossów lub 20 000 pkt',
+        body: 'Kiedy dzwon bije bez dzwonnika, nad areną zapala się Krwawy Księżyc lub pada deszcz czarnego ichoru. Weterani wiedzą, że perfekcyjny unik daje ułamek ciszy w czasie i błyskawiczne przeładowanie broni.',
+      },
+    },
+    enemies: {
+      squid: {
+        name: 'Kałamarnica Otchłani',
+        threat: 'MACKI / PRZYZYWAJĄCA',
+        weak: 'Korona asymetrycznych oczu.',
+        desc: '6–8 wijących się macek z przyssawkami i chitynowy dziób; krąży nad areną.',
+      },
+      cultist: {
+        name: 'Oskórowany Kultysta',
+        threat: 'TŁUM / SZPONY',
+        weak: 'Pęknięta maska na głowie.',
+        desc: 'W krwawych szatach, z odsłoniętymi żebrami i szponami. Naciera w grupach.',
+      },
+      rlyeh: {
+        name: 'Sługa R’lyeh',
+        threat: 'CIĘŻKI / KOLCE KOŚCI',
+        weak: 'Bijące oko w piersi.',
+        desc: 'Masywna istota z wielką macką-ręką i kolcami z kości; wyprowadza zamaszysty cios.',
+      },
+      prophet: {
+        name: 'Śpiewający Prorok',
+        threat: 'WYSSANIE POCZYTALNOŚCI',
+        weak: 'Rozjarzony relikwiarz gardła.',
+        desc: 'Lewitujący kaznodzieja z zaszytymi oczami; jego pieśń drenuje Poczytalność.',
+      },
+      hound: {
+        name: 'Ogar Cieni',
+        threat: 'SZYBKI SKOK',
+        weak: 'Płonący kręgosłup czaszki.',
+        desc: 'Szkieletowa bestia z cienia, która pędzi łukiem i skacze ze szponami.',
+      },
+      ripper: {
+        name: 'Rozdzieracz Kości',
+        threat: 'ELITA / HAK I SZARŻA',
+        weak: 'Krwawy rdzeń pod czaszkami.',
+        desc: 'Elitarny oprawca z łańcuchem, hakiem i trofeami z czaszek — szarżuje po linii.',
+      },
+      mimic: {
+        name: 'Mimik Reliktu',
+        threat: 'ZASADZKA / ZĘBY I MACKI',
+        weak: 'Pulsujące podniebienie w paszczy.',
+        desc: 'Udaje ołtarz lub skrzynię skarbów, po czym wybucha setką zębów i macek.',
+      },
+      wraith: {
+        name: 'Widmo Katakumb',
+        threat: 'MIGOTANIE / ZASADZKA',
+        weak: 'Widmowy rdzeń w żebrach.',
+        desc: 'Przenika przez ciemność krótkimi skokami i uderza od flanki.',
+      },
+      brute: {
+        name: 'Mięsisty Kolos',
+        threat: 'CIĘŻKI / WSTRZĄS',
+        weak: 'Pulsujące serce w piersi.',
+        desc: 'Zwalista bryła mięsa i kości miażdżąca grunt falą uderzeniową.',
+      },
+      arachnid: {
+        name: 'Chitynowy Pajęczak',
+        threat: 'ROJ / JAD',
+        weak: 'Jadowity odwłok.',
+        desc: 'Pędzi na sześciu odnóżach i pluje żrącym jadem Otchłani.',
+      },
+      paladin: {
+        name: 'Upadły Paladyn',
+        threat: 'TARCZA / AURA',
+        weak: 'Pęknięcie na napierśniku.',
+        desc: 'Skorumpowany rycerz Katedry osłaniający pobratymców ciężką tarczą.',
+      },
+      veilboss: {
+        name: 'Kardynał Zgnilizny',
+        threat: 'BOSS I',
+        weak: 'Oko pod mitrą między falami macek.',
+        desc: 'Zsyła fale macek, tłumi światło latarni i wzywa Śpiewających Proroków.',
+      },
+      oracleboss: {
+        name: 'Awatar Zatonionego Oka',
+        threat: 'BOSS FINAŁOWY',
+        weak: 'Pierścień krążących oczu -> Rdzeń.',
+        desc: 'Odstrzel pierścień oczu wokół kolosa, aby rozbić pancerz i odsłonić Źrenicę.',
+      },
+    },
+    controls: [
+      ['WASD', 'Ruch po kręgu areny'],
+      ['Mysz / Prawy kciuk', 'Rozglądanie i celowanie'],
+      ['LPM', 'Tryb 1 broni (strzał / cięcie / zaraza)'],
+      ['PPM / E', 'Tryb 2 broni (bębnowa / wybuch / czarna dziura)'],
+      ['R', 'Przeładowanie broni'],
+      ['L', 'Latarnia pasa (światło i ochrona Poczytalności)'],
+      ['T', 'Podnieś losową broń z mapy'],
+      ['F / Q', 'Egzekucja rannego wroga (+PŻ, +Poczytalność, +Styl)'],
+      ['Shift', 'Unik (Perfekcyjny Unik = slow-mo + auto-reload)'],
+      ['Spacja', 'Skok (bufor i coyote time)'],
+      ['G', 'Wejście w Portal / Wybór kręgu'],
+      ['B', 'Czarny Ołtarz (gdy masz token)'],
+      ['V / C', 'Wybuch Otchłani (czyści pociski)'],
+      ['Scroll / 1–8', 'Zmiana broni (8 broni FPP)'],
+      ['F3', 'Panel diagnostyczny (WebGPU / WebGL2, światła, ekspozycja)'],
+    ],
+    sanity: 'POCZYTALNOŚĆ',
+    inLight: 'LATARNIA WŁ.',
+    inDark: 'W MROKU',
+    mindStates: {
+      neutral: 'CZUJNY',
+      virtue: 'CNOTA',
+      affliction: 'UTRAPIENIE',
+    },
+    obols: 'OBOLE',
+    style: 'STYL',
+    execute: 'EGZEKUCJA',
+    resumeRun: 'WZNÓW PRÓBĘ',
+    narratorLabel: 'Narrator (napisy + głos)',
+    brazierLit: 'KANDELABR ZAPALONY',
+    brazierBlast: 'WYBUCH SADZY',
+    narratorLines: {
+      start: 'Czarne Zaćmienie otworzyło oko. Strzeż płomienia — mrok karmi się zwątpieniem.',
+      virtue: 'W ciemności najczystszym bluźnierstwem jest zachować jasny umysł.',
+      affliction: 'Kąt ściany poruszył się pierwszy. Czy to strach… czy zaproszenie?',
+      execute: 'Szybka egzekucja. Krew spłukała obłęd z ostrza.',
+      nova: 'Patynowany brąz nie prosi o litość. Dzwon ogłasza koniec.',
+      brazierLit: 'Światło odgryzło kawałek nocy. Trzymaj się żaru.',
+      brazierBlast: 'Ogień obrócił mrok w popiół i krew.',
+      bossVeil: 'Kardynał Zgnilizny gasi świece. Nie pozwól Prorokom zaśpiewać.',
+      bossOracle: 'Awatar Zatonionego Oka patrzy spod R’lyeh. Rozbij jego wieniec ślepi.',
+      wave: 'Kolejna litania cieni wylewa się z portalu.',
+      death: 'Popiół wraca do bazaltu. Otchłań zachowała twój krzyk na później.',
+      resumed: 'Płomień wciąż drży. Próba nie została zapomniana.',
+      shop: 'Ślepy Zakrystian wyczuwa wagę twoich oboli. Wybieraj rozważnie.',
+      cursed: 'Przyjąłeś cenę z krwi i snu. Teraz cienie będą pamiętać.',
+      forge: 'Mosiądz i kość zgrzytają. Broń przemówi głośniej.',
+      transmute: 'Stare żelazo oddało duszę. To, co ściskasz, oddycha.',
+      dualAlt: 'Druga pieczęć broni przemówiła pełnym głosem.',
+      synergy: 'Dwie relikwie rozbrzmiały w jednym tonie.',
+      portal: 'Portal Kręgów drży błękitem i żółcią — droga w dół jest otwarta.',
+      secret: 'Ukryta kapliczka odsłoniła swoje tajemnice.',
+      perfectDodge: 'Ułamek sekundy między szponami — broń sama przeładowała komorę!',
+    },
+    trainingBtn: 'OBÓZ / DZIEDZINIEC',
+    trainingBanner: 'OBÓZ TRENINGOWY',
+    trainingSub: 'Wszystkie 8 broni · Nieśmiertelność · B = Czarny Ołtarz',
+    trainingDps: 'DPS',
+    madnessLabel: 'PAKT OBŁĘDU',
+    madnessDesc: 'Wyższe PŻ/szybkość/DMG wrogów i szybszy spadek Poczytalności za większe Obole, Wynik i Esencję.',
+    synergiesLabel: 'SYNERGIE',
+    synergyUnlocked: 'AKTYWNA SYNERGIA',
+    postMortemTitle: 'RAPORT POST-MORTEM',
+    pmPeakDps: 'SZCZYT DPS',
+    pmMaxCombo: 'MAX SERIA',
+    pmTotalDmg: 'OBRAŻENIA',
+    pmCrits: 'KRYTY',
+    pmExecutes: 'EGZEKUCJE',
+    pmAltCasts: 'TRYB 2',
+    pmSynergyProcs: 'SYNERGIE',
+    pmKiller: 'ZADANE PRZEZ',
+    pmBestStyle: 'MAX STYL',
+    blackAltar: 'CZARNY OŁTARZ',
+    blackAltarSub: 'ŚLEPY ZAKRYSTIAN',
+    altFire: 'TRYB 2',
+    altForge: 'KUŹNIA',
+    cursedLabel: 'PRZEKLĘTY',
+    holyLabel: 'ŚWIĘTY',
+    minorLabel: 'RELIKT',
+    chaliceLight: 'Oliwa Latarni',
+    chaliceLightDesc: '+35% PŻ i +35 Poczytalności',
+    chaliceInk: 'Krew Atramentu',
+    chaliceInkDesc: '-20 Poczytalności, natychmiast +1 Transmutacja',
+    rerollOffer: 'Przerzut oferty',
+    transmuteBtn: 'Transmutacja',
+    transmuteDesc: '45 Oboli + 15 Poczytalności → +18% DMG, +15% Tryb 2, +1 poziom losowego daru',
+    forgeBtn: 'Ulepsz Broń',
+    forgeMax: 'KUŹNIA MAX (+III)',
+    purchased: 'NABYTO',
+    leaveAltar: 'WRÓĆ NA ARENĘ',
+    cursedRelics: {
+      bloodChalice: { name: 'Krwawy Kielich', cost: '-20 HP', effect: '+35% DMG na cały bieg' },
+      madnessEye: { name: 'Oko Obłędu', cost: '-22 Poczytalności', effect: '+30% CRIT i szybsza Nowa' },
+      boneSeal: { name: 'Pieczęć Kości', cost: '-15 HP', effect: '+2 Ochrony i +18% siły Trybu 2' },
+    },
+    dualAltNames: {
+      daggers: 'OPRÓŻNIENIE BĘBNA',
+      lance: 'PODWÓJNA PRZEKLĘTA SALWA',
+      scythe: 'BEŁT KRWAWIENIA',
+      emberstar: 'KULA CIEMNEGO OGNIA',
+      stormorb: 'MINI CZARNA DZIURA',
+      halberd: 'MŁOTOWY WIR KRWI',
+      mercurypistol: 'KASKADA RTĘCI',
+      plaguebell: 'DZWON GROZY',
+    },
+    rarities: {
+      common: 'Zwykła',
+      cursed: 'Przeklęta',
+      ancient: 'Pradawna',
+    },
+    affixes: {
+      vampiric: { name: 'Wampiryczna', desc: 'Zabójstwa przywracają PŻ' },
+      bleeding: { name: 'Krwawiąca', desc: 'Nakłada głębokie Krwawienie' },
+      salt: { name: 'Solona', desc: '+10% DMG i mocny Stagger' },
+      shadow: { name: 'Cienia', desc: 'Wyższa szansa krytyczna i tempo' },
+      ember: { name: 'Żaru', desc: 'Nakłada Podpalenie na wrogach' },
+    },
+    weaponDropBanner: 'ODNALEZIONO BROŃ',
+    weaponDropPrompt: '[T] Podnieś broń',
+    flashlightLabel: '[L] LATARNIA',
+  },
+  en: {
+    subtitle: 'ELDRITCH GOTHIC CHRONICLE · LOVECRAFT × DARKEST DUNGEON',
+    start: 'ENTER THE ABYSS',
+    resume: 'RESUME',
+    restart: 'PLAY AGAIN',
+    retire: 'END RUN',
+    best: 'BEST TIME',
+    bestScore: 'HIGH SCORE',
+    mode: 'MODE',
+    difficulty: 'TIER',
+    arena: 'ABYSS CIRCLE',
+    arenaSizeLabel: 'ARENA SCALE',
+    heroLabel: 'HUNTER CLASS',
+    pactLabel: 'ABYSSAL PACT',
+    weatherLabel: 'WEATHER',
+    startWaveLabel: 'STARTING WAVE',
+    frequentBosses: 'Frequent bosses',
+    bestiary: 'BESTIARY',
+    armory: 'ARMORY',
+    altar: 'ALTAR',
+    lore: 'CHRONICLE',
+    chronicleTabPrologue: 'PROLOGUE & GOAL',
+    chronicleTabChapters: 'LORE TOMES',
+    chronicleTabBestiary: 'BESTIARY',
+    prologueTitle: 'DESCENT BENEATH THE BLACK ECLIPSE',
+    prologueSubtitle: 'Rite of Six Circles · The Pilgrimage',
+    prologueBody: [
+      'A Black Eclipse hangs above the Drowned Coast, opening six portal-linked Abyssal Circles below the shattered Sunken Cathedral.',
+      'Descend from the Camp Hub through the Sunken Cathedral, Whispering Corridors, Innsmouth Shadow Port, Bone & Wax Crypt, and the non-Euclidean Ancient City to shatter the Elder Seals while defending your Sanity in brazier light.',
+      'Collect Obols, forge Amulet synergies (0/10), shatter cracked secret walls hiding lore shrines, and Execute [F] weakened horrors to reclaim blood and lucidity.',
+    ],
+    essence: 'ESSENCE',
+    essenceEarned: 'ESSENCE EARNED',
+    respec: 'RESET TREE',
+    rankLabel: 'RANK',
+    requiresPrev: 'Requires previous seal',
+    nova: 'NOVA',
+    hall: 'HALL OF MEMORY',
+    options: 'OPTIONS',
+    guide: 'GUIDE',
+    close: 'CLOSE',
+    back: 'BACK',
+    menuBtn: 'MENU',
+    paused: 'PAUSED',
+    fallen: 'CLAIMED BY THE ABYSS',
+    newRecord: 'NEW RECORD',
+    deathHp: 'Vital ember extinguished',
+    deathFall: 'Fell beyond the arena rim',
+    deathRetire: 'Trial ended voluntarily',
+    wave: 'WAVE',
+    time: 'TIME',
+    kills: 'KILLS',
+    score: 'SCORE',
+    combo: 'COMBO',
+    overdrive: 'OVERDRIVE',
+    tier: 'LVL',
+    gems: 'GEMS',
+    charges: 'CHARGES',
+    homing: 'HOMING',
+    dash: 'DODGE',
+    ready: 'READY',
+    auto: 'AUTO',
+    evolved: 'EVOLVED',
+    edgeWarning: 'ABYSS EDGE',
+    chooseGift: 'CHOOSE AN ABYSSAL GIFT',
+    giftTierSub: 'Power ascension unlocks a new seal',
+    giftWaveSub: 'Reward for surviving the wave',
+    chooseAmulet: 'CHOOSE AN ELDER AMULET',
+    amuletSub: 'Bind an ancient relic into your 0–10 collection',
+    amuletsLabel: 'AMULETS',
+    circleMapTitle: 'CIRCLE OF THE ABYSS',
+    circleMapSub: 'Select the next portal destination toward the Ancient City',
+    portalReady: 'CIRCLE PORTAL OPEN',
+    portalPrompt: '[G] Enter Abyss Portal',
+    secretFoundBanner: 'SECRET SHRINE UNCOVERED',
+    secretPrompt: 'A cracked wall hides an alcove — shatter it with gunfire',
+    perfectDodgeLabel: 'PERFECT DODGE',
+    reloadingLabel: 'RELOADING',
+    clickToLock: 'Click screen to lock cursor',
+    bossIncoming: 'GUARDIAN APPROACHES',
+    bossSlain: 'GUARDIAN SLAIN',
+    bossFury: 'BOSS FURY',
+    relicSpawn: 'RELIC MATERIALIZED',
+    tierUp: 'POWER ASCENSION',
+    wavePrefix: 'WAVE',
+    weatherForecast: 'STORM APPROACHING',
+    unlockBanner: 'ARMORY UNLOCKED',
+    noRecords: 'No recorded runs for this variant yet.',
+    killsLabel: 'Defeated',
+    volume: 'Ambience & Organ Drone',
+    sfxVolume: 'Sound Effects',
+    sensitivity: 'Mouse Sensitivity',
+    fov: 'Field of View',
+    screenShake: 'Screen Shake Intensity',
+    critShake: 'Critical Hit Shake',
+    combatFeedback: 'Combat Feedback',
+    quality: 'Graphics Quality',
+    invertY: 'Invert Y Axis',
+    reduceMotion: 'Reduce Shake',
+    autoFire: 'Auto-Fire Assist',
+    showRadar: 'Tactical Radar',
+    showDamageNumbers: 'Damage Numbers',
+    palette: 'Weapon Skin',
+    lockedAt: 'Unlock:',
+    equipped: 'EQUIPPED',
+    locked: 'LOCKED',
+    unlockFor: 'UNLOCK FOR',
+    language: 'Language',
+    resetScores: 'Clear Local Data',
+    on: 'ON',
+    off: 'OFF',
+    weakPoint: 'Weak Point',
+    mastery: ['OBSERVER', 'SCHOLAR', 'HUNTER', 'ARCHIVIST'],
+    undiscovered: 'UNDISCOVERED',
+    tabs: { play: 'EXPEDITION', hero: 'HUNTERS & PACT', world: 'CIRCLES & RULES' },
+    armorySections: {
+      skins: 'PATINA & ALLOYS',
+      chromas: 'RUNE & BOLT CHROMA',
+      sigils: 'PROJECTILE SIGIL',
+      tuning: 'WEAPON TUNING',
+      totalKills: 'Bestiary Kills',
+      highScore: 'High Score',
+      bossKills: 'Bosses Slain',
+    },
+    skins: {
+      bronze: { name: 'Patinated Bronze', req: 'Default starter finish' },
+      obsidian: { name: 'Oxidized Obsidian', req: '20 Cultist kills or 30s survival' },
+      bone: { name: 'Ossified Oracle', req: '40 total kills or 3,500 score' },
+      emerald: { name: 'Abyssal Verdigris', req: '12 Squid kills or 60s survival' },
+      crimson: { name: 'Crimson Ichor', req: '10 Rippers or 10,000 score' },
+      amethyst: { name: 'Prophet Amethyst', req: '10 Prophets or 120s survival' },
+      celestial: { name: 'R’lyeh Patina', req: 'Slay any Guardian Boss' },
+      abyssgold: { name: 'Elder Amber', req: '25,000 score AND 120 kills' },
+    },
+    chromas: {
+      native: { name: 'Native Element', req: 'Available from start' },
+      ember: { name: 'Eclipse Blood', req: '30 Bestiary kills' },
+      void: { name: 'Rotten Violet', req: '75 Bestiary kills' },
+      astral: { name: 'Abyssal Jade', req: '6,000 High Score' },
+      solar: { name: 'Ritual Amber', req: '15,000 High Score' },
+      spectral: { name: 'Spectral Jade', req: '150 Bestiary kills' },
+    },
+    sigils: {
+      shard: { name: 'Silver Tip', req: 'Default geometry' },
+      spire: { name: 'Void Spire', req: '35 Bestiary kills' },
+      orb: { name: 'Ember Sphere', req: '5,000 High Score' },
+      crown: { name: 'Runic Halo', req: 'Slay any Guardian Boss' },
+    },
+    weaponModes: {
+      daggers: { mode1: 'Precision silver shot', mode2: 'Rapid cylinder fan (6 rounds)' },
+      lance: { mode1: 'Salt buckshot + Stagger', mode2: 'Double cursed blast' },
+      scythe: { mode1: 'Piercing bolt', mode2: 'Explosive Bleed bolt' },
+      emberstar: { mode1: 'Dark flame stream (Burn + light)', mode2: 'Thrown burning orb' },
+      stormorb: { mode1: 'Homing void tentacles', mode2: 'Mini Black Hole (−Sanity)' },
+      halberd: { mode1: 'Blood wave cleave (AoE)', mode2: 'Whirlwind hammer knockback' },
+      mercurypistol: { mode1: 'Twin mercury bullets', mode2: '10-shot mercury cascade' },
+      plaguebell: { mode1: 'Plague miasma wave & slow', mode2: 'Dread toll (stun + Bleed)' },
+    },
+    weaponMods: {
+      daggers: {
+        a: { name: 'Silver Bore', desc: '+20% weak-point critical precision.' },
+        b: { name: 'Hair Trigger', desc: 'Faster reload and rapid fan cylinder.' },
+      },
+      lance: {
+        a: { name: 'Coarse Salt', desc: 'Stronger knockback and prolonged stagger.' },
+        b: { name: 'Blood Buckshot', desc: '+2 bonus pellets per cursed blast.' },
+      },
+      scythe: {
+        a: { name: 'Steel Cord', desc: '+1 target pierce & higher bolt velocity.' },
+        b: { name: 'Barbed Broadhead', desc: 'Longer Bleed duration & wider blast.' },
+      },
+      emberstar: {
+        a: { name: 'Amber Incense', desc: 'Stronger Burn DoT & wider sanctuary light.' },
+        b: { name: 'Slag Detonation', desc: 'Mode 2 orb leaves scorched fire hazards.' },
+      },
+      stormorb: {
+        a: { name: 'R’lyeh Whispers', desc: 'Tentacles snap to eyes and grant bonus Style.' },
+        b: { name: 'Singularity Well', desc: 'Black hole pulls enemies 35% harder.' },
+      },
+      halberd: {
+        a: { name: 'Executioner Edge', desc: '+25% cleave arc width & Bleed chance.' },
+        b: { name: 'Crushing Pommel', desc: 'Mode 2 stuns elites & boosts knockback.' },
+      },
+      mercurypistol: {
+        a: { name: 'Quicksilver Core', desc: 'Bullets pierce the first target cleanly.' },
+        b: { name: 'Twin Hammer', desc: 'Faster reload & +2 rounds per cascade.' },
+      },
+      plaguebell: {
+        a: { name: 'Cracked Bronze', desc: 'Plague wave spreads further & lasts longer.' },
+        b: { name: 'Censer Ash', desc: 'Tolling restores +5 Sanity on stun.' },
+      },
+    },
+    modes: {
+      survival: { label: 'Circle Expedition', desc: '6 portal-linked horror locations, secrets, amulets & bosses.' },
+      bossrush: { label: 'Guardian Ritual', desc: 'Frequent Cardinal & Avatar encounters.' },
+      daily: { label: 'Daily Whisper', desc: 'Shared daily UTC seed.' },
+      siege: { label: 'Eclipse Siege', desc: 'Dense cultist swarms & rapid ascension.' },
+    },
+    difficulties: {
+      normal: 'Normal',
+      dread: 'Dread',
+      nightmare: 'Nightmare',
+    },
+    arenas: {
+      hub: {
+        label: 'Camp / Armory Hub',
+        desc: 'Bonfire shrine, weapon rack, Chronicle tome & expedition gate.',
+        lore: 'The campfire holds back the creeping dark before your descent.',
+      },
+      cathedral: {
+        label: 'Sunken Cathedral',
+        desc: 'Gothic nave beneath a Black Eclipse & watching Eye.',
+        lore: 'Above shattered vaults watches the Eye of the Eclipse — unblinking.',
+      },
+      corridors: {
+        label: 'Corridors of Whispers',
+        desc: 'Narrow arcades lined with spike traps, torches & ambushes.',
+        lore: 'Stone pillars echo the names of fallen hunters.',
+      },
+      port: {
+        label: 'Shadow Port (Innsmouth)',
+        desc: 'Rotting piers over black water, shipwrecks & giant tentacles.',
+        lore: 'Salty green-gray fog carries ancient rot from beneath the docks.',
+      },
+      crypt: {
+        label: 'Crypt of Bone & Wax',
+        desc: 'Catacombs choked with skulls, dripping candles & sarcophagi.',
+        lore: 'A thousand black tapers drip wax down skull walls without warming the air.',
+      },
+      city: {
+        label: 'Ancient City (Finale)',
+        desc: 'Non-Euclidean tilted monoliths, floating stairs & boss sanctum.',
+        lore: 'Impossible angles twist reality where sunken R’lyeh breaks the surface.',
+      },
+    },
+    arenaSizes: {
+      classic: 'Classic (24m)',
+      wide: 'Expanded (32m)',
+    },
+    weatherPrefs: {
+      dynamic: 'Dynamic',
+      clear: 'Calm',
+      ashen: 'Ashen Blizzard',
+      blood: 'Blood Rain',
+    },
+    qualities: {
+      low: 'Low',
+      medium: 'Medium',
+      high: 'High',
+      ultra: 'Ultra',
+    },
+    heroes: {
+      hunter: {
+        name: 'Shadow Hunter',
+        title: 'Stalker of the Eclipse',
+        quote: '“Silver remembers every beast’s name before its eyes close.”',
+        desc: '+12% move speed. Resets Dodge every 4 kills. Starts with Bone Revolver.',
+        lore: 'A grim Innsmouth veteran who traded an eye for a sight carved of leviathan bone.',
+        passive: 'Dodge resets every 4 kills · +15% crit dmg.',
+        skill: 'Quick draw and heightened Perfect Dodge precision.',
+      },
+      inquisitor: {
+        name: 'Inquisitor of Ashes',
+        title: 'Warden of the Censer',
+        quote: '“Let dark flame read the sentence written in your black ichor.”',
+        desc: '+20 HP, starts with Ward, +25% AoE & high Sanity resilience.',
+        lore: 'Last executioner of a burned order; his bronze censer stays lit underwater.',
+        passive: '+25% Sanity resistance · +25% flame area.',
+        skill: 'Censer flare purges shadows and restores sanctuary light.',
+      },
+      surgeon: {
+        name: 'Plague Surgeon',
+        title: 'Dissector of the Deep',
+        quote: '“Every eye has an optic nerve, and every horror bleeds.”',
+        desc: '+15 HP, +2 HP per kill & double gems/Essence from dissection.',
+        lore: 'Former harbor doctor who stitched his cloak from drowned leviathan hide.',
+        passive: '+2 HP per kill · Double soul gems dropped.',
+        skill: 'Barbed crossbow bolts inflict deep Bleed.',
+      },
+      maiden: {
+        name: 'Maiden of the Void',
+        title: 'Cantor of the Forbidden Tome',
+        quote: '“I hear the deep choir — and I intend to answer it.”',
+        desc: 'Starts with Abyss Tome, Ward, emits soul waves every 4 kills.',
+        lore: 'Blind acolyte reading tactile runes off elder stone without breaking.',
+        passive: 'Soul wave every 4 kills · +22% eldritch AoE.',
+        skill: 'Conjures a Black Hole singularity pulling swarms inward.',
+      },
+      penitent: {
+        name: 'Iron Penitent',
+        title: 'Hammer of the Nave',
+        quote: '“My iron keeps me rooted even as the sky fractures.”',
+        desc: '+55 HP, Ward, +3 HP per kill & +30% salt-stagger blast.',
+        lore: 'Riveted bronze cathedral bells onto his own plate as penance.',
+        passive: '+55 Max HP · +3 HP lifesteal on kill.',
+        skill: 'Double cursed Blunderbuss blast shatters and staggers elites.',
+      },
+    },
+    pacts: {
+      none: { name: 'No Pact', desc: 'Standard rules without risk modifiers.' },
+      blood: { name: 'Blood Pact', desc: '+30% attack power / +25% damage taken.' },
+      whisper: { name: 'Whisper Pact', desc: '+30% fire rate / −35% magnet range.' },
+      shadow: { name: 'Shadow Pact', desc: '+25% move speed / −20% attack power.' },
+    },
+    focusNames: {
+      daggers: 'BONE & SILVER REVOLVER',
+      lance: 'SALT & BLOOD BLUNDERBUSS',
+      scythe: 'WINDLASS CROSSBOW',
+      emberstar: 'FLAME CENSER',
+      stormorb: 'ABYSS TOME / WAND',
+      halberd: 'EXECUTIONER HALBERD',
+      mercurypistol: 'TWIN MERCURY PISTOLS',
+      plaguebell: 'PLAGUE TOLL BELL',
+    },
+    evolvedNames: {
+      daggers: 'CURSED SILVER REVOLVER',
+      lance: 'ICHOR BLUNDERBUSS',
+      scythe: 'SOUL-REEL CROSSBOW',
+      emberstar: 'ECLIPSE CENSER',
+      stormorb: 'ELDRITCH GRIMOIRE',
+      halberd: 'RELIC CLEAVER HALBERD',
+      mercurypistol: 'QUICKSILVER DUO OF R’LYEH',
+      plaguebell: 'BELL OF BLACK LITANY',
+    },
+    relics: {
+      veil: 'VEIL',
+      haste: 'HASTE',
+      gravity: 'GRAVITY',
+      bloodfury: 'BLOODFURY',
+      chrono: 'CHRONO SEAL',
+      aegis: 'ASH AEGIS',
+    },
+    relicDesc: {
+      veil: 'Absorbs the next hit.',
+      haste: '+25% move speed for 10s.',
+      gravity: 'Pulls all gems for 12s.',
+      bloodfury: '+35% damage & +25% crit for 10s.',
+      chrono: 'Slows all foes & bolts by 45% for 8s.',
+      aegis: '+30 HP, +2 Wards & knockback wave.',
+    },
+    weather: {
+      none: 'CALM',
+      ashen: 'ASHEN BLIZZARD',
+      blood: 'BLOOD RAIN',
+    },
+    events: {
+      bloodMoon: { name: 'BLOOD MOON', desc: 'Monsters deal +25% fury, but drop double Amulets & Obols.' },
+      bloodAltar: { name: 'ALTAR OF BLOOD', desc: 'Sacrifice 12 HP for +30% DMG and +1 Black Altar Token.' },
+      madnessWave: { name: 'WAVE OF MADNESS', desc: 'Shadow illusions stalk the arena — guard your Sanity!' },
+      mimicDescent: { name: 'MIMIC DESCENT', desc: 'A relic chest awakens! Slay the Mimic for a guaranteed Amulet.' },
+      blessedBell: { name: 'BLESSED BELL', desc: 'Sacred bronze stuns all horrors for 3.5s & restores +25 Sanity.' },
+      ashIchorRain: { name: 'RAIN OF ASH & ICHOR', desc: 'Void rifts drop Essence shards while scorching careless feet.' },
+    },
+    bossNames: {
+      veilboss: 'CARDINAL OF ROT',
+      oracleboss: 'AVATAR OF THE SUNKEN EYE',
+    },
+    bossPhases: {
+      summon: 'SUMMONING PROPHETS',
+      chargeTell: 'TENTACLE SURGE',
+      charge: 'EVADE',
+      exposed: 'SHOOT THE EYES',
+      shielded: 'WARDED IRIS',
+      boltTell: 'ABYSSAL VOLLEY',
+    },
+    perks: {
+      strider: { name: 'STRIDER', desc: '+12% move speed and faster dodge.' },
+      resonance: { name: 'RESONANCE', desc: '+35% gem magnet pull range.' },
+      focus: { name: 'FOCUS', desc: 'Tighter spread and +14% damage.' },
+      quickfire: { name: 'QUICKFIRE', desc: '+16% fire & reload speed.' },
+      capacitor: { name: 'CAPACITOR', desc: 'Mode 2 kills refund charge.' },
+      ward: { name: 'ABYSS WARD', desc: 'Absorbs one incoming enemy hit.' },
+      bloodchain: { name: 'BLOODCHAIN', desc: 'Hits arc damage to a nearby foe.' },
+      echo: { name: 'ECHO EMBER', desc: 'Bonus projectile every other volley.' },
+      harvest: { name: 'HARVEST', desc: 'Every 8 kills restores 8 HP.' },
+      anchor: { name: 'FROST ANCHOR', desc: 'Hits chill & slow enemies.' },
+      vampirism: { name: 'BLOOD EMBER', desc: 'Critical hits restore +2 HP.' },
+      novaforge: { name: 'NOVA HEART', desc: 'Abyssal Nova charges 35% faster & deals +40% dmg.' },
+      tempest: { name: 'TEMPEST', desc: '+12% chance to fire an extra seeking bolt.' },
+      bastion: { name: 'BASTION', desc: '+25 max HP and heals 25 HP immediately.' },
+    },
+    skillBranches: {
+      wrath: { name: 'BRANCH OF WRATH', desc: 'Raw damage, critical strikes & boss execution.' },
+      vitality: { name: 'BRANCH OF VITALITY', desc: 'Max HP, blood sustain & starting wards.' },
+      arcana: { name: 'BRANCH OF ARCANA', desc: 'Speed, magnet pull & relic mastery.' },
+    },
+    skillNodes: {
+      emberEdge: { name: 'Ember Edge', desc: 'Empowers every hunter weapon.', stat: '+6% damage / rank' },
+      cruelFocus: { name: 'Cruel Focus', desc: 'Amplifies weak-point strikes.', stat: '+12% crit dmg / rank' },
+      executioner: { name: 'Executioner', desc: 'Crushes low-HP foes (<40%) and bosses.', stat: '+25% execute / rank' },
+      ironVessel: { name: 'Iron Vessel', desc: 'Expands your maximum vitality.', stat: '+15 max HP / rank' },
+      bloodTithe: { name: 'Blood Tithe', desc: 'Sustains health through combat kills.', stat: '+1 HP per 6/5/4 kills' },
+      wardborn: { name: 'Wardborn', desc: 'Begin every trial shielded.', stat: '+1 starting Ward' },
+      windstep: { name: 'Ash Step', desc: 'Faster movement and shorter dodge cooldown.', stat: '+5% speed / -8% CD' },
+      soulMagnet: { name: 'Soul Magnet', desc: 'Broader gem pull and bonus score.', stat: '+18% pull / +10% score' },
+      relicEcho: { name: 'Relic Echo', desc: 'Relics last longer and appear sooner.', stat: '+20% dur / +15% spawn' },
+    },
+    loreChapters: {
+      fall: {
+        title: 'I. Fall of the Cathedral',
+        subtitle: 'Book of Ashes, verses 1–14',
+        req: 'Unlocked by default',
+        body: 'Before the Sunken Cathedral hung beneath the Black Eclipse, patinated bronze bells summoned pilgrims. When the First Flame cracked, R’lyeh mist flooded the naves and an unblinking Eye opened overhead.',
+      },
+      firstSeal: {
+        title: 'II. The Hunter’s Arsenal',
+        subtitle: 'Armory Codex',
+        req: 'Unlocked by default',
+        body: 'Bone & Silver Revolver, Salt & Blood Blunderbuss, Windlass Crossbow, Flame Censer, and the Abyss Tome give every hunter two lethal firing modes to answer the deep.',
+      },
+      pacts: {
+        title: 'III. Pacts of Blood & Amber',
+        subtitle: 'Ledger of Forbidden Oaths',
+        req: '20 kills or 30s best time',
+        body: 'Swear forbidden pacts or bind ten Amulets of R’lyeh. Every blessing extracted from the Abyss leaves a toll upon flesh and mind.',
+      },
+      veilGuardian: {
+        title: 'IV. Cardinal of Rot',
+        subtitle: 'Inquisitor’s Field Report',
+        req: 'Slay Cardinal of Rot or 6,000 score',
+        body: 'Once high prelate of the Cathedral, now bound in writhing tentacles and rotting silk. It extinguishes braziers and summons Singing Prophets.',
+      },
+      oracleDeep: {
+        title: 'V. Avatar of the Sunken Eye',
+        subtitle: 'Whispers Beneath R’lyeh',
+        req: 'Slay Avatar of the Sunken Eye',
+        body: 'Floating above the Ancient City behind an orbiting ring of eyes. Shoot out its ocular ward to expose the core iris.',
+      },
+      sunkenCity: {
+        title: 'VI. Shadow Port (Innsmouth)',
+        subtitle: 'Captain Marsh’s Log',
+        req: '60 kills or 90s best time',
+        body: 'Rotting piers quiver above black water while Abyssal Squids coil beneath shattered galleons.',
+      },
+      whisperLibrary: {
+        title: 'VII. Crypt of Bone & Wax',
+        subtitle: 'Catacomb Index',
+        req: '100 kills or 12,000 score',
+        body: 'Skull walls weep black tallow. Cracked masonry hides secret lore shrines waiting for gunfire.',
+      },
+      bloodRain: {
+        title: 'VIII. Blood Moon & Ichor',
+        subtitle: 'Final Page of the Chronicle',
+        req: '160 kills, 2 bosses or 20,000 score',
+        body: 'When the bell tolls unbidden, Blood Moons and Ichor Rains test resolve. Time a Perfect Dodge through claws for slow-mo and instant reload.',
+      },
+    },
+    enemies: {
+      squid: { name: 'Abyss Squid', threat: 'TENTACLES / SUMMONER', weak: 'Asymmetric eye crown.', desc: '6–8 writhing suction tentacles and beak.' },
+      cultist: { name: 'Flayed Cultist', threat: 'SWARM / CLAWS', weak: 'Cracked mask.', desc: 'Blood-soaked robes, exposed ribs & claws.' },
+      rlyeh: { name: 'Servant of R’lyeh', threat: 'HEAVY / BONE SPINES', weak: 'Beating chest eye.', desc: 'Massive tentacle-arm and bone spikes.' },
+      prophet: { name: 'Singing Prophet', threat: 'SANITY DRAIN', weak: 'Throat reliquary.', desc: 'Stitched eyes; chants to drain your Sanity.' },
+      hound: { name: 'Shadow Hound', threat: 'LEAPING PREDATOR', weak: 'Glowing skull spine.', desc: 'Fast skeletal beast lunging with claws.' },
+      ripper: { name: 'Bone Ripper', threat: 'ELITE / HOOK CHARGE', weak: 'Blood core beneath skulls.', desc: 'Armored brute wielding hooks and skull trophies.' },
+      mimic: { name: 'Relic Mimic', threat: 'AMBUSH / TEETH & TENTACLES', weak: 'Palate core inside maw.', desc: 'Masquerades as an altar chest before erupting.' },
+      wraith: { name: 'Catacomb Wraith', threat: 'BLINK / AMBUSH', weak: 'Spectral rib core.', desc: 'Phase-blinks through the dark to flank unwary hunters.' },
+      brute: { name: 'Flesh Colossus', threat: 'HEAVY / SLAM', weak: 'Beating chest heart.', desc: 'Hulking mass of bone and flesh slamming shockwaves across mud.' },
+      arachnid: { name: 'Chitin Arachnid', threat: 'SWARM / VENOM', weak: 'Bulbous venom sac.', desc: 'Skittering six-legged horror spitting abyssal venom.' },
+      paladin: { name: 'Fallen Paladin', threat: 'SHIELD / AURA', weak: 'Breastplate fissure.', desc: 'Corrupted cathedral knight shielding nearby beasts.' },
+      veilboss: { name: 'Cardinal of Rot', threat: 'BOSS I', weak: 'Mitre eye between waves.', desc: 'Unleashes tentacle waves, dims belt light, summons Prophets.' },
+      oracleboss: { name: 'Avatar of the Sunken Eye', threat: 'FINAL BOSS', weak: 'Orbiting eye ring -> Iris.', desc: 'Shoot out its ring of eyes to shatter its shield.' },
+    },
+    controls: [
+      ['WASD', 'Move across the circle'],
+      ['Mouse / Right Thumb', 'Look and aim'],
+      ['LMB', 'Mode 1 fire (shot / cleave / plague)'],
+      ['RMB / E', 'Mode 2 fire (fan / bleed / black hole)'],
+      ['R', 'Reload weapon'],
+      ['L', 'Belt Lantern (light & Sanity ward)'],
+      ['T', 'Equip randomized map weapon drop'],
+      ['F / Q', 'Execute wounded foe (+HP, +Sanity, +Style)'],
+      ['Shift', 'Dodge (Perfect Dodge = slow-mo + auto-reload)'],
+      ['Space', 'Jump (buffer + coyote time)'],
+      ['G', 'Enter Portal / Circle Map'],
+      ['B', 'Black Altar shop (with token)'],
+      ['V / C', 'Abyssal Nova (clears bolts)'],
+      ['Scroll / 1–8', 'Switch 8 FPP weapons'],
+      ['F3', 'Debug telemetry (WebGPU / WebGL2, lights, exposure)'],
+    ],
+    sanity: 'SANITY',
+    inLight: 'LANTERN ON',
+    inDark: 'IN SHADOW',
+    mindStates: {
+      neutral: 'STEADY',
+      virtue: 'VIRTUE',
+      affliction: 'AFFLICTION',
+    },
+    obols: 'OBOLS',
+    style: 'STYLE',
+    execute: 'EXECUTE',
+    resumeRun: 'RESUME TRIAL',
+    narratorLabel: 'Narrator (captions + cue)',
+    brazierLit: 'BRAZIER LIT',
+    brazierBlast: 'SOOT DETONATION',
+    narratorLines: {
+      start: 'The Black Eclipse opens its eye. Guard the flame — shadow feasts on doubt.',
+      virtue: 'In the dark, keeping a clear mind is the purest heresy.',
+      affliction: 'The corner moved first. Is that dread… or an invitation?',
+      execute: 'A swift execution. Blood washed madness from the blade.',
+      nova: 'Patinated bronze asks no mercy. The bell tolls the end.',
+      brazierLit: 'Light bit a piece from the night. Hold close to the ember.',
+      brazierBlast: 'Fire turned dark faith into ash and blood.',
+      bossVeil: 'The Cardinal of Rot snuffs the candles. Silence its Prophets.',
+      bossOracle: 'The Avatar of the Sunken Eye rises. Shoot out its ring of eyes.',
+      wave: 'Another litany of shadows pours from the portal.',
+      death: 'Ash returns to basalt. The abyss keeps your scream for later.',
+      resumed: 'The ember still trembles. Your trial was not forgotten.',
+      shop: 'The Blind Sacristan weighs your obols. Choose with care.',
+      cursed: 'You paid in blood and sleep. The shadows will remember.',
+      forge: 'Brass and bone grind together. Your weapon speaks louder.',
+      transmute: 'Old iron surrendered its soul. What you grip now breathes.',
+      dualAlt: 'The second seal of your weapon speaks in full fury.',
+      synergy: 'Two relics resonated as one dark hymn.',
+      portal: 'The Circle Portal shimmers — descent awaits.',
+      secret: 'A secret shrine opened behind shattered stone.',
+      perfectDodge: 'A hair’s breadth from death — time bends and your chamber reloads!',
+    },
+    trainingBtn: 'CAMP HUB',
+    trainingBanner: 'CAMP TRAINING GROUNDS',
+    trainingSub: 'All 8 weapons · Immortal · B = Black Altar',
+    trainingDps: 'DPS',
+    madnessLabel: 'MADNESS PACT',
+    madnessDesc: 'Higher enemy HP/speed/damage & faster Sanity drain for bonus Obols, Score, and Essence.',
+    synergiesLabel: 'SYNERGIES',
+    synergyUnlocked: 'SYNERGY ACTIVE',
+    postMortemTitle: 'POST-MORTEM REPORT',
+    pmPeakDps: 'PEAK DPS',
+    pmMaxCombo: 'MAX COMBO',
+    pmTotalDmg: 'TOTAL DMG',
+    pmCrits: 'CRITS',
+    pmExecutes: 'EXECUTES',
+    pmAltCasts: 'MODE 2',
+    pmSynergyProcs: 'SYN. PROCS',
+    pmKiller: 'SLAIN BY',
+    pmBestStyle: 'PEAK STYLE',
+    blackAltar: 'BLACK ALTAR',
+    blackAltarSub: 'BLIND SACRISTAN',
+    altFire: 'MODE 2',
+    altForge: 'FORGE',
+    cursedLabel: 'CURSED',
+    holyLabel: 'SACRED',
+    minorLabel: 'RELIC',
+    chaliceLight: 'Oil of Light',
+    chaliceLightDesc: '+35% HP & +35 Sanity',
+    chaliceInk: 'Ink of Blood',
+    chaliceInkDesc: '-20 Sanity, grants +1 instant Transmutation',
+    rerollOffer: 'Reroll Offer',
+    transmuteBtn: 'Transmute',
+    transmuteDesc: '45 Obols + 15 Sanity → +18% DMG, +15% Mode 2, +1 random perk rank',
+    forgeBtn: 'Forge Weapon',
+    forgeMax: 'FORGE MAX (+III)',
+    purchased: 'BOUGHT',
+    leaveAltar: 'RETURN TO ARENA',
+    cursedRelics: {
+      bloodChalice: { name: 'Blood Chalice', cost: '-20 HP', effect: '+35% DMG for entire run' },
+      madnessEye: { name: 'Eye of Madness', cost: '-22 Sanity', effect: '+30% CRIT & faster Nova' },
+      boneSeal: { name: 'Bone Seal', cost: '-15 HP', effect: '+2 Ward & +18% Mode 2 power' },
+    },
+    dualAltNames: {
+      daggers: 'CYLINDER FAN',
+      lance: 'DOUBLE CURSED BLAST',
+      scythe: 'EXPLOSIVE BLEED BOLT',
+      emberstar: 'THROWN DARK FIREBALL',
+      stormorb: 'MINI BLACK HOLE',
+      halberd: 'WHIRLWIND CLEAVE',
+      mercurypistol: 'MERCURY CASCADE',
+      plaguebell: 'DREAD TOLL',
+    },
+    rarities: {
+      common: 'Common',
+      cursed: 'Cursed',
+      ancient: 'Ancient',
+    },
+    affixes: {
+      vampiric: { name: 'Vampiric', desc: 'Kills restore HP' },
+      bleeding: { name: 'Serrated', desc: 'Inflicts deep Bleed' },
+      salt: { name: 'Salted', desc: '+10% DMG & heavy Stagger' },
+      shadow: { name: 'Shadow', desc: 'Bonus crit chance & fire rate' },
+      ember: { name: 'Ember', desc: 'Inflicts Burn on hit' },
+    },
+    weaponDropBanner: 'WEAPON DISCOVERED',
+    weaponDropPrompt: '[T] Equip weapon',
+    flashlightLabel: '[L] LANTERN',
+  },
+};

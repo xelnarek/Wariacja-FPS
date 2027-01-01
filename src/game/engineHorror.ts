@@ -1,0 +1,239 @@
+import * as THREE from 'three/webgpu';
+import {
+  ALL_AMULETS,
+  ALL_HORROR_EVENTS,
+  type AmuletId,
+  type ArenaStyle,
+  type CircleNode,
+  type EnemyKind,
+  type HorrorEventId,
+} from './types';
+
+export interface BlackHoleEntity {
+  group: THREE.Group;
+  core: THREE.Mesh;
+  ring: THREE.Mesh;
+  pos: THREE.Vector3;
+  life: number;
+  maxLife: number;
+  tickTimer: number;
+  damage: number;
+}
+
+export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = 'cathedral'): CircleNode[] {
+  // Branching Darkest Dungeon / Slay the Spire style progression through 6 horror locations
+  const nodes: CircleNode[] = [
+    {
+      id: 'stage0_hub',
+      stage: 0,
+      row: 0,
+      location: 'hub',
+      nodeType: 'hub',
+      cleared: currentStage > 0,
+      available: currentStage === 0,
+      nextIds: ['stage1_cathedral', 'stage1_corridors'],
+    },
+    {
+      id: 'stage1_cathedral',
+      stage: 1,
+      row: 0,
+      location: 'cathedral',
+      nodeType: 'combat',
+      cleared: currentStage > 1 || (currentStage === 1 && currentLoc === 'cathedral'),
+      available: currentStage === 1 || currentStage === 0,
+      nextIds: ['stage2_corridors', 'stage2_port'],
+    },
+    {
+      id: 'stage1_corridors',
+      stage: 1,
+      row: 1,
+      location: 'corridors',
+      nodeType: 'secret',
+      cleared: currentStage > 1 || (currentStage === 1 && currentLoc === 'corridors'),
+      available: currentStage === 1 || currentStage === 0,
+      nextIds: ['stage2_port', 'stage2_altar'],
+    },
+    {
+      id: 'stage2_corridors',
+      stage: 2,
+      row: 0,
+      location: 'corridors',
+      nodeType: 'combat',
+      cleared: currentStage > 2,
+      available: currentStage === 2,
+      nextIds: ['stage3_port', 'stage3_crypt'],
+    },
+    {
+      id: 'stage2_port',
+      stage: 2,
+      row: 1,
+      location: 'port',
+      nodeType: 'relic',
+      cleared: currentStage > 2,
+      available: currentStage === 2,
+      nextIds: ['stage3_port', 'stage3_crypt'],
+    },
+    {
+      id: 'stage2_altar',
+      stage: 2,
+      row: 2,
+      location: 'cathedral',
+      nodeType: 'altar',
+      cleared: currentStage > 2,
+      available: currentStage === 2,
+      nextIds: ['stage3_crypt'],
+    },
+    {
+      id: 'stage3_port',
+      stage: 3,
+      row: 0,
+      location: 'port',
+      nodeType: 'combat',
+      cleared: currentStage > 3,
+      available: currentStage === 3,
+      nextIds: ['stage4_crypt', 'stage4_altar'],
+    },
+    {
+      id: 'stage3_crypt',
+      stage: 3,
+      row: 1,
+      location: 'crypt',
+      nodeType: 'secret',
+      cleared: currentStage > 3,
+      available: currentStage === 3,
+      nextIds: ['stage4_crypt', 'stage4_altar'],
+    },
+    {
+      id: 'stage4_crypt',
+      stage: 4,
+      row: 0,
+      location: 'crypt',
+      nodeType: 'combat',
+      cleared: currentStage > 4,
+      available: currentStage === 4,
+      nextIds: ['stage5_city'],
+    },
+    {
+      id: 'stage4_altar',
+      stage: 4,
+      row: 1,
+      location: 'cathedral',
+      nodeType: 'altar',
+      cleared: currentStage > 4,
+      available: currentStage === 4,
+      nextIds: ['stage5_city'],
+    },
+    {
+      id: 'stage5_city',
+      stage: 5,
+      row: 0,
+      location: 'city',
+      nodeType: 'boss',
+      cleared: currentStage > 5,
+      available: currentStage >= 5,
+      nextIds: ['stage0_hub'],
+    },
+  ];
+  return nodes;
+}
+
+export function pickLocationEnemy(location: ArenaStyle, elapsed: number, roll: number): EnemyKind {
+  if (elapsed < 16 && location !== 'city') {
+    if (location === 'port') return roll < 0.5 ? 'squid' : 'cultist';
+    return roll < 0.55 ? 'cultist' : roll < 0.85 ? 'hound' : 'arachnid';
+  }
+  switch (location) {
+    case 'port':
+      if (roll < 0.24) return 'squid';
+      if (roll < 0.44) return 'rlyeh';
+      if (roll < 0.6) return 'cultist';
+      if (roll < 0.72) return 'arachnid';
+      if (roll < 0.82) return 'wraith';
+      if (roll < 0.91) return 'prophet';
+      if (roll < 0.96) return 'brute';
+      return 'mimic';
+    case 'corridors':
+      if (roll < 0.22) return 'cultist';
+      if (roll < 0.38) return 'hound';
+      if (roll < 0.54) return 'wraith';
+      if (roll < 0.7) return 'ripper';
+      if (roll < 0.84) return 'paladin';
+      if (roll < 0.94) return 'prophet';
+      return 'mimic';
+    case 'crypt':
+      if (roll < 0.2) return 'cultist';
+      if (roll < 0.36) return 'arachnid';
+      if (roll < 0.52) return 'wraith';
+      if (roll < 0.66) return 'paladin';
+      if (roll < 0.8) return 'brute';
+      if (roll < 0.92) return 'prophet';
+      return 'mimic';
+    case 'city':
+      if (roll < 0.18) return 'rlyeh';
+      if (roll < 0.34) return 'paladin';
+      if (roll < 0.5) return 'brute';
+      if (roll < 0.66) return 'wraith';
+      if (roll < 0.8) return 'prophet';
+      if (roll < 0.92) return 'squid';
+      return 'mimic';
+    case 'hub':
+    case 'cathedral':
+    default:
+      if (roll < 0.18) return 'cultist';
+      if (roll < 0.32) return 'hound';
+      if (roll < 0.44) return 'arachnid';
+      if (roll < 0.56) return 'wraith';
+      if (roll < 0.68) return 'squid';
+      if (roll < 0.78) return 'rlyeh';
+      if (roll < 0.86) return 'prophet';
+      if (roll < 0.92) return 'paladin';
+      if (roll < 0.96) return 'brute';
+      return 'mimic';
+  }
+}
+
+export function pickAmuletChoices(owned: AmuletId[], count = 3): AmuletId[] {
+  const pool = ALL_AMULETS.filter((id) => !owned.includes(id));
+  const picked: AmuletId[] = [];
+  while (picked.length < count && pool.length > 0) {
+    picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  }
+  return picked;
+}
+
+export function pickRandomHorrorEvent(prev?: HorrorEventId): HorrorEventId {
+  const pool = prev ? ALL_HORROR_EVENTS.filter((id) => id !== prev) : ALL_HORROR_EVENTS;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+export function buildBlackHoleMesh(): { group: THREE.Group; core: THREE.Mesh; ring: THREE.Mesh } {
+  const group = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.SphereGeometry(0.65, 14, 12),
+    new THREE.MeshBasicMaterial({ color: 0x050208 })
+  );
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(1.35, 0.08, 8, 28),
+    new THREE.MeshBasicMaterial({
+      color: 0x2e8f7b,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  ring.rotation.x = Math.PI * 0.42;
+  const innerHalo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.88, 0.05, 8, 24),
+    new THREE.MeshBasicMaterial({
+      color: 0x8d45bf,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    })
+  );
+  innerHalo.rotation.y = Math.PI * 0.35;
+  group.add(core, ring, innerHalo);
+  return { group, core, ring };
+}
