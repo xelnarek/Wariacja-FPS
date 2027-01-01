@@ -171,7 +171,7 @@ bpy.ops.object.select_all(action="DESELECT")
 export_objs=[o for o in collection.objects if o.type in {"MESH","CURVE","EMPTY"}]
 for o in export_objs: o.select_set(True)
 bpy.context.view_layer.objects.active=root
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"centipede_ossuarium.glb"),export_format="GLB",use_selection=True,export_apply=True,export_materials="EXPORT",export_cameras=False,export_lights=False)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"centipede_ossuarium.glb"),export_format="GLB",use_selection=True,export_apply=True,export_materials="EXPORT",export_cameras=False,export_lights=False,\n    export_draco_mesh_compression_enable=True,\n    export_draco_mesh_compression_level=6,\n    export_draco_position_quantization=14,\n    export_draco_normal_quantization=10,\n    export_draco_texcoord_quantization=12,\n    export_draco_color_quantization=8,\n    export_draco_generic_quantization=12)
 bpy.ops.object.select_all(action="SELECT"); bpy.context.view_layer.objects.active=root
 bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE_DIR / "centipede_ossuarium.blend"))
 bpy.ops.render.render(write_still=True)
