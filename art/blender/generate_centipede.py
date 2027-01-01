@@ -26,7 +26,7 @@ root = bpy.data.objects.new("Centipede_Ossuarium_ROOT", None)
 collection.objects.link(root)
 root["asset_id"] = "centipede_ossuarium"
 root["art_direction"] = "Hand Painted Dark Fantasy Horror"
-root["forward"] = "-Z"
+root["forward"] = "+Z"
 root["ground_height"] = 0.0
 # Source meshes use Y-up coordinates; rotate the root so Blender uses Z-up.
 root.rotation_euler.x = math.pi / 2
@@ -83,17 +83,17 @@ def torus(name,loc,major,minor,mat):
     bpy.ops.mesh.primitive_torus_add(major_radius=major,minor_radius=minor,major_segments=24,minor_segments=8,location=loc,rotation=(pi/2,0,0))
     o=link_obj(bpy.context.object,name,mat); bpy.ops.object.shade_smooth(); return o
 
-# Skull-like head, local forward -Z
+# Skull-like head, local forward +Z (matches the game group.lookAt convention)
 uv("Head_Skull",(0,.72,.05),(.72,.48,.82),chitin)
 uv("Head_Forehead_BonePlate",(0,1.02,-.23),(.62,.26,.48),bone)
 for s in (-1,1):
     uv("Head_Cheek_%s"%s,(s*.53,.58,-.1),(.24,.26,.42),bronze)
     cone("Head_TempleHorn_%s"%s,(s*.43,.96,.25),(s*.76,1.48,.72),.2,.018,bone)
-    tube("Head_Antenna_%s"%s,[(s*.27,1.06,.2),(s*.42,1.44,-.05),(s*.35,1.65,-.38)],.055,chitin)
-    tube("Head_Mandible_%s"%s,[(s*.28,.38,-.38),(s*.52,.18,-.72),(s*.30,.1,-.98)],.105,bone)
-    cone("Head_Fang_%s"%s,(s*.3,.1,-.96),(s*.26,.32,-1.25),.09,.005,bone)
-uv("WEAKPOINT_EYE",(0,.88,-.70),(.28,.25,.17),eye)
-uv("Weakpoint_Pupil",(0,.89,-.845),(.055,.13,.032),black)
+    tube("Head_Antenna_%s"%s,[(s*.27,1.06,.2),(s*.42,1.44,.45),(s*.35,1.65,.78)],.055,chitin)
+    tube("Head_Mandible_%s"%s,[(s*.28,.38,.38),(s*.52,.18,.72),(s*.30,.1,.98)],.105,bone)
+    cone("Head_Fang_%s"%s,(s*.3,.1,.96),(s*.26,.32,1.25),.09,.005,bone)
+uv("WEAKPOINT_EYE",(0,.88,.70),(.28,.25,.17),eye)
+uv("Weakpoint_Pupil",(0,.89,.845),(.055,.13,.032),black)
 
 # Twenty separate, named, articulated shell sections
 COUNT=9
@@ -171,11 +171,18 @@ bpy.ops.object.select_all(action="DESELECT")
 export_objs=[o for o in collection.objects if o.type in {"MESH","CURVE","EMPTY"}]
 for o in export_objs: o.select_set(True)
 bpy.context.view_layer.objects.active=root
-bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"centipede_ossuarium.glb"),export_format="GLB",use_selection=True,export_apply=True,export_materials="EXPORT",export_cameras=False,export_lights=False,\n    export_draco_mesh_compression_enable=True,\n    export_draco_mesh_compression_level=6,\n    export_draco_position_quantization=14,\n    export_draco_normal_quantization=10,\n    export_draco_texcoord_quantization=12,\n    export_draco_color_quantization=8,\n    export_draco_generic_quantization=12)
+bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"centipede_ossuarium.glb"),export_format="GLB",use_selection=True,export_apply=True,export_materials="EXPORT",export_cameras=False,export_lights=False,
+    export_draco_mesh_compression_enable=True,
+    export_draco_mesh_compression_level=6,
+    export_draco_position_quantization=14,
+    export_draco_normal_quantization=10,
+    export_draco_texcoord_quantization=12,
+    export_draco_color_quantization=8,
+    export_draco_generic_quantization=12)
 bpy.ops.object.select_all(action="SELECT"); bpy.context.view_layer.objects.active=root
 bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE_DIR / "centipede_ossuarium.blend"))
 bpy.ops.render.render(write_still=True)
-manifest={"asset_id":"centipede_ossuarium","style":"Hand Painted Dark Fantasy Horror","format":"GLB","forward":"-Z","ground_height":0,"modular_segments":COUNT,"separate_parts":True,"runtime_anchors":COUNT,"weakpoint":"WEAKPOINT_EYE","source_blend":"art/blender/source/centipede_ossuarium.blend","preview":"art/previews/centipede_ossuarium_preview.png","notes":"Concept-derived modular base model. Gameplay spine still needs runtime adapter and validation before replacing the procedural enemy."}
+manifest={"asset_id":"centipede_ossuarium","style":"Hand Painted Dark Fantasy Horror","format":"GLB","forward":"+Z","ground_height":0,"modular_segments":COUNT,"separate_parts":True,"runtime_anchors":COUNT,"weakpoint":"WEAKPOINT_EYE","source_blend":"art/blender/source/centipede_ossuarium.blend","preview":"art/previews/centipede_ossuarium_preview.png","notes":"Concept-derived modular base model. Gameplay spine still needs runtime adapter and validation before replacing the procedural enemy."}
 with open(os.path.join(OUT,"centipede_ossuarium.manifest.json"),"w") as f: json.dump(manifest,f,indent=2)
 print("ASSET_DONE",json.dumps(manifest))
 
