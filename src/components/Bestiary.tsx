@@ -15,7 +15,7 @@ function Portrait({ kind }: { kind: EnemyKind }) {
     style={{ backgroundPosition: ((tile % 4) * 100 / 3) + '% ' + (tile % 8 < 4 ? 0 : 100) + '%' }}/>;
 }
 
-type Filter = 'all' | 'ground' | 'air' | 'boss';
+type Filter = 'all' | 'ground' | 'air' | 'boss' | 'remaining';
 function group(kind: EnemyKind) {
   return ENEMY_INFO[kind].isBoss ? 'boss' : ENEMY_INFO[kind].flying ? 'air' : 'ground';
 }
@@ -26,8 +26,18 @@ export function Bestiary({save, click}: {save: SaveData; click: () => void}) {
   const [filter, setFilter] = useState<Filter>('all');
   const [kind, select] = useState<EnemyKind>(BESTIARY_ORDER[0]);
   const strip = useRef<HTMLDivElement>(null);
-  const filters = {all: pl ? 'Wszystkie' : 'All', ground: pl ? 'Naziemne' : 'Ground', air: pl ? 'Latające' : 'Flying', boss: pl ? 'Bossowie' : 'Bosses'};
-  const list = BESTIARY_ORDER.filter(k => filter === 'all' || group(k) === filter);
+  const remaining = BESTIARY_ORDER.filter(k => !save.bestiaryKills[k]);
+  const filters = {
+    all: pl ? 'Wszystkie' : 'All',
+    ground: pl ? 'Naziemne' : 'Ground',
+    air: pl ? 'Latające' : 'Flying',
+    boss: pl ? 'Bossowie' : 'Bosses',
+    remaining: remaining.length ? (pl ? 'Do pokonania ' : 'Undefeated ') + remaining.length
+      : (pl ? 'Komplet ✓' : 'Complete ✓'),
+  };
+  const entries = (id: Filter) => id === 'all' ? BESTIARY_ORDER : id === 'remaining'
+    ? remaining : BESTIARY_ORDER.filter(k => group(k) === id);
+  const list = entries(filter);
   const index = list.indexOf(kind);
   const info = t.enemies[kind];
   const kills = save.bestiaryKills[kind] ?? 0;
@@ -61,10 +71,11 @@ export function Bestiary({save, click}: {save: SaveData; click: () => void}) {
     </div>
     <div className="folio-body">
       <div className="folio-filters">
-        {(Object.keys(filters) as Filter[]).map(id => <button key={id} aria-pressed={id === filter}
+        {(Object.keys(filters) as Filter[]).map(id => <button key={id} disabled={id === 'remaining' && !remaining.length} aria-pressed={id === filter}
           onClick={() => {
             click(); setFilter(id);
-            if (id !== 'all' && group(kind) !== id) select(BESTIARY_ORDER.find(k => group(k) === id)!);
+            const choices = entries(id);
+            if (!choices.includes(kind)) select(choices[0]);
           }}>{filters[id]}</button>)}
       </div>
       <div className="folio-copy" aria-live="polite" aria-atomic="true">
