@@ -153,6 +153,8 @@ export function HudOverlay({
   const heroMeta = HERO_META[hud.hero];
   const weaponLabel = hud.evolved ? t.evolvedNames[hud.focusMode] : t.focusNames[hud.focusMode];
   const currentSlot = hud.pickedWeapons.indexOf(hud.focusMode) + 1;
+  const reserveIndex = hud.pickedWeapons.findIndex(mode => mode !== hud.focusMode);
+  const reserve = hud.pickedWeapons[reserveIndex];
   const dropProgress = `${hud.dropKills}/${DROP_KILLS} · ${hud.dropSeconds}s`;
   const amuletSynergies = computeActiveAmuletSynergies(hud.amulets);
   const synergizedAmulets = new Set(amuletSynergies.flat());
@@ -892,6 +894,14 @@ export function HudOverlay({
                       }}
                     />
                   </div>
+                  {reserve && !hud.trainingMode && (
+                    <div className="mt-0.5 flex justify-between gap-1 text-[10px] leading-3 text-stone-300">
+                      <span className="truncate">↔ {t.focusNames[reserve]}</span>
+                      <span className={`shrink-0 tabular-nums ${hud.reserveAmmo[reserveIndex] === 0 ? 'text-orange-300' : ''}`}>
+                        {hud.reserveAmmo[reserveIndex]}/{FOCUS_META[reserve].magSize}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <Repeat className="h-4 w-4 shrink-0 text-[#e0aa5c]" />
               </button>
