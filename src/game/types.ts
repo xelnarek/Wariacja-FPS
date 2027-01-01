@@ -821,7 +821,7 @@ export const FOCUS_META: Record<
     reloadTime: 1.25,
     count: 1,
     damage: 4.8,
-    speed: 56,
+    speed: 42,
     color: 0xf0be66,
     hex: '#f0be66',
     emissive: 0x995314,
@@ -835,7 +835,7 @@ export const FOCUS_META: Record<
     reloadTime: 1.55,
     count: 7,
     damage: 1.85,
-    speed: 42,
+    speed: 32,
     color: 0xcc1b24,
     hex: '#cc1b24',
     emissive: 0x8a0f18,
@@ -849,7 +849,7 @@ export const FOCUS_META: Record<
     reloadTime: 1.45,
     count: 1,
     damage: 6.8,
-    speed: 52,
+    speed: 39,
     color: 0xe6a14a,
     hex: '#e6a14a',
     emissive: 0x8c4d14,
@@ -863,7 +863,7 @@ export const FOCUS_META: Record<
     reloadTime: 1.4,
     count: 2,
     damage: 1.05,
-    speed: 26,
+    speed: 22,
     color: 0xff7d30,
     hex: '#ff7d30',
     emissive: 0xb83610,
@@ -877,7 +877,7 @@ export const FOCUS_META: Record<
     reloadTime: 1.5,
     count: 2,
     damage: 3.5,
-    speed: 25,
+    speed: 21,
     color: 0x35c9a8,
     hex: '#35c9a8',
     emissive: 0x166654,
@@ -891,7 +891,7 @@ export const FOCUS_META: Record<
     reloadTime: 1.35,
     count: 1,
     damage: 6.9,
-    speed: 29,
+    speed: 24,
     color: 0xe0323a,
     hex: '#e0323a',
     emissive: 0x850f18,
@@ -905,7 +905,7 @@ export const FOCUS_META: Record<
     reloadTime: 1.2,
     count: 2,
     damage: 2.4,
-    speed: 48,
+    speed: 36,
     color: 0x88dcf2,
     hex: '#88dcf2',
     emissive: 0x266a85,
@@ -919,7 +919,7 @@ export const FOCUS_META: Record<
     reloadTime: 1.45,
     count: 1,
     damage: 5.0,
-    speed: 24,
+    speed: 19,
     color: 0x56d184,
     hex: '#56d184',
     emissive: 0x1d6b3c,
@@ -1083,6 +1083,8 @@ export interface HudSnapshot {
     enraged: boolean;
     phaseLabel: string;
     windingUp: boolean;
+    windupProgress: number;
+    eyes: number;
   } | null;
   weather: {
     kind: WeatherKind;
@@ -1155,6 +1157,9 @@ export interface HudSnapshot {
   markedCount: number;
   activeSynergies: SynergyId[];
   trainingMode: boolean;
+  talentSeconds: number;
+  talentCooldown: number;
+  reserveAmmo: number[];
   pickedWeapons: FocusMode[];
   dropSeconds: number;
   dropKills: number;

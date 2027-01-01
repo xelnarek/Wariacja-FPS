@@ -1,3 +1,4 @@
+import { TALENTS } from '../game/heroTalents';
 import { useState, type MouseEvent } from 'react';
 import { Check, Flame, Lock, Shield, Sparkles, Swords } from 'lucide-react';
 import {
@@ -54,6 +55,7 @@ function CharacterCard({
   const t = COPY[lang];
   const info = t.heroes[heroId];
   const meta = HERO_META[heroId];
+  const talent = TALENTS[heroId];
 
   const handleMove = (e: MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -161,7 +163,13 @@ function CharacterCard({
         </div>
         <div className="flex items-start gap-1.5 text-[#e4d6f4]">
           <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#e88838]" />
-          <span>{info.skill}</span>
+          <span>
+            <strong className="text-[#ffdb97]">{talent.name[lang]} · {talent.duration} s</strong>
+            <br />{talent.effect[lang]}
+            <span className="mt-1 block text-[#80d5c7]">
+              {lang === 'pl' ? 'Aktywuje też' : 'Also triggered by'} {talent.relics.map(r=>t.relics[r]).join(' / ')}
+            </span>
+          </span>
         </div>
       </div>
 
@@ -176,7 +184,7 @@ function CharacterCard({
               color: selected ? '#fff6e6' : '#dcd0be',
             }}
           >
-            {selected ? t.equipped : lang === 'pl' ? 'WYBIERZ ŁOWCĘ' : 'SELECT HUNTER'}
+            {selected ? t.equipped : lang === 'pl' ? 'WYBIERZ POSTAĆ' : 'SELECT HERO'}
           </div>
         ) : (
           <button

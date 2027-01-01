@@ -1,3 +1,4 @@
+import { relicIcon } from './reliquary';
 import { makeSpine } from './centipede';
 import * as THREE from 'three/webgpu';
 import {
@@ -32,7 +33,8 @@ export interface EnemyMeshBundle {
     wings?: THREE.Object3D[];
     shield?: THREE.Object3D;
     bell?: THREE.Object3D;
-    orbitEyes?: THREE.Mesh[];
+    orbitEyes?: THREE.Object3D[];
+    lane?: THREE.Mesh;
   };
   shadow: THREE.Mesh;
 }
@@ -52,6 +54,7 @@ export interface GauntletRig {
   flareCore: THREE.Mesh;
   flareCoreMat: THREE.MeshBasicMaterial;
   weaponForms: Record<FocusMode, THREE.Group>;
+  poseWeapon: (mode:FocusMode, reload:number, kick:number, parity:number, time:number, motion:number) => void;
   revolverCylinder: THREE.Group;
   crossbowWheel: THREE.Mesh;
   censerHead: THREE.Group;
@@ -1279,6 +1282,16 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     }
     parts.tentacles = tentacles;
     telegraphRing = makeTelegraphRing(3.8, 0xcc1b24);
+    const lane = new THREE.Shape();
+    lane.moveTo(-2.95,0); lane.lineTo(-2.95,0.86); lane.lineTo(0,1);
+    lane.lineTo(2.95,0.86); lane.lineTo(2.95,0); lane.lineTo(2.68,0);
+    lane.lineTo(2.68,0.84); lane.lineTo(0,0.97);
+    lane.lineTo(-2.68,0.84); lane.lineTo(-2.68,0); lane.closePath();
+    parts.lane = new THREE.Mesh(new THREE.ShapeGeometry(lane).rotateX(Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0xff6935,side:THREE.DoubleSide,transparent:true,opacity:0.87,depthWrite:false}));
+    parts.lane.position.y = 0.12;
+    parts.lane.visible = false;
+    telegraphRing.add(parts.lane);
   } else {
     // BOSS II: Awatar Zatopionego Oka — potężna wielowarstwowa anatomia oka otchłani z żyłami i powiekami
     weakMat = new THREE.MeshStandardMaterial({
@@ -1331,7 +1344,7 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     group.add(ring);
     parts.ring = ring;
 
-    const orbitEyes: THREE.Mesh[] = [];
+    const orbitEyes: THREE.Object3D[] = [];
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
       const orbEyeMat = new THREE.MeshStandardMaterial({
@@ -1345,7 +1358,7 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
       satCore.userData.eyeHp = 8;
       satCore.userData.eyeAlive = true;
       ring.add(satObj);
-      orbitEyes.push(satCore);
+      orbitEyes.push(satObj);
     }
     parts.orbitEyes = orbitEyes;
 
@@ -1420,31 +1433,15 @@ export function buildRelicModel(kind: RelicKind, tex?: ProceduralTextures): THRE
   chaliceBowl.position.y = 0.92;
   g.add(plinth, stem, chaliceBowl);
 
-  const coreGeo =
-    kind === 'veil'
-      ? new THREE.OctahedronGeometry(0.36, 0)
-      : kind === 'haste'
-        ? new THREE.ConeGeometry(0.3, 0.72, 4)
-        : kind === 'bloodfury'
-          ? new THREE.TetrahedronGeometry(0.4, 0)
-          : kind === 'chrono'
-            ? new THREE.CylinderGeometry(0.28, 0.28, 0.64, 6)
-            : kind === 'aegis'
-              ? new THREE.DodecahedronGeometry(0.36, 0)
-              : new THREE.IcosahedronGeometry(0.36, 0);
-
-  const core = new THREE.Mesh(coreGeo, coreMat);
-  core.position.y = 1.42;
-  g.add(core);
-
-  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.045, 6, 22), bronzeMat);
-  ring1.position.y = 1.42;
-  g.add(ring1);
-
-  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.03, 6, 22), coreMat);
-  ring2.position.y = 1.42;
+  const reliquary = new THREE.Group();
+  reliquary.name = 'reliquary';
+  reliquary.position.y = 1.55;
+  const icon = relicIcon(kind, coreMat, bronzeMat);
+  const ring1 = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.035, 8, 36), bronzeMat);
+  const ring2 = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.017, 6, 36), coreMat);
   ring2.rotation.x = Math.PI / 2;
-  g.add(ring2);
+  reliquary.add(icon,ring1,ring2);
+  g.add(reliquary);
 
   return g;
 }
@@ -1790,10 +1787,11 @@ export function buildGauntletRig(
   const blFunnel = new THREE.Mesh(new THREE.LatheGeometry(blFunnelProfile, 28), trimMat);
   blFunnel.rotation.x = -Math.PI / 2;
   blFunnel.position.set(0, 0.014, -0.34);
+  const breech = new THREE.Group();
   for (const bz of [-0.11, -0.24]) {
     const blCollar = new THREE.Mesh(new THREE.TorusGeometry(0.043, 0.009, 10, 22), trimMat);
     blCollar.position.set(0, 0.014, bz);
-    fBlunder.add(blCollar);
+    breech.add(blCollar);
   }
   const saltCage = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.13, 10, 1, true), trimMat);
   saltCage.rotation.x = Math.PI / 2;
@@ -1801,7 +1799,8 @@ export function buildGauntletRig(
   const saltVial = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.11, 12), runeMat);
   saltVial.rotation.x = Math.PI / 2;
   saltVial.position.copy(saltCage.position);
-  fBlunder.add(blStock, blButtPlate, blLockPlate, blCock, blBarrel, blFunnel, saltCage, saltVial);
+  breech.add(blBarrel, blFunnel, saltCage, saltVial);
+  fBlunder.add(blStock, blButtPlate, blLockPlate, blCock, breech);
 
   // 3. Kusza z Kołowrotkiem (scythe) — sculpted walnut tiller, steel stirrup, twin laminated prods, geared windlass & heavy iron bolt
   const fCrossbow = mkForm();
@@ -1842,7 +1841,9 @@ export function buildGauntletRig(
   cbBoltHead.position.set(0, 0.026, -0.41);
   const cbBoltVane = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.004, 0.06), runeMat);
   cbBoltVane.position.set(0, 0.028, -0.08);
-  fCrossbow.add(cbStock, cbRail, cbStirrup, crossbowWheel, wheelHub, cbBoltShaft, cbBoltHead, cbBoltVane);
+  const bolt = new THREE.Group();
+  bolt.add(cbBoltShaft, cbBoltHead, cbBoltVane);
+  fCrossbow.add(cbStock, cbRail, cbStirrup, crossbowWheel, wheelHub, bolt);
 
   // 4. Kadzielnica Płomienia (emberstar) — heavy pierced cast-bronze gothic censer cage housing glowing coal ember core
   const fCenser = mkForm();
@@ -1946,6 +1947,7 @@ export function buildGauntletRig(
 
   // 7. Dwa Pistolety na Rtęć (mercurypistol) — twin heavy octagonal dark-steel dueling flintlocks with brass locks & subtle mercury rib inlay
   const fMercury = mkForm();
+  const pistols: THREE.Group[] = [];
   for (const sx of [-0.11, 0.09]) {
     const pStock = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.045, 0.22), woodStockMat);
     pStock.position.set(sx, -0.012, -0.14);
@@ -1966,7 +1968,10 @@ export function buildGauntletRig(
     pGrip.scale.setScalar(0.84);
     pGrip.position.set(sx, -0.072, -0.01);
     pGrip.rotation.x = 0.24;
-    fMercury.add(pStock, pFrame, pBarrel, pInlay, pTip, pGuard, pGrip);
+    const gun = new THREE.Group();
+    gun.add(pStock,pFrame,pBarrel,pInlay,pTip,pGuard,pGrip);
+    pistols.push(gun);
+    fMercury.add(gun);
   }
 
   // 8. Dzwon Zarazy (plaguebell) — heavy relief-banded cast-bronze Plague Bell with walnut handle & iron clapper
@@ -2094,6 +2099,58 @@ export function buildGauntletRig(
       weaponForms[k].visible = k === mode;
     });
   };
+  function poseWeapon(mode:FocusMode, reload:number, kick:number, parity:number, time:number, motion:number) {
+    const open = Math.sin(Math.PI * reload);
+    const cock = THREE.MathUtils.smoothstep(reload, 0.15, 0.84);
+    const stroke = Math.min(1,kick * 3.6);
+    switch (mode) {
+      case 'daggers':
+        revolverCylinder.position.x = -0.094 * open;
+        revolverCylinder.rotation.z = (parity + cock * 6 - stroke) * Math.PI / 3;
+        revHammer.rotation.x = -0.52 + stroke * 0.8;
+        break;
+      case 'lance':
+        breech.rotation.x = -0.66 * open * motion;
+        blCock.rotation.x = -0.45 + 0.68 * (stroke - open);
+        saltVial.position.z = -0.13 + open * 0.11;
+        break;
+      case 'scythe':
+        crossbowWheel.rotation.x = cock * Math.PI * 4 - stroke * Math.PI;
+        bolt.position.z = -stroke * 0.14;
+        bolt.position.y = open * 0.065;
+        bolt.visible = stroke < 0.75 && (!reload || reload > 0.4);
+        break;
+      case 'emberstar':
+        censerHead.rotation.y = time * 1.6 + cock * Math.PI * 2;
+        censerCrown.position.y = 0.078 + 0.077 * open;
+        flameCore.scale.setScalar(1 + 0.15 * Math.sin(time*8) + kick);
+        break;
+      case 'stormorb':
+        tomePages.rotation.x = 0.45 + open * 0.65;
+        tomePages.position.y = -0.02 + 0.04 * open + 0.03 * stroke;
+        wandHalo.rotation.y = Math.PI * 2 * cock;
+        sigilPage.position.y = 0.024 + 0.07 * open;
+        break;
+      case 'halberd':
+        fHalberd.rotation.z = motion * (0.055 * Math.sin(time * 2.5) - 0.82 * stroke + 0.6 * open);
+        fHalberd.position.x = -motion * stroke * 0.19;
+        fHalberd.rotation.y = -motion * open * 0.56;
+        break;
+      case 'mercurypistol':
+        pistols.forEach((gun,i) => {
+          const side = i ? 1 : -1;
+          gun.rotation.z = side * open * motion * 0.8;
+          gun.rotation.x = motion * stroke * (i === parity % 2 ? 0.35 : 0.14);
+          gun.position.y = -0.04 * open * (1 + side * Math.cos(reload * Math.PI));
+        });
+        break;
+      case 'plaguebell':
+        fBell.rotation.z = motion * (0.08 * Math.sin(time*2.5) + stroke * 0.56);
+        bellCore.position.x = 0.068 * Math.sin(22*time) * (open + stroke);
+        bellRing.position.y = -0.09 + 0.12 * open;
+        break;
+    }
+  }
   setFocusVisual(focus, false, skinId, chromaId);
 
   return {
@@ -2111,6 +2168,7 @@ export function buildGauntletRig(
     flareCore,
     flareCoreMat,
     weaponForms,
+    poseWeapon,
     revolverCylinder,
     crossbowWheel,
     censerHead,

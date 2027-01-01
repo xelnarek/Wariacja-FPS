@@ -552,7 +552,7 @@ export const COPY: Record<Lang, CopyDict> = {
         quote: '„Słyszę chór z głębin — i zamierzam mu odpowiedzieć.”',
         desc: 'Start z Księgą Otchłani, Tarcza, co 4 zabójstwa wyzwala falę dusz.',
         lore: 'Ślepa nowicjuszka czytająca dotykowe runy na skórze Pradawnych bez utraty woli.',
-        passive: 'Fala dusz co 4 zabójstwa · +22% obrażeń od magii Otchłani.',
+        passive: 'Fala dusz co 4 zabójstwa · +22% zasięgu ataków obszarowych.',
         skill: 'Kontrolowana Czarna Dziura wciąga całe roje cieni.',
       },
       penitent: {
@@ -600,11 +600,11 @@ export const COPY: Record<Lang, CopyDict> = {
       aegis: 'EGIDA POPIOŁU',
     },
     relicDesc: {
-      veil: 'Pochłania następne trafienie.',
+      veil: 'Pochłania następne trafienie. Kolejna Osłona daje tarczę.',
       haste: '+25% prędkości ruchu na 10s.',
       gravity: 'Przyciąga wszystkie klejnoty na 12s.',
       bloodfury: '+35% mocy ataku i +25% kryta na 10s.',
-      chrono: 'Spowalnia wrogów i pociski o 45% na 8s.',
+      chrono: 'Spowalnia wrogów o 45%, a pociski o 50% na 8 s.',
       aegis: '+30 PŻ, +2 Tarcze Otchłani i fala odrzutu.',
     },
     weather: {
@@ -626,11 +626,11 @@ export const COPY: Record<Lang, CopyDict> = {
     },
     bossPhases: {
       summon: 'WEZWANIE PROROKÓW',
-      chargeTell: 'FALA MACEK',
+      chargeTell: 'PRZERWI SZARŻĘ',
       charge: 'UNIKAJ',
       exposed: 'ODSTRZEL OCZY',
       shielded: 'ZASŁONA ŚLEPI',
-      boltTell: 'WYSTRZAŁ OTCHŁANI',
+      boltTell: 'UNIK LUB DZWON',
     },
     perks: {
       strider: { name: 'WĘDROWIEC', desc: '+12% prędkości ruchu i szybszy unik.' },
@@ -802,8 +802,8 @@ export const COPY: Record<Lang, CopyDict> = {
       veilboss: {
         name: 'Kardynał Zgnilizny',
         threat: 'BOSS I',
-        weak: 'Oko pod mitrą między falami macek.',
-        desc: 'Zsyła fale macek, tłumi światło latarni i wzywa Śpiewających Proroków.',
+        weak: 'Oko pod mitrą podczas zamachu.',
+        desc: 'Przed szarżą odsłania oko. Traf w nie lub zejdź z linii ataku. W furii szarżuje dwukrotnie.',
       },
       oracleboss: {
         name: 'Awatar Zatonionego Oka',
@@ -1266,11 +1266,11 @@ export const COPY: Record<Lang, CopyDict> = {
       aegis: 'ASH AEGIS',
     },
     relicDesc: {
-      veil: 'Absorbs the next hit.',
+      veil: 'Absorbs the next hit. Another Veil grants a ward.',
       haste: '+25% move speed for 10s.',
       gravity: 'Pulls all gems for 12s.',
       bloodfury: '+35% damage & +25% crit for 10s.',
-      chrono: 'Slows all foes & bolts by 45% for 8s.',
+      chrono: 'Slows foes by 45% and bolts by 50% for 8 s.',
       aegis: '+30 HP, +2 Wards & knockback wave.',
     },
     weather: {
@@ -1292,11 +1292,11 @@ export const COPY: Record<Lang, CopyDict> = {
     },
     bossPhases: {
       summon: 'SUMMONING PROPHETS',
-      chargeTell: 'TENTACLE SURGE',
+      chargeTell: 'STOP THE CHARGE',
       charge: 'EVADE',
       exposed: 'SHOOT THE EYES',
       shielded: 'WARDED IRIS',
-      boltTell: 'ABYSSAL VOLLEY',
+      boltTell: 'DODGE OR BELL',
     },
     perks: {
       strider: { name: 'STRIDER', desc: '+12% move speed and faster dodge.' },

@@ -17,6 +17,20 @@ Zaczynasz z bronią swojej klasy. Co 40 zabójstw albo po 90 sekundach walki wyp
 
 Stonoga Ossuarium zatrzymuje się przed szarżą. Trafienie w jasne oko przerywa atak. Strzały w segmenty również zadają obrażenia. Mięsisty Kolos sygnalizuje cios maczugą i czerwonym okręgiem. Strzel w serce w czasie zamachu albo przeskocz falę. Przy połowie zdrowia lub mniej Kolos wykonuje drugi zamach.
 
+Podczas zamachu Kardynała Zgnilizny strzel w oko, by przerwać szarżę. Awatar traci osłonę i dodatkowe pociski furii po zniszczeniu sześciu oczu na pierścieniu. Wrogie pociski mają pomarańczowy romb. Dzwon niszczy je w promieniu 7 jednostek.
+
+## Talenty klas i relikty
+
+| Klasa | Co uruchamia talent | Efekt | Powiązany relikt |
+| --- | --- | --- | --- |
+| Łowca | Perfekcyjny unik | +35 p.p. szansy na trafienie krytyczne przez 4 s | Pęd |
+| Inkwizytor | Zabicie płonącego celu | Podpalające pociski i o 30% krótsze przeładowanie przez 5 s | Krwawy Szał |
+| Chirurg | Trafienie w słaby punkt | Krwawienie i przebicie dodatkowego celu przez 4 s | Grawitacja |
+| Służebnica | Zniszczenie pocisku Dzwonem | Łuk między wrogami i +3 poczytalności za zabójstwo przez 5 s | Pieczęć Czasu lub Osłona |
+| Pokutnik | Blok tarczą | +30% obrażeń pociskami i podwójny odrzut wrogów przez 5 s | Egida Popiołu |
+
+Talent odnawia się 3 s po wygaśnięciu. Powiązany relikt uruchamia go od razu, nawet podczas odnowienia. Efekty czasowe tego samego reliktu sumują się do dwukrotności zwykłego czasu działania.
+
 ## Projekt webowy
 
 Użyj Bun i Node.js 22 lub nowszego. Uruchom `bun install --frozen-lockfile`, a następnie `bun run dev`. Kontrole przed publikacją to `bun run lint`, `bun run test` oraz `bun run build`. Testy Playwright uruchamia `bun run e2e` po kompilacji i instalacji Chromium. Zmienna `CHROMIUM` może wskazywać lokalną przeglądarkę.

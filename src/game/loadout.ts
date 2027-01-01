@@ -5,6 +5,8 @@ export const DROP_SECONDS = 90;
 
 export interface WeaponSlot {
   weapon: FocusModeId;
+  primaryAt?: number;
+  secondaryAt?: number;
   spec: WeaponDropSpec | null;
 }
 

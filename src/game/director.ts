@@ -35,3 +35,18 @@ export function pactToll(pact: PactKind, stage: number) {
     ambush: pact === 'shadow',
   };
 }
+
+// Charge direction locks before the lunge. Recovery never inflicts contact damage.
+export function cardinalAttack(t: number, enraged: boolean) {
+  const followUp = enraged && t >= 2.8;
+  const local = followUp ? t - 2.8 : t;
+  const tell = followUp ? 0.6 : 0.85;
+  const duration = followUp ? 0.8 : 1.05;
+  const rate = followUp ? 2.8 : 2.6;
+  return {
+    state: local < tell ? 1 : local < tell + duration ? 2 : 0,
+    progress: Math.max(0, Math.min(1, local / tell)),
+    length: duration * rate,
+    rate,
+  };
+}

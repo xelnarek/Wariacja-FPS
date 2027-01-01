@@ -1,3 +1,4 @@
+import { TALENTS } from '../game/heroTalents';
 import { DROP_KILLS } from '../game/loadout';
 import {
   Brain,
@@ -354,7 +355,9 @@ export function HudOverlay({
               className="mr-1.5 inline-block h-1.5 w-1.5 rounded-full align-middle"
               style={{ backgroundColor: heroMeta.accentHex }}
             />
-            {t.heroes[hud.hero].name}
+            {hud.talentSeconds > 0
+              ? <span className="text-[#ffe099]">{TALENTS[hud.hero].name[lang]} · {hud.talentSeconds}s</span>
+              : <>{t.heroes[hud.hero].name}{hud.talentCooldown > 0 && <span className="text-stone-400"> · {hud.talentCooldown}s</span>}</>}
           </span>
           {hud.pact !== 'none' && (
             <span className="border border-[#d64b33]/55 bg-[#1c0c0a]/88 px-2 py-0.5 text-[#ff9e85]">
@@ -536,16 +539,19 @@ export function HudOverlay({
 
       {/* Boss bar top-center */}
       {boss && (
-        <div className="fixed inset-x-0 top-4 mx-auto w-[min(460px,62vw)]">
+        <div className="fixed inset-x-0 mx-auto w-[min(460px,48vw)] top-[max(0.4rem,env(safe-area-inset-top))]">
           <div className="gothic-hud-bar px-4 py-2.5">
-            <div className="mb-1.5 flex items-center justify-between text-xs font-bold tracking-[0.14em]">
+            <div className="mb-1.5 flex items-center justify-between gap-1 text-[10px] sm:text-xs font-bold tracking-[0.06em]">
               <span className="font-display text-[#faf0de]">
                 {t.bossNames[boss.kind as 'veilboss' | 'oracleboss']}
               </span>
               <span className={boss.windingUp || boss.enraged ? 'text-[#ff7854]' : 'text-[#89d6e8]'}>
-                {boss.phaseLabel}
+                {boss.phaseLabel}{boss.eyes > 0 && ' · ' + boss.eyes + '/6'}
               </span>
             </div>
+            {boss.windingUp && <div className="mb-1 h-1 bg-[#3a1c17]">
+              <div className="h-full bg-[#ffb45c]" style={{width: boss.windupProgress*100+'%'}} />
+            </div>}
             <div className="h-2.5 w-full bg-[#241920]">
               <div
                 className="h-full transition-all duration-100"
@@ -1076,7 +1082,9 @@ export function HudOverlay({
                       color: active ? (hud.evolved ? '#ffe082' : meta.hex) : '#d8cab8',
                     }}
                   >
-                    {idx + 1}
+                    <span className="tabular-nums">
+                      {idx + 1}{!hud.trainingMode && <span className="ml-1.5 text-[10px] text-stone-300">{hud.reserveAmmo[idx]}/{meta.magSize}</span>}
+                    </span>
                     {!hud.trainingMode && <span className="max-w-20 truncate px-1 text-[10px]">{t.focusNames[mode]}</span>}
                   </button>
                 );
