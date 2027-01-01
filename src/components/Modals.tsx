@@ -326,6 +326,13 @@ export function GameModal({
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <label className="gothic-card p-4">
                   <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
+                    <span>{lang === 'pl' ? 'Głośność główna' : 'Master volume'}</span>
+                    <span className="font-mono-num text-[#f0c578]">{Math.round(save.settings.masterVolume * 100)}%</span>
+                  </div>
+                  <input type="range" min={0} max={1} step={0.05} value={save.settings.masterVolume} onChange={(e) => onUpdateSettings({masterVolume:Number(e.target.value)})} className="ember-range" />
+                </label>
+                <label className="gothic-card p-4">
+                  <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{lang === 'pl' ? 'Tło / Ambient' : 'Ambient'}</span>
                     <span className="font-mono-num text-[#f0c578]">
                       {Math.round(save.settings.volume * 100)}%

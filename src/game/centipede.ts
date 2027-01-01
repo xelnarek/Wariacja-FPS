@@ -25,8 +25,22 @@ export function followHead(spine: Spine, head: Point, radius: number, style: Are
   }
 }
 
-export function hitsSpine(spine: Spine, from: Point, to: Point, radius: number) {
-  for (let i = 0; i < spine.length; i++) {
+// Skip individual compressed links rather than hiding the entire spine.
+// This same bitset gates instanced shells and swept collision.
+export function activeSpineMask(spine: Spine, head: Point): number {
+  let mask=0, prev=head;
+  for(let i=0;i<Math.min(COUNT,spine.length);i++) {
+    const p=spine[i];
+    if(Math.hypot(prev.x-p.x,prev.z-p.z)<0.34) continue;
+    mask |= 1<<i;
+    prev=p;
+  }
+  return mask;
+}
+export function hitsSpine(spine: Spine, head: Point, from: Point, to: Point, radius: number) {
+  const mask=activeSpineMask(spine, head);
+  for (let i = 0; i < Math.min(COUNT,spine.length); i++) {
+    if (!(mask & (1<<i))) continue;
     const p = spine[i];
     if (segmentVsPointDistSq(from.x, from.y, from.z, to.x, to.y, to.z, p.x, p.y + 0.44, p.z)
         <= (radius + 0.49 - 0.021 * i) ** 2) return true;
@@ -56,9 +70,10 @@ export function makeSpine(parent: THREE.Group, chitin: THREE.Material, ivory: TH
     inverse.copy(parent.matrix).invert();
     shells.count = legs.count = seams.count = 0;
     let prev: Point = parent.position;
-    for (let i = 0; i < spine.length; i++) {
+    const mask=activeSpineMask(spine,prev);
+    for (let i = 0; i < Math.min(COUNT,spine.length); i++) {
+      if (!(mask & (1<<i))) continue;
       const p = spine[i];
-      if (Math.hypot(prev.x - p.x, prev.z - p.z) < 0.34) break;
       const yaw = Math.atan2(prev.x - p.x, prev.z - p.z);
       local.makeRotationY(yaw).setPosition(p.x, p.y + 0.44, p.z).premultiply(inverse);
       const k = 1 - i * 0.052;

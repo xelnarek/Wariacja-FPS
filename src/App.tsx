@@ -1,3 +1,5 @@
+import { recoverCheckpoint } from './game/checkpointStore';
+import { giftPreview, GIFT_CAPS } from './game/gifts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookMarked,
@@ -122,6 +124,14 @@ export default function App() {
   const [loreOpen, setLoreOpen] = useState(false);
   const [recentUnlocks, setRecentUnlocks] = useState<string[]>([]);
   const [midRunSave, setMidRunSave] = useState<MidRunSave | null>(() => loadMidRunSave());
+  const sessionStarted = useRef(false);
+  useEffect(() => {
+    let cancelled=false;
+    void recoverCheckpoint().then(() => {
+      if (!cancelled && !sessionStarted.current) setMidRunSave(loadMidRunSave());
+    });
+    return () => { cancelled=true; };
+  }, []);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
 
   useEffect(() => {
@@ -215,7 +225,7 @@ export default function App() {
       saveRef.current.palette,
       saveRef.current.bestTime,
       {
-        onHudUpdate: setHud,
+        onHudUpdate: next => { if (next.phase !== 'title') sessionStarted.current=true; setHud(next); },
         onKill: handleKill,
         onRunComplete: handleRunComplete,
       }
@@ -349,6 +359,7 @@ export default function App() {
   }, []);
 
   const resetData = useCallback(() => {
+    sessionStarted.current=true;
     const fresh = defaultSaveData();
     fresh.settings.lang = saveRef.current.settings.lang;
     clearMidRunSave();
@@ -365,6 +376,7 @@ export default function App() {
   }, []);
 
   const startTrial = useCallback(() => {
+    sessionStarted.current=true;
     setRecentUnlocks([]);
     setMidRunSave(null);
     engineRef.current?.playUiClick();
@@ -372,6 +384,7 @@ export default function App() {
   }, []);
 
   const startTraining = useCallback(() => {
+    sessionStarted.current=true;
     setRecentUnlocks([]);
     engineRef.current?.playUiClick();
     engineRef.current?.startTraining(runConfigRef.current);
@@ -383,6 +396,7 @@ export default function App() {
       setMidRunSave(null);
       return;
     }
+    sessionStarted.current=true;
     setRecentUnlocks([]);
     engineRef.current?.playUiClick();
     engineRef.current?.resumeMidRun(saved);
@@ -1130,7 +1144,7 @@ export default function App() {
                           className="border px-2 py-0.5 text-xs tabular-nums"
                           style={{ borderColor: `${accent}80`, color: '#faf0de' }}
                         >
-                          {save.settings.lang === 'pl' ? `RANGA ${rank + 1}` : `RANK ${rank + 1}`}
+                          {rank >= GIFT_CAPS[perk] ? 'MAX' : (save.settings.lang === 'pl' ? `RANGA ${rank + 1}/${GIFT_CAPS[perk]}` : `RANK ${rank + 1}/${GIFT_CAPS[perk]}`)}
                         </span>
                       ) : (
                         <span className="text-xs tracking-[0.14em] text-[#b9aa96]">
@@ -1155,6 +1169,9 @@ export default function App() {
                     <p className="mt-3.5 text-sm leading-relaxed text-[#e6dac8] sm:text-[15px]">
                       {info.desc}
                     </p>
+                    <div className="mt-3 w-full rounded-sm border border-white/15 bg-black/30 px-3 py-2 text-sm font-semibold tabular-nums" style={{ color: accent }}>
+                      {giftPreview(perk, rank, save.settings.lang)}
+                    </div>
 
                     {(readySyns.length > 0 || nearSyns.length > 0) && (
                       <div className="mt-3.5 flex w-full flex-col gap-1.5 border-t border-white/12 pt-2.5">

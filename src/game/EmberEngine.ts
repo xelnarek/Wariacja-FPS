@@ -1,3 +1,4 @@
+import { canUpgrade, giftOffers, EXHAUSTED_GIFT_OBOLS } from './gifts';
 import { TALENTS } from './heroTalents';
 import { FlightVisuals } from './flight';
 import { followHead, hitsSpine, type Spine } from './centipede';
@@ -5,7 +6,7 @@ import { PortalGate } from './gate';
 import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
 import { releaseTree } from './sceneResources';
 import { shotEffects, EVOLUTION } from './combat';
-import { cardinalAttack, balanceSpawn, isShooter, pactToll, pressure } from './director';
+import { cardinalAttack, chooseThreat, isShooter, pactToll, pressure } from './director';
 import { FireBuffer, movementAxes, resolveKey } from './input';
 import { FrameTimes, SimulationClock } from './simulation';
 import { _colHit, _segHit, getEnemyVerticalBounds, resolveCircleVsArenaCollider, segmentVsArenaCollider, segmentVsPointDistSq, segmentVsVerticalCapsuleDistSq } from './physics';
@@ -119,23 +120,6 @@ import {
   rollWeaponDrop,
   type WeaponDropSpec,
 } from './worldRules';
-
-const ALL_PERKS: PerkKind[] = [
-  'strider',
-  'resonance',
-  'focus',
-  'quickfire',
-  'capacitor',
-  'ward',
-  'bloodchain',
-  'echo',
-  'harvest',
-  'anchor',
-  'vampirism',
-  'novaforge',
-  'tempest',
-  'bastion',
-];
 
 const ALL_RELICS: RelicKind[] = ['veil', 'haste', 'gravity', 'bloodfury', 'chrono', 'aegis'];
 const ALL_CURSED: CursedRelicId[] = ['bloodChalice', 'madnessEye', 'boneSeal'];
@@ -676,7 +660,7 @@ export class EmberEngine {
       if (enemy.pos.distanceToSquared(this.playerPos) < 49) nearby++;
       if (ENEMY_INFO[enemy.kind].isBoss) boss = true;
     }
-    return pressure(this.wave, this.runConfig.mode, this.hp / this.maxHp, nearby, boss);
+    return pressure(this.wave, this.runConfig.mode, this.hp / this.maxHp, nearby, boss, this.elapsed);
   }
   private relicTimer: number = ARENA_CONSTANTS.relicInterval;
   private nextVeilBossAt = 64;
@@ -757,7 +741,7 @@ export class EmberEngine {
     this.bestTime = bestTime;
     this.arenaRadius = initialRunConfig.arenaSize === 'wide' ? ARENA_CONSTANTS.wideRadius : ARENA_CONSTANTS.radius;
 
-    this.audio.setVolumes(this.settings.volume, this.settings.sfxVolume, this.settings.muted);
+    this.audio.setVolumes(this.settings.volume, this.settings.sfxVolume, this.settings.muted, this.settings.masterVolume);
 
     this.forceWebGL = shouldForceWebGL();
     this.isTouchDevice =
@@ -1612,7 +1596,7 @@ export class EmberEngine {
     this.settings = { ...next };
     this.paletteId = paletteId;
     if ((next.muted || next.narratorMuted) && 'speechSynthesis' in window) speechSynthesis.cancel();
-    this.audio.setVolumes(next.volume, next.sfxVolume, next.muted);
+    this.audio.setVolumes(next.volume, next.sfxVolume, next.muted, next.masterVolume);
 
     if (fovChanged) {
       this.camera.fov = next.fov;
@@ -2802,13 +2786,8 @@ export class EmberEngine {
     this.transmutedCount++;
     this.bonusDmgMult *= 1.18;
     this.altCharge = Math.min(100, this.altCharge + 35);
-    const perk = ALL_PERKS[Math.floor(this.rng.next() * ALL_PERKS.length)];
-    this.perks[perk] = (this.perks[perk] ?? 0) + 1;
-    if (perk === 'ward') this.ward = Math.min(4, this.ward + 1);
-    if (perk === 'bastion') {
-      this.maxHp += 25;
-      this.hp = Math.min(this.maxHp, this.hp + 25);
-    }
+    const perk = giftOffers(this.perks, this.runConfig.hero, () => this.rng.next(), 1)[0];
+    this.grantGift(perk);
     this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
     this.refreshSynergies(true);
     this.sayNarrator('transmute', 2, 'violet');
@@ -3623,12 +3602,7 @@ export class EmberEngine {
 
   selectGift(perk: PerkKind): void {
     if (this.phase !== 'gift' || !this.giftChoices.includes(perk)) return;
-    this.perks[perk] = (this.perks[perk] ?? 0) + 1;
-    if (perk === 'ward') this.ward = Math.min(4, this.ward + 1);
-    if (perk === 'bastion') {
-      this.maxHp += 25;
-      this.hp = Math.min(this.maxHp, this.hp + 25);
-    }
+    const upgraded = this.grantGift(perk);
     this.audio.playRelic();
     this.refreshSynergies(true);
     this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
@@ -3638,16 +3612,33 @@ export class EmberEngine {
     this.saveMidRun();
     this.lastTime = performance.now();
     const info = COPY[this.settings.lang].perks[perk];
-    this.showBanner(info.name, this.isWeaponEvolved() ? COPY[this.settings.lang].evolvedNames[this.focusMode] : info.desc, 'gold', 2.4);
+    this.showBanner(upgraded ? info.name : `+${EXHAUSTED_GIFT_OBOLS} ${this.settings.lang === 'pl' ? 'oboli' : 'obols'}`, upgraded ? info.desc : undefined, 'gold', 2.4);
     this.requestPointerLock();
     this.emitHud();
   }
 
+  private grantGift(perk?: PerkKind): boolean {
+    if (!perk || !canUpgrade(perk, this.perks)) {
+      this.obols += EXHAUSTED_GIFT_OBOLS;
+      this.obolsEarned += EXHAUSTED_GIFT_OBOLS;
+      return false;
+    }
+    this.perks[perk] = (this.perks[perk] ?? 0) + 1;
+    if (perk === 'ward') this.ward = Math.min(4, this.ward + 1);
+    if (perk === 'bastion') {
+      this.maxHp += 25;
+      this.hp = Math.min(this.maxHp, this.hp + 25);
+    }
+    return true;
+  }
+
   private openGiftSelection(reason: 'tier' | 'wave'): void {
-    const pool = [...ALL_PERKS];
-    const picked: PerkKind[] = [];
-    while (picked.length < 3 && pool.length > 0) {
-      picked.push(pool.splice(Math.floor(this.rng.next() * pool.length), 1)[0]);
+    const picked = giftOffers(this.perks, this.runConfig.hero, () => this.rng.next());
+    if (!picked.length) {
+      this.grantGift();
+      this.showBanner(`+${EXHAUSTED_GIFT_OBOLS} ${this.settings.lang === 'pl' ? 'oboli' : 'obols'}`, undefined, 'gold', 2.4);
+      this.saveMidRun();
+      return;
     }
     this.giftChoices = picked;
     this.giftReason = reason;
@@ -3658,6 +3649,7 @@ export class EmberEngine {
     this.touchFiring = false;
     this.touchMove.x = this.touchMove.y = 0;
     this.exitPointerLock();
+    this.saveMidRun();
     this.emitHud();
   }
 
@@ -5720,10 +5712,11 @@ export class EmberEngine {
     if (this.spawnTimer <= 0 && this.enemies.length < maxEnemies) {
       const plan = this.getPressure();
       this.spawnTimer = plan.interval;
-      const kind = balanceSpawn(this.pickEnemyKind(), this.enemies, plan.shooters);
+      const candidates = this.elapsed < 8 ? [this.pickEnemyKind()] : [this.pickEnemyKind(),this.pickEnemyKind(),this.pickEnemyKind()];
+      const kind = chooseThreat(candidates, this.enemies, plan.shooters, this.rng.next());
       this.spawnEnemy(kind);
       if (plan.reinforcements && this.enemies.length < maxEnemies && ((kind === 'cultist' && this.wave >= 2) || isSiege)) {
-        this.spawnEnemy('cultist');
+        this.spawnEnemy(chooseThreat(candidates, this.enemies, plan.shooters, this.rng.next()));
       }
     }
   }
@@ -6069,13 +6062,21 @@ export class EmberEngine {
           e.pos.z += (dz * advance + dx * flank) * e.speed * slowFactor * dt;
         } else if (e.chargeState === 1 && previous < 2.4) {
           e.chargeDir.set(dx, 0, dz);
-          this.audio.playBell(0.13, 283);
+          const ox=e.pos.x-this.playerPos.x, oz=e.pos.z-this.playerPos.z;
+          this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
         } else if (e.chargeState === 2) {
           e.pos.addScaledVector(e.chargeDir, 3.35 * e.speed * slowFactor * dt);
         }
         if (e.bundle.telegraphRing) {
           e.bundle.telegraphRing.visible = e.chargeState === 1;
-          e.bundle.telegraphRing.scale.setScalar(1 + (3.1 - t) * 0.8);
+          e.bundle.telegraphRing.scale.setScalar(1);
+          e.bundle.telegraphRing.rotation.y = Math.atan2(e.chargeDir.x,e.chargeDir.z);
+          (e.bundle.telegraphRing.material as THREE.MeshBasicMaterial).opacity = 0.4 + (t-2.4)/0.7*0.45;
+          const lane = e.bundle.parts.lane;
+          if (lane) {
+            lane.visible = e.chargeState === 1;
+            lane.scale.z = 0.55 * 3.35 * e.speed;
+          }
         }
         if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = e.chargeState === 1 ? 4.2 : 1.4;
       } else if (e.kind === 'hound') {
@@ -6989,7 +6990,7 @@ export class EmberEngine {
               p.pos.x, p.pos.y, p.pos.z,
               e.pos.x, cy0, cy1, e.pos.z
             ) <= bodyHitR * bodyHitR ||
-            (e.spine && hitsSpine(e.spine, p.prevPos, p.pos, p.radius))
+            (e.spine && hitsSpine(e.spine, e.pos, p.prevPos, p.pos, p.radius))
           ) {
             p.hitIds.add(e.id);
             if (e.kind === 'mimic') e.mimicRevealed = true;
@@ -7187,6 +7188,7 @@ export class EmberEngine {
         e.chargeState = 0;
         e.phaseCycle = e.kind === 'brute' ? 4.85 : 3.75;
         e.staggerTimer = 0.65;
+        if (e.kind === 'centipede' && e.bundle.telegraphRing) e.bundle.telegraphRing.visible = false;
       }
       if (isShooter(e.kind) && e.actionTimer <= 0.65) e.actionTimer = info.isBoss ? 1.2 : 2.2;
     } else if (knockback >= 2.0) {
@@ -8420,6 +8422,7 @@ export class EmberEngine {
       headshotFlash: this.headshotFlash,
       pickupFlash: this.pickupFlash,
       enemyCount: this.enemies.length,
+      centipedeWarning: this.enemies.some(e => e.kind === 'centipede' && e.chargeState === 1 && e.pos.distanceToSquared(this.playerPos) < 400),
       activeBoss: boss,
       weather: {
         kind: this.weatherKind,
