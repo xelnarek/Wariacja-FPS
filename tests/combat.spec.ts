@@ -73,6 +73,30 @@ test('daily combat replay with 30, 60 and 120 Hz frame delivery and a reload', a
     engine.cycleWeapon();
     if (engine.focusMode !== second || engine.ammoMap[second] !== 1 ||
         engine.slots.length !== 2 || !engine.activeWeaponDrop) throw Error('reserve weapon lost');
+    engine.clearEntities();
+    engine.playerPos.set(0,0,0);
+    engine.spawnEnemy('centipede',engine.playerPos.clone().set(0,0,-12),true);
+    for(let i=0;i<150;i++) engine.updateEnemies(1/60);
+    const crawler = engine.enemies[0];
+    if (crawler.chargeState !== 1 || crawler.spine.length !== 9) throw Error('missing windup');
+    engine.pauseGame();
+    engine.resumeMidRun(loadMidRunSave());
+    if (JSON.stringify(engine.enemies[0].spine)!==JSON.stringify(crawler.spine)) throw Error('lost spine');
+    engine.damageEnemy(0,1,true,false,false,undefined,undefined,0,true);
+    if(engine.enemies[0].chargeState!==0) throw Error('charge not interrupted');
+    engine.clearEntities();
+    engine.spawnEnemy('brute',engine.playerPos.clone().set(0,0,-4),true);
+    const giant = engine.enemies[0];
+    giant.hp = giant.maxHp * 0.4;
+    giant.phaseCycle = 2.74;
+    engine.invulnTimer = engine.ward = 0;
+    engine.veilActive = engine.grounded = false;
+    const hp = engine.hp;
+    for(let i=0;i<54;i++) engine.updateEnemies(1/60);
+    if (engine.hp !== hp || !giant.enraged) throw Error('jump counter failed');
+    engine.grounded = true;
+    for(let i=0;i<66;i++) engine.updateEnemies(1/60);
+    if (engine.hp >= hp) throw Error('missing second slam');
     engine.startTraining(config);
     const weapons = [];
     for (const weapon of FOCUS_ORDER) {

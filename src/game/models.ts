@@ -1,3 +1,4 @@
+import { makeSpine } from './centipede';
 import * as THREE from 'three/webgpu';
 import {
   FOCUS_META,
@@ -21,6 +22,7 @@ export interface EnemyMeshBundle {
   weakMat: THREE.MeshStandardMaterial | null;
   telegraphRing: THREE.Mesh | null;
   parts: {
+    spine?: ReturnType<typeof makeSpine>;
     ring?: THREE.Object3D;
     crown?: THREE.Object3D;
     jaw?: THREE.Object3D;
@@ -159,7 +161,7 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     kind === 'brute' ||
     kind === 'flagellant';
   const isChitin =
-    kind === 'squid' || kind === 'rlyeh' || kind === 'mimic' || kind === 'arachnid';
+    kind === 'squid' || kind === 'rlyeh' || kind === 'mimic' || kind === 'arachnid' || kind === 'centipede';
 
   const bodyColor =
     kind === 'squid'
@@ -853,7 +855,38 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
       wings.push(arm);
     }
     parts.wings = wings;
+  } else if (kind === 'centipede') {
+    bodyMat.color.setHex(0x463336);
+    weakMat = new THREE.MeshStandardMaterial({color:0xffcb70, emissive:0xe65716, emissiveIntensity:1.6});
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.61, 18, 12), bodyMat);
+    head.position.y = 0.65;
+    head.scale.set(1.12, 0.86, 1);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 10), weakMat);
+    eye.position.set(0, 0.8, 0.55);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), darkRobeMat);
+    pupil.position.set(0, 0.8, 0.75);
+    pupil.scale.set(0.55, 1.75, 0.55);
+    weakPoint = eye;
+    const jaws = new THREE.Group();
+    jaws.position.set(0, 0.51, 0.32);
+    for (const sign of [-1, 1]) {
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(sign * 0.38, 0, 0), new THREE.Vector3(sign * 0.86, -0.2, 0.48),
+        new THREE.Vector3(sign * 0.12, 0.04, 0.78));
+      const fang = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.078, 6), boneMat);
+      jaws.add(fang);
+      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.86, 7), boneMat);
+      horn.position.set(sign * 0.43, 1.15, 0);
+      horn.rotation.set(-0.74, 0, -sign * 0.48);
+      group.add(horn);
+    }
+    parts.jaw = jaws;
+    group.add(head, eye, pupil, jaws);
+    parts.spine = makeSpine(group, bodyMat, boneMat, bloodFleshMat);
+    telegraphRing = makeTelegraphRing(1.24, 0xff932d);
+    telegraphRing.visible = false;
   } else if (kind === 'brute') {
+    group.scale.setScalar(1.3);
     // 9. Mięsisty Kolos: asymetryczna muskulatura, nity żelazne na ramieniu, odsłonięte serce i wielka maczuga
     weakMat = new THREE.MeshStandardMaterial({
       color: 0xd92630,
@@ -909,7 +942,8 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     clubArm.add(bicep, mace);
     group.add(clubArm);
     parts.bell = clubArm;
-    telegraphRing = makeTelegraphRing(3.5, 0xcc1b24);
+    telegraphRing = makeTelegraphRing(5.2, 0xec4333);
+    telegraphRing.visible = false;
   } else if (kind === 'arachnid') {
     // 10. Chitynowy Pajęczak: żłobiony pancerz, 5 błyszczących oczu, kły jadowe, 6 dwusegmentowych nóg
     weakMat = new THREE.MeshStandardMaterial({

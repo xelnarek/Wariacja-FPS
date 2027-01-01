@@ -17,6 +17,7 @@ export function pressure(wave: number, mode: GameMode, hpRatio: number, nearby: 
 }
 
 export function balanceSpawn(candidate: EnemyKind, foes: readonly {kind: EnemyKind}[], cap: number): EnemyKind {
+  if (candidate === 'centipede' && foes.filter(e => e.kind === 'centipede').length >= 2) return 'hound';
   if (candidate === 'prophet' && foes.some(e => e.kind === 'prophet')) return 'cultist';
   if (!isShooter(candidate)) return candidate;
   let count = 0;

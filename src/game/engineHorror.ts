@@ -152,6 +152,11 @@ export function pickLocationEnemy(location: ArenaStyle, elapsed: number, roll: n
     if (location === 'port') return roll < 0.45 ? 'squid' : roll < 0.8 ? 'cultist' : 'gargoyle';
     return roll < 0.48 ? 'cultist' : roll < 0.72 ? 'hound' : roll < 0.88 ? 'flagellant' : 'arachnid';
   }
+  if (elapsed >= 24) {
+    const chance = location === 'crypt' || location === 'corridors' ? 0.14 : 0.065;
+    if (roll < chance) return 'centipede';
+    roll = (roll - chance) / (1 - chance);
+  }
   switch (location) {
     case 'port':
       if (roll < 0.2) return 'squid';

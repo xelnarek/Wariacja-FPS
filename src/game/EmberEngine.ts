@@ -1,3 +1,4 @@
+import { followHead, hitsSpine, type Spine } from './centipede';
 import { PortalGate } from './gate';
 import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
 import { releaseTree } from './sceneResources';
@@ -183,6 +184,7 @@ interface EnemyEntity {
   markStacks: number;
   mimicRevealed?: boolean;
   eyeState?: boolean[];
+  spine?: Spine;
 }
 
 interface ProjectileEntity {
@@ -1772,7 +1774,7 @@ export class EmberEngine {
     for (const e of this.enemies) {
       if (e.pos.distanceToSquared(this.playerPos) > 49 || ENEMY_INFO[e.kind].isBoss) continue;
       e.staggerTimer = 0.6;
-      if (e.chargeState === 1) { e.phaseCycle = 3.75; e.chargeState = 0; }
+      if (e.chargeState === 1) { e.phaseCycle = e.kind === 'brute' ? 4.85 : 3.75; e.chargeState = 0; }
       if (isShooter(e.kind)) e.actionTimer = Math.max(1.35, e.actionTimer);
     }
   }
@@ -1997,12 +1999,7 @@ export class EmberEngine {
     if (idx === -1) return;
     this.weaponDrops.splice(idx, 1);
     this.scene.remove(drop.group);
-    drop.group.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.geometry.dispose();
-        (obj.material as THREE.Material).dispose();
-      }
-    });
+    releaseTree(drop.group);
     this.nearWeaponDrop = null;
     this.slots = equip(this.slots, this.focusMode, {weapon: drop.spec.weapon, spec: drop.spec});
     this.focusMode = drop.spec.weapon;
@@ -5870,6 +5867,7 @@ export class EmberEngine {
       bobSeed: this.rng.range(0, Math.PI * 2),
       markStacks: 0,
       mimicRevealed: kind === 'mimic' ? false : undefined,
+      spine: kind === 'centipede' ? [] : undefined,
       eyeState: kind === 'oracleboss' ? Array(bundle.parts.orbitEyes?.length ?? 6).fill(true) : undefined,
     });
   }
@@ -6094,6 +6092,27 @@ export class EmberEngine {
             this.spawnEnemy('cultist', e.pos);
           }
         }
+      } else if (e.kind === 'centipede') {
+        const previous = e.phaseCycle;
+        const t = e.phaseCycle = (previous + dt * slowFactor) % 4.55;
+        e.chargeState = t < 2.4 || t >= 3.65 ? 0 : t < 3.1 ? 1 : 2;
+        if (t < 2.4) {
+          const side = e.id % 2 ? 1 : -1;
+          const flank = side * (horizDist < 8 ? 0.95 : 0.38);
+          const advance = horizDist < 6 ? 0.14 : 0.9;
+          e.pos.x += (dx * advance - dz * flank) * e.speed * slowFactor * dt;
+          e.pos.z += (dz * advance + dx * flank) * e.speed * slowFactor * dt;
+        } else if (e.chargeState === 1 && previous < 2.4) {
+          e.chargeDir.set(dx, 0, dz);
+          this.audio.playBell(0.13, 283);
+        } else if (e.chargeState === 2) {
+          e.pos.addScaledVector(e.chargeDir, 3.35 * e.speed * slowFactor * dt);
+        }
+        if (e.bundle.telegraphRing) {
+          e.bundle.telegraphRing.visible = e.chargeState === 1;
+          e.bundle.telegraphRing.scale.setScalar(1 + (3.1 - t) * 0.8);
+        }
+        if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = e.chargeState === 1 ? 4.2 : 1.4;
       } else if (e.kind === 'hound') {
         e.phaseCycle += dt * slowFactor;
         const lungeBoost = Math.sin(e.age * 4.5 + e.bobSeed) > 0.55 ? 1.65 : 0.92;
@@ -6148,17 +6167,30 @@ export class EmberEngine {
         const gy = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
         e.pos.y = gy + 1.8 + Math.sin(e.age * 3.4 + e.bobSeed) * 0.35;
       } else if (e.kind === 'brute') {
-        e.phaseCycle = (e.phaseCycle + dt * slowFactor) % 4.6;
-        e.chargeState = e.phaseCycle >= 2.75 && e.phaseCycle <= 3.6 ? 1 : 0;
-        if (e.bundle.telegraphRing) {
-          e.bundle.telegraphRing.visible = e.chargeState === 1;
-          (e.bundle.telegraphRing.material as THREE.MeshBasicMaterial).opacity = 0.25 + (e.phaseCycle - 2.75) * 0.65;
+        const previous = e.phaseCycle;
+        let t = (previous + dt * slowFactor) % 5.65;
+        if (previous < 2.75 && t >= 2.75) {
+          if (horizDist > 6.4) t = 2.5;
+          else e.enraged = e.hp <= e.maxHp * 0.5;
         }
-        if (e.phaseCycle > 3.6 && e.phaseCycle - dt * slowFactor <= 3.6) {
-          this.spawnShockwave(e.pos, 0xcc1b24, 5.2, 0.48);
-          this.shake = Math.max(this.shake, 0.24);
-          if (e.pos.distanceTo(this.playerPos) < 5.2) {
-            this.damagePlayer(16 * diffMod.enemyDamage, COPY[this.settings.lang].enemies.brute.name);
+        e.phaseCycle = t;
+        const second = e.enraged && t >= 3.85;
+        const start = second ? 3.85 : 2.75;
+        const impact = start + 0.85;
+        const windup = t >= start && t < impact;
+        e.chargeState = windup ? 1 : 0;
+        const lift = windup ? (t - start) / 0.85 : 0;
+        if (e.bundle.parts.bell) e.bundle.parts.bell.rotation.x = -2.72 * lift;
+        if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.2 + 3.2 * lift;
+        if (e.bundle.telegraphRing) {
+          e.bundle.telegraphRing.visible = windup;
+          (e.bundle.telegraphRing.material as THREE.MeshBasicMaterial).opacity = 0.3 + lift * 0.6;
+        }
+        if (previous < impact && t >= impact) {
+          this.spawnShockwave(e.pos, 0xcc1b24, 5.2, 0.32);
+          this.shake = Math.max(this.shake, Math.max(0, 0.28 - horizDist * 0.02));
+          if (horizDist < 5.2 && this.grounded) {
+            this.damagePlayer(info.damage * diffMod.enemyDamage, COPY[this.settings.lang].enemies.brute.name);
           }
         }
         if (e.phaseCycle < 2.75) {
@@ -6306,7 +6338,9 @@ export class EmberEngine {
         e.pos.y = foeGroundY;
       }
       e.bundle.group.position.copy(e.pos);
-      e.bundle.group.lookAt(this.playerPos.x, e.pos.y, this.playerPos.z);
+      if (e.kind === 'centipede' && e.chargeState) {
+        e.bundle.group.rotation.set(0, Math.atan2(e.chargeDir.x, e.chargeDir.z), 0);
+      } else e.bundle.group.lookAt(this.playerPos.x, e.pos.y, this.playerPos.z);
       if (e.staggerTimer > 0) {
         const stagAmt = Math.min(0.42, e.staggerTimer * 1.15);
         e.bundle.group.rotateX(-stagAmt);
@@ -6337,7 +6371,7 @@ export class EmberEngine {
 
       const dy = Math.abs(e.pos.y - (this.playerPos.y + 1.0));
       const canStrike = e.staggerTimer <= 0 && e.chargeState !== 1 &&
-        (e.kind !== 'brute' || e.phaseCycle < 2.75) && (e.kind !== 'ripper' || e.phaseCycle < 3.7);
+        e.kind !== 'brute' && (e.kind !== 'centipede' || e.chargeState === 2) && (e.kind !== 'ripper' || e.phaseCycle < 3.7);
       if (canStrike && nextDist < e.radius + 1.3 && dy < (info.isBoss ? 3.8 : 1.75)) {
         this.damagePlayer(info.damage * diffMod.enemyDamage, COPY[this.settings.lang].enemies[e.kind].name);
       }
@@ -6383,6 +6417,10 @@ export class EmberEngine {
       }
       const gy = groundHeightAt(a.pos.x, a.pos.z, this.arenaRadius, this.settings.arenaStyle);
       a.bundle.group.position.copy(a.pos);
+      if (a.spine && a.bundle.parts.spine) {
+        followHead(a.spine, a.pos, this.arenaRadius, this.settings.arenaStyle);
+        a.bundle.parts.spine(a.spine, a.age);
+      }
       a.bundle.shadow.position.set(a.pos.x, gy + 0.04, a.pos.z);
       if (a.bundle.telegraphRing) {
         a.bundle.telegraphRing.position.set(a.pos.x, gy + 0.06, a.pos.z);
@@ -7001,7 +7039,8 @@ export class EmberEngine {
               p.prevPos.x, p.prevPos.y, p.prevPos.z,
               p.pos.x, p.pos.y, p.pos.z,
               e.pos.x, cy0, cy1, e.pos.z
-            ) <= bodyHitR * bodyHitR
+            ) <= bodyHitR * bodyHitR ||
+            (e.spine && hitsSpine(e.spine, p.prevPos, p.pos, p.radius))
           ) {
             p.hitIds.add(e.id);
             if (e.kind === 'mimic') e.mimicRevealed = true;
@@ -7009,7 +7048,7 @@ export class EmberEngine {
             let isCrit = false;
             if (e.bundle.weakPoint) {
               e.bundle.weakPoint.getWorldPosition(_vecC);
-              const critR = (eInfo.isBoss ? 1.65 : 0.96) + p.radius;
+              const critR = (eInfo.isBoss ? 1.65 : e.kind === 'centipede' ? 0.39 : e.kind === 'brute' ? 0.63 : 0.96) + p.radius;
               if (
                 segmentVsPointDistSq(
                   p.prevPos.x, p.prevPos.y, p.prevPos.z,
@@ -7189,7 +7228,7 @@ export class EmberEngine {
       e.staggerTimer = Math.max(e.staggerTimer, info.isBoss ? 0.14 : 0.38);
       if (!info.isBoss && e.chargeState === 1) {
         e.chargeState = 0;
-        e.phaseCycle = 3.75;
+        e.phaseCycle = e.kind === 'brute' ? 4.85 : 3.75;
         e.staggerTimer = 0.65;
       }
       if (isShooter(e.kind) && e.actionTimer <= 0.65) e.actionTimer = info.isBoss ? 1.2 : 2.2;
@@ -7647,12 +7686,10 @@ export class EmberEngine {
           r.kind === 'bloodfury' ? 'crimson' : r.kind === 'chrono' || r.kind === 'veil' ? 'cyan' : 'gold',
           2.0
         );
-        this.scene.remove(r.group);
-        this.relics.splice(i, 1);
-      } else if (r.age > 32) {
-        this.scene.remove(r.group);
-        this.relics.splice(i, 1);
-      }
+      } else if (r.age <= 32) continue;
+      this.scene.remove(r.group);
+      releaseTree(r.group);
+      this.relics.splice(i, 1);
     }
   }
 

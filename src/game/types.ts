@@ -407,6 +407,7 @@ export type EnemyKind =
   | 'ripper'
   | 'mimic'
   | 'wraith'
+  | 'centipede'
   | 'brute'
   | 'arachnid'
   | 'paladin'
@@ -1210,7 +1211,8 @@ export const ENEMY_INFO: Record<EnemyKind, EnemyInfo> = {
   ripper: { kind: 'ripper', hp: 20, speed: 4.4, radius: 1.15, height: 2.6, drops: 6, score: 410, damage: 28, isBoss: false, flying: false },
   mimic: { kind: 'mimic', hp: 16, speed: 5.2, radius: 1.05, height: 1.8, drops: 6, score: 380, damage: 26, isBoss: false, flying: false },
   wraith: { kind: 'wraith', hp: 8.5, speed: 6.2, radius: 0.85, height: 2.3, drops: 3, score: 245, damage: 19, isBoss: false, flying: true },
-  brute: { kind: 'brute', hp: 26, speed: 2.8, radius: 1.38, height: 2.9, drops: 7, score: 460, damage: 34, isBoss: false, flying: false },
+  centipede: { kind: 'centipede', hp: 15, speed: 4.7, radius: 0.74, height: 1.15, drops: 4, score: 310, damage: 22, isBoss: false, flying: false },
+  brute: { kind: 'brute', hp: 26, speed: 2.8, radius: 1.72, height: 3.8, drops: 7, score: 460, damage: 34, isBoss: false, flying: false },
   arachnid: { kind: 'arachnid', hp: 7.5, speed: 6.8, radius: 0.95, height: 1.4, drops: 3, score: 210, damage: 17, isBoss: false, flying: false },
   paladin: { kind: 'paladin', hp: 22, speed: 3.4, radius: 1.12, height: 2.45, drops: 6, score: 430, damage: 25, isBoss: false, flying: false },
   flagellant: { kind: 'flagellant', hp: 9.5, speed: 6.4, radius: 0.9, height: 2.05, drops: 3, score: 260, damage: 22, isBoss: false, flying: false },
@@ -1228,6 +1230,7 @@ export const BESTIARY_ORDER: EnemyKind[] = [
   'ripper',
   'mimic',
   'wraith',
+  'centipede',
   'brute',
   'arachnid',
   'paladin',

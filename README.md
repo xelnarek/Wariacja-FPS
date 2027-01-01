@@ -13,6 +13,10 @@ Zaczynasz z bronią swojej klasy. Co 40 zabójstw albo po 90 sekundach walki wyp
 - LPM i PPM uruchamiają ataki broni. MMB lub **Q** uruchamia Katarzys. **H** uruchamia Dzwon. **F3** pokazuje statystyki renderera.
 - **P** lub **Esc** wstrzymuje grę i zapisuje próbę. Wcześniejsze zapisy v2 zachowują aktywną broń i postęp. Dane, których v2 nie przechowywała, pojawią się w kolejnych zapisach.
 
+## Kontry
+
+Stonoga Ossuarium zatrzymuje się przed szarżą. Trafienie w jasne oko przerywa atak. Strzały w segmenty również zadają obrażenia. Mięsisty Kolos sygnalizuje cios maczugą i czerwonym okręgiem. Strzel w serce w czasie zamachu albo przeskocz falę. Przy połowie zdrowia lub mniej Kolos wykonuje drugi zamach.
+
 ## Projekt webowy
 
 Użyj Bun i Node.js 22 lub nowszego. Uruchom `bun install --frozen-lockfile`, a następnie `bun run dev`. Kontrole przed publikacją to `bun run lint`, `bun run test` oraz `bun run build`. Testy Playwright uruchamia `bun run e2e` po kompilacji i instalacji Chromium. Zmienna `CHROMIUM` może wskazywać lokalną przeglądarkę.

@@ -71,8 +71,8 @@ test('parity: all 8 weapons exist across types, metadata, and i18n dictionaries'
   }
 });
 
-test('parity: all 15 enemies exist across types, metadata, and i18n dictionaries', () => {
-  assert.equal(BESTIARY_ORDER.length, 15);
+test('parity: all 16 enemies exist across types, metadata, and i18n dictionaries', () => {
+  assert.equal(BESTIARY_ORDER.length, 16);
 
   for (const kind of BESTIARY_ORDER) {
     assert.ok(ENEMY_INFO[kind], `Missing ${kind} in ENEMY_INFO`);

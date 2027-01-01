@@ -763,11 +763,17 @@ export const COPY: Record<Lang, CopyDict> = {
         weak: 'Widmowy rdzeń w żebrach.',
         desc: 'Przenika przez ciemność krótkimi skokami i uderza od flanki.',
       },
+      centipede: {
+        name: 'Stonoga Ossuarium',
+        threat: 'FLANKA / SZARŻA',
+        weak: 'Jasne oko między żuwaczkami.',
+        desc: 'Okrąża ofiarę i zamiera przed skokiem. Traf w oko, by przerwać szarżę. Strzały w segmenty również ją ranią.',
+      },
       brute: {
         name: 'Mięsisty Kolos',
         threat: 'CIĘŻKI / WSTRZĄS',
         weak: 'Pulsujące serce w piersi.',
-        desc: 'Zwalista bryła mięsa i kości miażdżąca grunt falą uderzeniową.',
+        desc: 'Traf w serce, gdy unosi maczugę, lub przeskocz falę. Po utracie połowy zdrowia uderza dwa razy.',
       },
       arachnid: {
         name: 'Chitynowy Pajęczak',
@@ -1383,7 +1389,8 @@ export const COPY: Record<Lang, CopyDict> = {
       ripper: { name: 'Bone Ripper', threat: 'ELITE / HOOK CHARGE', weak: 'Blood core beneath skulls.', desc: 'Armored brute wielding hooks and skull trophies.' },
       mimic: { name: 'Relic Mimic', threat: 'AMBUSH / TEETH & TENTACLES', weak: 'Palate core inside maw.', desc: 'Masquerades as an altar chest before erupting.' },
       wraith: { name: 'Catacomb Wraith', threat: 'BLINK / AMBUSH', weak: 'Spectral rib core.', desc: 'Phase-blinks through the dark to flank unwary hunters.' },
-      brute: { name: 'Flesh Colossus', threat: 'HEAVY / SLAM', weak: 'Beating chest heart.', desc: 'Hulking mass of bone and flesh slamming shockwaves across mud.' },
+      centipede: { name: 'Ossuary Centipede', threat: 'FLANK / CHARGE', weak: 'Bright eye between the jaws.', desc: 'Circles, coils and lunges. Shoot the eye to interrupt the charge. Body segments also take damage.' },
+      brute: { name: 'Flesh Colossus', threat: 'HEAVY / SLAM', weak: 'Beating chest heart.', desc: 'Shoot the heart as the club rises or jump over the shockwave. Below half health it strikes twice.' },
       arachnid: { name: 'Chitin Arachnid', threat: 'SWARM / VENOM', weak: 'Bulbous venom sac.', desc: 'Skittering six-legged horror spitting abyssal venom.' },
       paladin: { name: 'Fallen Paladin', threat: 'SHIELD / AURA', weak: 'Breastplate fissure.', desc: 'Corrupted cathedral knight shielding nearby beasts.' },
       flagellant: { name: 'Ash Flagellant', threat: 'FRENZY / FLAIL', weak: 'Ember heart inside ribcage.', desc: 'Crazed penitent swinging a blazing iron censer flail.' },

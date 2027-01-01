@@ -1,3 +1,4 @@
+import { followHead, hitsSpine, type Spine } from './centipede';
 import { test, expect, vi } from 'vitest';
 import { defaultSaveData, loadMidRunSave, recordRun, SeededRandom } from './storage';
 import { writeCheckpoint } from './checkpointStore';
@@ -39,4 +40,14 @@ test('reloading the generator resumes the sequence', () => {
 
 test('pressure releases when surrounded', () => {
   expect(pressure(5,'siege',1,5,false).volleyGap).toBeGreaterThan(pressure(5,'siege',1,0,false).volleyGap);
+});
+
+
+test('spine follows turns, accepts swept hits and ignores shots above the tail', () => {
+  const spine: Spine = [];
+  for(let i=0;i<100;i++) followHead(spine, {x:Math.min(i,80)/10,y:0,z:Math.max(i-80,0)/10},46,'crypt');
+  const tail = spine.at(-1)!;
+  expect(tail.x).toBeLessThan(5);
+  expect(hitsSpine(spine,{...tail,y:0.45,z:-2},{...tail,y:0.45,z:2},0.1)).toBe(true);
+  expect(hitsSpine(spine,{...tail,y:3,z:-2},{...tail,y:3,z:2},0.1)).toBe(false);
 });
