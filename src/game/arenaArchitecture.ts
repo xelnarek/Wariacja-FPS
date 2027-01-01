@@ -30,3 +30,17 @@ export function makeTatteredBanner():THREE.BufferGeometry {
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){const a=j*(cols+1)+i,b=a+1,c=a+cols+1,d=c+1;idx.push(a,c,b,b,c,d);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
 }
+
+export function makeFlutedColumn(height:number):THREE.BufferGeometry {
+ const p:number[]=[],uv:number[]=[],idx:number[]=[];
+ const sides=72,rows=10;
+ for(let j=0;j<=rows;j++)for(let i=0;i<=sides;i++){
+  const t=j/rows,a=i/sides*Math.PI*2;
+  const core=.42+.10*(1-t), flute=.021*Math.cos(a*12);
+  const relief=.017*Math.sin(Math.PI*t)*Math.sin(Math.PI*t);
+  const r=core+flute+relief;
+  p.push(r*Math.cos(a),height*(t-.5),r*Math.sin(a));uv.push(i/sides*3,t*2);
+ }
+ for(let j=0;j<rows;j++)for(let i=0;i<sides;i++){const a=j*(sides+1)+i,b=a+1,c=a+sides+1,d=c+1;idx.push(a,c,b,b,c,d);}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
+}

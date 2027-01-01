@@ -1,3 +1,4 @@
+import { EVOLUTION, relicEvolution } from './game/combat';
 import { recoverCheckpoint } from './game/checkpointStore';
 import { giftPreview, GIFT_CAPS } from './game/gifts';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -1233,6 +1234,9 @@ export default function App() {
               {hud.amuletChoices.map((amId: AmuletId, idx) => {
                 const def = AMULET_DEFS[amId];
                 const hasPair = Boolean(def.synergyPair && hud.amulets.includes(def.synergyPair));
+                const mode = (Object.keys(EVOLUTION) as FocusMode[]).find(m=>EVOLUTION[m]===amId);
+                const upgrade = mode ? relicEvolution(mode,2,[amId]) : null;
+                const equipped = mode && hud.pickedWeapons.includes(mode);
                 return (
                   <button
                     key={amId}
@@ -1264,6 +1268,7 @@ export default function App() {
                     <div className="mt-3.5 w-full border-t border-white/12 pt-2.5 text-xs sm:text-[13px] font-medium text-[#92f8e0]">
                       {def.synergyDesc[save.settings.lang]}
                     </div>
+                    {upgrade && mode && <div className="mt-2 w-full border border-[#957044]/70 bg-[#201710] p-2 text-xs leading-relaxed text-[#e6c694]"><strong>{t.focusNames[mode]} · {upgrade.label[save.settings.lang]}</strong><div>{equipped && hud.level>=2 ? (save.settings.lang==='pl'?'AKTYWNE PO WYBORZE':'ACTIVE AFTER CHOICE') : (save.settings.lang==='pl'?'WYMAGA BRONI / POZ. 2':'REQUIRES WEAPON / TIER 2')}</div><div>{upgrade.description[save.settings.lang]}</div></div>}
                   </button>
                 );
               })}

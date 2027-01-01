@@ -1,5 +1,5 @@
 import { BindingsEditor } from './Bindings';
-import { EVOLUTION } from '../game/combat';
+import { EVOLUTION, relicEvolution } from '../game/combat';
 import { AMULET_MAP } from '../game/synergies';
 import { BookOpen, HelpCircle, Settings, Trophy, X } from 'lucide-react';
 import {
@@ -537,7 +537,8 @@ export function GameModal({
               </div>
               <div className="gothic-card p-4 text-sm leading-relaxed text-[#dfd3c2]">
                 <h3 className="mb-2 text-[#efba76]">{lang === 'pl' ? 'Ewolucje od poziomu 2' : 'Evolutions at level 2'}</h3>
-                {FOCUS_ORDER.map(mode => <div key={mode}>{t.focusNames[mode]} + {AMULET_MAP[EVOLUTION[mode]].name[lang]} → {t.evolvedNames[mode]}</div>)}
+                <p className="mb-2 text-xs text-[#b8a795]">{lang==='pl'?'Relikt od poziomu 2: +10% obrażeń LPM, nowe działanie PPM zamiast ogólnego wzmocnienia. Mistrzostwo Celność + Szybkostrzelność nie kumuluje się z tą premią.':'Relic from tier 2: +10% LMB damage, transformed RMB replaces the generic boost. Focus + Quickfire mastery does not stack.'}</p>
+                {FOCUS_ORDER.map(mode => <div key={mode} className="border-t border-[#594435]/60 py-2"><div className="font-semibold text-[#ebc88e]">{t.focusNames[mode]} + {AMULET_MAP[EVOLUTION[mode]].name[lang]} → {relicEvolution(mode,2,[EVOLUTION[mode]])?.label[lang]}</div><div className="text-xs text-[#d3c4b2]">{relicEvolution(mode,2,[EVOLUTION[mode]])?.description[lang]}</div></div>)}
               </div>
               <div className="gothic-card p-4 text-sm leading-relaxed text-[#dfd3c2]">
                 {lang === 'pl'

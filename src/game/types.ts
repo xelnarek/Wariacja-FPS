@@ -201,6 +201,8 @@ export interface CampBuffSummary {
 }
 
 export interface DebugTelemetry {
+  postPass: 'idle'|'active'|'direct'|'fallback';
+  software: boolean;
   width: number;
   height: number;
   draws: number;

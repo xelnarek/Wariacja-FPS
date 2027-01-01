@@ -32,3 +32,29 @@ export const EVOLUTION: Record<FocusMode, AmuletId> = {
   emberstar: 'ironLantern', stormorb: 'voidHeart', halberd: 'boneReliquary',
   mercurypistol: 'clockworkCog', plaguebell: 'saltPouch',
 };
+
+/** Relic effects deliberately trade raw damage for geometry, control and coverage.
+ * The legacy focus+quickfire mastery still gives its existing damage bonus.
+ * A relic's secondary attack is chosen at cast time, not on projectile hit. */
+type EvolutionProfile = {
+  damageScale:number; cooldownScale:number; description:{pl:string;en:string};
+  label:{pl:string;en:string};
+};
+const EVOLVED_SECONDARY: Record<FocusMode,EvolutionProfile> = {
+ daggers:{damageScale:.86,cooldownScale:1.12,label:{pl:'Kruczy klin',en:'Raven wedge'},description:{pl:'PPM: wąski klin, przebicie 4 celów zamiast 2; −14% obrażeń, +12% odnowienia.',en:'RMB: narrow wedge, pierces 4 targets instead of 2; −14% damage, +12% cooldown.'}},
+ lance:{damageScale:1,cooldownScale:1.18,label:{pl:'Igły Otchłani',en:'Abyss needles'},description:{pl:'PPM: 7 skupionych igieł zamiast 12, większa prędkość, przebicie 5 celów; +18% odnowienia.',en:'RMB: 7 focused needles instead of 12, higher velocity, pierces 5 targets; +18% cooldown.'}},
+ scythe:{damageScale:.78,cooldownScale:1.14,label:{pl:'Krwawy rozbłysk',en:'Crimson bloom'},description:{pl:'PPM: wybuch o promieniu 6,4 m zamiast 4,4 m, przebicie 1; −22% obrażeń, +14% odnowienia.',en:'RMB: 6.4 m blast instead of 4.4 m, pierce 1; −22% damage, +14% cooldown.'}},
+ emberstar:{damageScale:.82,cooldownScale:1.2,label:{pl:'Trójca żaru',en:'Ember trinity'},description:{pl:'PPM: trzy rozchodzące się kule, każda 1/3 obrażeń salwy; mniejsze eksplozje, +20% odnowienia.',en:'RMB: three spreading orbs, each 1/3 salvo damage; smaller explosions, +20% cooldown.'}},
+ stormorb:{damageScale:.72,cooldownScale:1.15,label:{pl:'Studnia nicości',en:'Well of nothing'},description:{pl:'PPM: wir o zasięgu 12,5 m przez 4,2 s; −28% obrażeń, koszt 18 poczytalności, +15% odnowienia.',en:'RMB: 12.5 m vortex lasting 4.2 s; −28% damage, costs 18 sanity, +15% cooldown.'}},
+ halberd:{damageScale:.83,cooldownScale:1.12,label:{pl:'Kościany wir',en:'Bone whirlwind'},description:{pl:'PPM: cięcie 10 m i silniejsze odpychanie; −17% obrażeń, +12% odnowienia.',en:'RMB: 10 m cleave and stronger knockback; −17% damage, +12% cooldown.'}},
+ mercurypistol:{damageScale:.87,cooldownScale:1.14,label:{pl:'Krzyż rtęci',en:'Mercury cross'},description:{pl:'PPM: naprzemienne krzyżujące się smugi przebijają 3 cele; −13% obrażeń, +14% odnowienia.',en:'RMB: alternating crossing trails pierce 3 targets; −13% damage, +14% cooldown.'}},
+ plaguebell:{damageScale:.76,cooldownScale:1.2,label:{pl:'Krąg oczyszczenia',en:'Purging circle'},description:{pl:'PPM: niszczy pociski w promieniu 17 m; obszar obrażeń pozostaje 13,5 m, −24% obrażeń, +20% odnowienia.',en:'RMB: clears bolts within 17 m; damage radius remains 13.5 m, −24% damage, +20% cooldown.'}},
+};
+export function relicEvolution(mode:FocusMode,level:number,amulets:readonly AmuletId[]){
+ return level>=2&&amulets.includes(EVOLUTION[mode])?{mode,...EVOLVED_SECONDARY[mode]}:null;
+}
+export function secondaryRecipe(mode:FocusMode,evolved:boolean,ammo:number,sanity:number){
+ const ammoCost=mode==='stormorb'?0:mode==='daggers'?Math.max(1,ammo):mode==='mercurypistol'?Math.max(1,Math.min(8,ammo)):mode==='emberstar'?6:mode==='scythe'?1:2;
+ const sanityCost=mode==='stormorb'?(evolved?18:12):0;
+ return {ammoCost,sanityCost,ready:ammo>=ammoCost&&sanity>=sanityCost,cooldownScale:evolved?EVOLVED_SECONDARY[mode].cooldownScale:1};
+}

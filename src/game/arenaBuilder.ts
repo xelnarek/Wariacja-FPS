@@ -1,4 +1,4 @@
-import { makeArchMasonry,makeTatteredBanner,pointedArchPaths } from './arenaArchitecture';
+import { makeFlutedColumn, makeArchMasonry,makeTatteredBanner,pointedArchPaths } from './arenaArchitecture';
 import { makeArenaSurface, makeFloorInlays } from './arenaSurface';
 import { batchArchitecture, releaseTree } from './sceneResources';
 import * as THREE from 'three/webgpu';
@@ -637,7 +637,7 @@ export function buildArenaEnvironment(
       const colH = sx < 0 ? 5.6 : 4.2;
       const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 1.15), stoneMat);
       base.position.set(sx, 0.4, 0);
-      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, colH, 14), stoneMat);
+      const shaft = new THREE.Mesh(makeFlutedColumn(colH), stoneMat);
       shaft.position.set(sx, 0.8 + colH * 0.5, 0);
       shaft.castShadow = true;
       shaft.receiveShadow = true;
