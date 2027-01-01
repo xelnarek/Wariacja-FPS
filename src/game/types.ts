@@ -304,6 +304,8 @@ export type EnemyKind =
   | 'brute'
   | 'arachnid'
   | 'paladin'
+  | 'flagellant'
+  | 'gargoyle'
   | 'veilboss'
   | 'oracleboss';
 
@@ -654,8 +656,8 @@ export const BRACER_PALETTES: BracerPalette[] = [
 ];
 
 export const ARENA_CONSTANTS = {
-  radius: 24,
-  wideRadius: 32,
+  radius: 46,
+  wideRadius: 64,
   voidY: -6.5,
   eyeHeight: 1.72,
   groundFriction: 7.8,
@@ -1085,6 +1087,8 @@ export const ENEMY_INFO: Record<EnemyKind, EnemyInfo> = {
   brute: { kind: 'brute', hp: 26, speed: 2.8, radius: 1.38, height: 2.9, drops: 7, score: 460, damage: 34, isBoss: false, flying: false },
   arachnid: { kind: 'arachnid', hp: 7.5, speed: 6.8, radius: 0.95, height: 1.4, drops: 3, score: 210, damage: 17, isBoss: false, flying: false },
   paladin: { kind: 'paladin', hp: 22, speed: 3.4, radius: 1.12, height: 2.45, drops: 6, score: 430, damage: 25, isBoss: false, flying: false },
+  flagellant: { kind: 'flagellant', hp: 9.5, speed: 6.4, radius: 0.9, height: 2.05, drops: 3, score: 260, damage: 22, isBoss: false, flying: false },
+  gargoyle: { kind: 'gargoyle', hp: 14, speed: 5.5, radius: 1.1, height: 2.4, drops: 4, score: 340, damage: 23, isBoss: false, flying: true },
   veilboss: { kind: 'veilboss', hp: 108, speed: 4.8, radius: 2.2, height: 4.4, drops: 16, score: 1800, damage: 30, isBoss: true, flying: true },
   oracleboss: { kind: 'oracleboss', hp: 145, speed: 3.4, radius: 2.6, height: 5.2, drops: 20, score: 2600, damage: 28, isBoss: true, flying: true },
 };
@@ -1101,6 +1105,8 @@ export const BESTIARY_ORDER: EnemyKind[] = [
   'brute',
   'arachnid',
   'paladin',
+  'flagellant',
+  'gargoyle',
   'veilboss',
   'oracleboss',
 ];

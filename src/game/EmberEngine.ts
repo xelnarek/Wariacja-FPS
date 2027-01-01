@@ -723,14 +723,14 @@ export class EmberEngine {
     this.gauntlet.root.visible = false;
     this.camera.add(this.gauntlet.root);
 
-    // Ambient embers (theme-tinted)
-    const emberCount = 150;
+    // Ambient embers (theme-tinted, dense across expanded arenas)
+    const emberCount = 340;
     const emberPos = new Float32Array(emberCount * 3);
     for (let i = 0; i < emberCount; i++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 2 + Math.random() * 34;
+      const r = 2 + Math.random() * 62;
       emberPos[i * 3] = Math.cos(a) * r;
-      emberPos[i * 3 + 1] = Math.random() * 19;
+      emberPos[i * 3 + 1] = Math.random() * 24;
       emberPos[i * 3 + 2] = Math.sin(a) * r;
     }
     const eGeo = new THREE.BufferGeometry();
@@ -738,7 +738,7 @@ export class EmberEngine {
     const eMat = new THREE.PointsMaterial({
       map: this.tex.emberSprite,
       color: this.ambientEmberHex(this.settings.arenaStyle),
-      size: 0.52,
+      size: 0.62,
       transparent: true,
       opacity: 0.82,
       blending: THREE.AdditiveBlending,
@@ -3171,6 +3171,30 @@ export class EmberEngine {
       b.rotation.z = Math.sin(this.clockTime * (1.25 + this.bellPulse * 1.8) + i) * swingAmp;
       b.rotation.x = Math.cos(this.clockTime * 0.9 + i) * 0.03;
     }
+    for (let i = 0; i < this.arena.firePlumes.length; i++) {
+      const fp = this.arena.firePlumes[i];
+      const t = this.clockTime * 6.8 + fp.phase;
+      const flicker = 0.88 + Math.sin(t) * 0.14 + Math.cos(t * 2.3) * 0.08;
+      const innerFlick = 0.85 + Math.sin(t * 1.7 + 1.2) * 0.18;
+      fp.flameOuter.scale.set(
+        0.92 + Math.cos(t * 1.4) * 0.1,
+        flicker * 1.08,
+        0.92 + Math.sin(t * 1.6) * 0.1
+      );
+      fp.flameOuter.rotation.y += dt * 1.8;
+      fp.flameOuter.rotation.z = Math.sin(t * 0.8) * 0.09;
+      fp.flameInner.scale.set(innerFlick, innerFlick * 1.12, innerFlick);
+      fp.glowSprite.scale.setScalar(2.45 + flicker * 0.55);
+      (fp.glowSprite.material as THREE.SpriteMaterial).opacity = 0.34 + flicker * 0.14;
+      if (this.sparks.length < 48 && Math.random() < dt * 2.4) {
+        _vecA.set(
+          fp.group.position.x + (Math.random() - 0.5) * 0.35,
+          fp.group.position.y + 1.85 * fp.baseScale,
+          fp.group.position.z + (Math.random() - 0.5) * 0.35
+        );
+        this.spawnSparks(_vecA, 0xff9238, 1);
+      }
+    }
     for (const m of this.arena.floatingMonoliths) {
       const baseY = m.userData.baseY as number;
       const p = m.userData.phase as number;
@@ -3188,9 +3212,9 @@ export class EmberEngine {
 
     const eAttr = this.emberPoints.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < eAttr.count; i++) {
-      let y = eAttr.getY(i) + dt * (0.9 + (i % 4) * 0.3);
-      if (y > 19) y = 0.1;
-      const x = eAttr.getX(i) + Math.sin(this.clockTime * 0.85 + i) * dt * 0.3;
+      let y = eAttr.getY(i) + dt * (1.05 + (i % 4) * 0.35);
+      if (y > 24) y = 0.1;
+      const x = eAttr.getX(i) + Math.sin(this.clockTime * 0.85 + i) * dt * 0.35;
       eAttr.setXY(i, x, y);
     }
     eAttr.needsUpdate = true;
@@ -3919,25 +3943,33 @@ export class EmberEngine {
     this.playerVel.y -= ARENA_CONSTANTS.gravity * dt;
     this.playerPos.addScaledVector(this.playerVel, dt);
 
+    // Solid fortified parapet wall clamp — player can NEVER fall off the map!
+    const playerMaxR = this.arenaRadius - 1.35;
     const rSq = this.playerPos.x * this.playerPos.x + this.playerPos.z * this.playerPos.z;
-    const onDisc = rSq <= this.arenaRadius * this.arenaRadius;
-    const floorY = onDisc ? groundHeightAt(this.playerPos.x, this.playerPos.z, this.arenaRadius) : -99;
-    if (onDisc && this.playerPos.y <= floorY && this.playerVel.y <= 0) {
+    if (rSq > playerMaxR * playerMaxR) {
+      const rLen = Math.sqrt(rSq) || 1;
+      const nx = this.playerPos.x / rLen;
+      const nz = this.playerPos.z / rLen;
+      this.playerPos.x = nx * playerMaxR;
+      this.playerPos.z = nz * playerMaxR;
+      const outVel = this.playerVel.x * nx + this.playerVel.z * nz;
+      if (outVel > 0) {
+        this.playerVel.x -= nx * outVel;
+        this.playerVel.z -= nz * outVel;
+      }
+    }
+    const floorY = groundHeightAt(this.playerPos.x, this.playerPos.z, this.arenaRadius);
+    if (this.playerPos.y <= floorY && this.playerVel.y <= 0) {
       this.playerPos.y = floorY;
       this.playerVel.y = 0;
       this.grounded = true;
-    } else if (!onDisc || this.playerPos.y > floorY + 0.05) {
+    } else if (this.playerPos.y > floorY + 0.05) {
       this.grounded = false;
     }
 
     if (this.playerPos.y < ARENA_CONSTANTS.voidY) {
-      if (this.trainingMode) {
-        this.playerPos.set(0, 1.5, 7.5);
-        this.playerVel.set(0, 4.5, 0);
-        return;
-      }
-      this.endRun('fall');
-      return;
+      this.playerPos.set(0, 1.5, 7.5);
+      this.playerVel.set(0, 2.5, 0);
     }
 
     const horizSpd = Math.hypot(this.playerVel.x, this.playerVel.z);
@@ -4449,11 +4481,20 @@ export class EmberEngine {
     this.recoil = Math.max(0, this.recoil - dt * 1.45);
     this.muzzleFlash = Math.max(0, this.muzzleFlash - dt * 13);
 
-    const swayX = Math.sin(this.bobPhase * 0.5) * 0.014;
-    const swayY = Math.abs(Math.cos(this.bobPhase * 0.5)) * 0.012;
-    this.gauntlet.root.position.set(0.34 + swayX, -0.32 - swayY, -0.48 + this.recoil * 0.24);
+    const idleBreathX = Math.sin(this.clockTime * 1.4) * 0.004;
+    const idleBreathY = Math.cos(this.clockTime * 1.8) * 0.005;
+    const swayX = Math.sin(this.bobPhase * 0.5) * 0.018 + idleBreathX;
+    const swayY = Math.abs(Math.cos(this.bobPhase * 0.5)) * 0.014 + idleBreathY;
+    this.gauntlet.root.position.set(0.34 + swayX, -0.32 - swayY, -0.48 + this.recoil * 0.25);
     this.gauntlet.root.scale.setScalar(0.86);
-    this.gauntlet.root.rotation.x = this.recoil * 0.48;
+    this.gauntlet.root.rotation.x = this.recoil * 0.52;
+    this.gauntlet.root.rotation.z = -swayX * 1.2;
+    if (this.gauntlet.revolverCylinder) {
+      this.gauntlet.revolverCylinder.rotation.z += dt * (firing ? 18 : 0.4);
+    }
+    if (this.gauntlet.crossbowWheel) {
+      this.gauntlet.crossbowWheel.rotation.x += dt * (firing ? 14 : 0.8);
+    }
 
     if (this.slashRibbonTimer > 0) {
       const k = this.slashRibbonTimer / 0.22;
@@ -4955,6 +4996,60 @@ export class EmberEngine {
         e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
         if (e.bundle.parts.shield) {
           e.bundle.parts.shield.position.z = e.shielded ? 0.65 : 0.35;
+        }
+      } else if (e.kind === 'flagellant') {
+        // Frenzied zealot: sprints in zig-zag swinging burning censer flail
+        e.orbitAngle += dt * 4.2 * slowFactor;
+        const burst = 1.0 + Math.max(0, Math.sin(e.age * 2.1)) * 0.55;
+        e.pos.x += (dx - dz * Math.sin(e.orbitAngle) * 0.3) * e.speed * burst * slowFactor * dt;
+        e.pos.z += (dz + dx * Math.sin(e.orbitAngle) * 0.3) * e.speed * burst * slowFactor * dt;
+        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
+        if (e.bundle.parts.bell) {
+          e.bundle.parts.bell.rotation.x = Math.sin(e.age * 9.5) * 0.75;
+          e.bundle.parts.bell.rotation.z = Math.cos(e.age * 6.0) * 0.4;
+        }
+        if (e.bundle.parts.crown) {
+          e.bundle.parts.crown.rotation.z += dt * 1.4 * slowFactor;
+        }
+        if (this.sparks.length < 48 && Math.random() < dt * 4.0) {
+          this.spawnSparks(e.pos, 0xff6e24, 1);
+        }
+      } else if (e.kind === 'gargoyle') {
+        // Swooping winged stone horror firing molten ember bolts
+        e.orbitAngle += dt * 1.25 * slowFactor;
+        const targetR = Math.min(this.arenaRadius * 0.65, 16);
+        const goalX = this.playerPos.x + Math.cos(e.orbitAngle) * targetR;
+        const goalZ = this.playerPos.z + Math.sin(e.orbitAngle) * targetR;
+        const gdx = goalX - e.pos.x;
+        const gdz = goalZ - e.pos.z;
+        const gd = Math.hypot(gdx, gdz) || 1;
+        e.pos.x += (gdx / gd) * e.speed * slowFactor * dt;
+        e.pos.z += (gdz / gd) * e.speed * slowFactor * dt;
+        e.pos.y = THREE.MathUtils.lerp(
+          e.pos.y,
+          this.playerPos.y + 3.2 + Math.sin(e.age * 2.8 + e.bobSeed) * 1.25,
+          dt * 2.4
+        );
+        if (e.bundle.parts.wings) {
+          const flap = Math.sin(e.age * 7.2 + e.bobSeed) * 0.55;
+          e.bundle.parts.wings[0].rotation.z = flap;
+          e.bundle.parts.wings[1].rotation.z = -flap;
+        }
+        if (e.actionTimer <= 0) {
+          e.actionTimer = 3.4;
+          const aim = this.playerPos.clone().add(new THREE.Vector3(0, 1.0, 0)).sub(e.pos).normalize();
+          this.spawnProjectile(
+            e.pos.clone().add(new THREE.Vector3(0, 1.2, 0)),
+            aim,
+            21,
+            14 * diffMod.enemyDamage,
+            false,
+            false,
+            0.28,
+            0,
+            1,
+            0xff7a24
+          );
         }
       } else {
         // cultist, rlyeh
@@ -5789,7 +5884,7 @@ export class EmberEngine {
     const maxR = this.arenaRadius - 0.6;
     if (rSq > maxR * maxR) return;
 
-    if (this.bloodDecals.length >= 56) {
+    if (this.bloodDecals.length >= 96) {
       const oldest = this.bloodDecals.shift();
       if (oldest) {
         this.scene.remove(oldest.mesh);
@@ -5798,7 +5893,7 @@ export class EmberEngine {
       }
     }
 
-    const baseOpacity = 0.72 + Math.random() * 0.18;
+    const baseOpacity = 0.78 + Math.random() * 0.18;
     let mesh = this.bloodDecalPool.pop();
     if (mesh) {
       const mat = mesh.material as THREE.MeshStandardMaterial;
@@ -5824,12 +5919,12 @@ export class EmberEngine {
     const decGroundY = groundHeightAt(origin.x, origin.z, this.arenaRadius);
     mesh.position.set(origin.x, decGroundY + 0.024 + (this.bloodDecals.length % 10) * 0.002, origin.z);
     mesh.rotation.y = Math.random() * Math.PI * 2;
-    mesh.scale.setScalar(radius);
+    mesh.scale.setScalar(radius * 1.25);
     this.scene.add(mesh);
     this.bloodDecals.push({
       mesh,
       life: 0,
-      maxLife: 11 + Math.random() * 4,
+      maxLife: 16 + Math.random() * 6,
       baseOpacity,
     });
   }

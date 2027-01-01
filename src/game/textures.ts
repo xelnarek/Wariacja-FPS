@@ -128,7 +128,7 @@ export function buildArenaPalette(style: ArenaStyle): {
     case 'hub':
       return {
         fogHex: 0x171120,
-        fogDensity: 0.01,
+        fogDensity: 0.0068,
         skyTop: 0x0b0814,
         skyBottom: 0x2c1e36,
         floorTint: 0x807282,
@@ -142,7 +142,7 @@ export function buildArenaPalette(style: ArenaStyle): {
     case 'cathedral':
       return {
         fogHex: 0x140f1f,
-        fogDensity: 0.0115,
+        fogDensity: 0.0074,
         skyTop: 0x0a0712,
         skyBottom: 0x2b1b38,
         floorTint: 0x786c8a,
@@ -156,7 +156,7 @@ export function buildArenaPalette(style: ArenaStyle): {
     case 'corridors':
       return {
         fogHex: 0x151020,
-        fogDensity: 0.013,
+        fogDensity: 0.008,
         skyTop: 0x0a0714,
         skyBottom: 0x2f1e3d,
         floorTint: 0x7a6e88,
@@ -170,7 +170,7 @@ export function buildArenaPalette(style: ArenaStyle): {
     case 'port':
       return {
         fogHex: 0x101f22,
-        fogDensity: 0.013,
+        fogDensity: 0.0078,
         skyTop: 0x071214,
         skyBottom: 0x23403e,
         floorTint: 0x67807a,
@@ -184,7 +184,7 @@ export function buildArenaPalette(style: ArenaStyle): {
     case 'crypt':
       return {
         fogHex: 0x16101b,
-        fogDensity: 0.0125,
+        fogDensity: 0.0076,
         skyTop: 0x09060f,
         skyBottom: 0x331d29,
         floorTint: 0x807075,
@@ -198,7 +198,7 @@ export function buildArenaPalette(style: ArenaStyle): {
     case 'city':
       return {
         fogHex: 0x181129,
-        fogDensity: 0.012,
+        fogDensity: 0.0074,
         skyTop: 0x0c081a,
         skyBottom: 0x38214f,
         floorTint: 0x6e6a8c,

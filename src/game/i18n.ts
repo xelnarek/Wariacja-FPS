@@ -779,6 +779,18 @@ export const COPY: Record<Lang, CopyDict> = {
         weak: 'Pęknięcie na napierśniku.',
         desc: 'Skorumpowany rycerz Katedry osłaniający pobratymców ciężką tarczą.',
       },
+      flagellant: {
+        name: 'Biczownik Popiołów',
+        threat: 'SZAŁ / KADZIELNICA',
+        weak: 'Rozżarzone serce w klatce.',
+        desc: 'Oszalały pokutnik z żelazną koroną i płonącym cepem-kadzielnicą. Rozbija szyki ognistą szarżą.',
+      },
+      gargoyle: {
+        name: 'Kamienny Gargulec',
+        threat: 'NALOT / OGIEN',
+        weak: 'Ogniste ślepia pod rogami.',
+        desc: 'Skrzydlata bestia z pękniętego bazaltu pikująca z wysokości i miotająca żarem.',
+      },
       veilboss: {
         name: 'Kardynał Zgnilizny',
         threat: 'BOSS I',
@@ -1373,6 +1385,8 @@ export const COPY: Record<Lang, CopyDict> = {
       brute: { name: 'Flesh Colossus', threat: 'HEAVY / SLAM', weak: 'Beating chest heart.', desc: 'Hulking mass of bone and flesh slamming shockwaves across mud.' },
       arachnid: { name: 'Chitin Arachnid', threat: 'SWARM / VENOM', weak: 'Bulbous venom sac.', desc: 'Skittering six-legged horror spitting abyssal venom.' },
       paladin: { name: 'Fallen Paladin', threat: 'SHIELD / AURA', weak: 'Breastplate fissure.', desc: 'Corrupted cathedral knight shielding nearby beasts.' },
+      flagellant: { name: 'Ash Flagellant', threat: 'FRENZY / FLAIL', weak: 'Ember heart inside ribcage.', desc: 'Crazed penitent swinging a blazing iron censer flail.' },
+      gargoyle: { name: 'Obsidian Gargoyle', threat: 'SWOOP / FIREBOLT', weak: 'Molten eyes beneath horns.', desc: 'Winged basalt sentinel diving from ruined arches with ember bolts.' },
       veilboss: { name: 'Cardinal of Rot', threat: 'BOSS I', weak: 'Mitre eye between waves.', desc: 'Unleashes tentacle waves, dims belt light, summons Prophets.' },
       oracleboss: { name: 'Avatar of the Sunken Eye', threat: 'FINAL BOSS', weak: 'Orbiting eye ring -> Iris.', desc: 'Shoot out its ring of eyes to shatter its shield.' },
     },

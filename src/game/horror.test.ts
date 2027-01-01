@@ -16,7 +16,7 @@ import {
 import { COPY } from './i18n';
 
 test('groundHeightAt stays flat at spawn center and arena rim', () => {
-  const radius = 24;
+  const radius = 46;
   // Center (r < 1.8) must be exactly 0
   assert.equal(groundHeightAt(0, 0, radius), 0);
   assert.equal(groundHeightAt(0.5, 0.5, radius), 0);
@@ -71,8 +71,8 @@ test('parity: all 8 weapons exist across types, metadata, and i18n dictionaries'
   }
 });
 
-test('parity: all 13 enemies exist across types, metadata, and i18n dictionaries', () => {
-  assert.equal(BESTIARY_ORDER.length, 13);
+test('parity: all 15 enemies exist across types, metadata, and i18n dictionaries', () => {
+  assert.equal(BESTIARY_ORDER.length, 15);
 
   for (const kind of BESTIARY_ORDER) {
     assert.ok(ENEMY_INFO[kind], `Missing ${kind} in ENEMY_INFO`);

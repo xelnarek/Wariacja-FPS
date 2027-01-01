@@ -35,6 +35,15 @@ export interface ChainEntity {
   phase: number;
 }
 
+export interface FirePlumeEntity {
+  group: THREE.Group;
+  flameOuter: THREE.Mesh;
+  flameInner: THREE.Mesh;
+  glowSprite: THREE.Sprite;
+  phase: number;
+  baseScale: number;
+}
+
 export interface ArenaSceneRig {
   group: THREE.Group;
   floatingMonoliths: THREE.Object3D[];
@@ -43,6 +52,7 @@ export interface ArenaSceneRig {
   crows: CrowEntity[];
   chains: ChainEntity[];
   swayingBells: THREE.Object3D[];
+  firePlumes: FirePlumeEntity[];
   trackingEye: THREE.Object3D | null;
   portalGroup: THREE.Group;
   portalCore: THREE.Mesh;
@@ -73,8 +83,8 @@ export interface ArenaSceneRig {
 }
 
 function makeDisplacedDiscFloor(radius: number, reliefScale = 1.0): THREE.BufferGeometry {
-  const rings = 56;
-  const segs = 72;
+  const rings = 72;
+  const segs = 96;
   const positions: number[] = [];
   const uvs: number[] = [];
   const indices: number[] = [];
@@ -127,6 +137,7 @@ export function buildArenaEnvironment(
   let crows: CrowEntity[] = [];
   let chains: ChainEntity[] = [];
   let swayingBells: THREE.Object3D[] = [];
+  let firePlumes: FirePlumeEntity[] = [];
   let trackingEye: THREE.Object3D | null = null;
   let secretBroken = false;
 
@@ -161,11 +172,11 @@ export function buildArenaEnvironment(
   });
 
   const xzLen = length(positionWorld.xz);
-  const pulseDiff = abs(xzLen.sub(uPulse.mul(36.0))).mul(0.65);
+  const pulseDiff = abs(xzLen.sub(uPulse.mul(68.0))).mul(0.55);
   const pulseWave = exp(pulseDiff.mul(pulseDiff).negate())
     .mul(step(0.01, uPulse))
     .mul(float(1.0).sub(uPulse));
-  floorMat.emissiveNode = uAccent.mul(pulseWave.mul(0.82));
+  floorMat.emissiveNode = uAccent.mul(pulseWave.mul(0.95));
 
   const runeMat = new THREE.MeshBasicMaterial({
     map: tex.runeDisc,
@@ -535,17 +546,227 @@ export function buildArenaEnvironment(
       new THREE.Vector2(1.22, -2.05),
       new THREE.Vector2(1.06, -2.08),
     ];
-    const bellGeo = new THREE.LatheGeometry(bellProfile, 20);
+    const bellGeo = new THREE.LatheGeometry(bellProfile, 32);
     const bellMesh = new THREE.Mesh(bellGeo, bronzeMat);
     bellMesh.position.y = -6.1;
     pivot.add(bellMesh);
 
-    const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), ironMat);
+    const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), ironMat);
     clapper.position.y = -8.1;
     pivot.add(clapper);
 
     dynamicRoot.add(pivot);
     swayingBells.push(pivot);
+  };
+
+  const addFireBrazier = (x: number, z: number, radius: number, scale = 1.0, tint = 0xff7a28) => {
+    const y = groundHeightAt(x, z, radius);
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.scale.setScalar(scale);
+
+    // Sculpted bronze & iron brazier pedestal (LatheGeometry, high segs)
+    const standProfile = [
+      new THREE.Vector2(0.58, 0),
+      new THREE.Vector2(0.52, 0.16),
+      new THREE.Vector2(0.22, 0.45),
+      new THREE.Vector2(0.18, 0.95),
+      new THREE.Vector2(0.56, 1.18),
+      new THREE.Vector2(0.68, 1.48),
+      new THREE.Vector2(0.56, 1.54),
+      new THREE.Vector2(0.45, 1.24),
+    ];
+    const stand = new THREE.Mesh(new THREE.LatheGeometry(standProfile, 24), bronzeMat);
+    stand.castShadow = true;
+    g.add(stand);
+
+    for (let k = 0; k < 4; k++) {
+      const a = (k / 4) * Math.PI * 2;
+      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 1.1, 8), ironMat);
+      rib.position.set(Math.cos(a) * 0.42, 0.72, Math.sin(a) * 0.42);
+      rib.rotation.z = Math.cos(a) * 0.16;
+      rib.rotation.x = -Math.sin(a) * 0.16;
+      g.add(rib);
+    }
+
+    const coals = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.44, 0.34, 0.18, 18),
+      new THREE.MeshStandardMaterial({
+        color: 0x3b1208,
+        emissive: tint,
+        emissiveIntensity: 1.15,
+        roughness: 0.9,
+      })
+    );
+    coals.position.y = 1.28;
+    g.add(coals);
+
+    const flameOuterMat = new THREE.MeshBasicMaterial({
+      color: tint,
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.38, 14, 2, true), flameOuterMat);
+    flameOuter.position.y = 1.98;
+    g.add(flameOuter);
+
+    const flameInnerMat = new THREE.MeshBasicMaterial({
+      color: 0xffd78c,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.88, 12, 1), flameInnerMat);
+    flameInner.position.y = 1.76;
+    g.add(flameInner);
+
+    const glowSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map: tex.emberSprite,
+        color: tint,
+        transparent: true,
+        opacity: 0.42,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      })
+    );
+    glowSprite.position.y = 1.95;
+    glowSprite.scale.setScalar(2.6);
+    g.add(glowSprite);
+
+    dynamicRoot.add(g);
+    firePlumes.push({
+      group: g,
+      flameOuter,
+      flameInner,
+      glowSprite,
+      phase: (x * 0.37 + z * 0.53) % (Math.PI * 2),
+      baseScale: scale,
+    });
+  };
+
+  const addRuinedArch = (x: number, z: number, radius: number, rotY: number, scale = 1.0) => {
+    const y = groundHeightAt(x, z, radius);
+    const g = new THREE.Group();
+    g.position.set(x, y - 0.15, z);
+    g.rotation.y = rotY;
+    g.scale.setScalar(scale);
+
+    for (const sx of [-2.4, 2.4]) {
+      const colH = sx < 0 ? 5.6 : 4.2;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 1.15), stoneMat);
+      base.position.set(sx, 0.4, 0);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, colH, 14), stoneMat);
+      shaft.position.set(sx, 0.8 + colH * 0.5, 0);
+      shaft.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.46, 1.08), bronzeMat);
+      cap.position.set(sx, 0.8 + colH, 0);
+      g.add(base, shaft, cap);
+    }
+    const archSpan = new THREE.Mesh(
+      new THREE.TorusGeometry(2.4, 0.34, 10, 26, Math.PI * 0.78),
+      stoneMat
+    );
+    archSpan.position.set(0, 5.4, 0);
+    archSpan.rotation.z = 0.28;
+    g.add(archSpan);
+    const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 1), stoneMat);
+    rubble.scale.set(1.5, 0.45, 1.2);
+    rubble.position.set(1.8, 0.25, 0.9);
+    g.add(rubble);
+    dynamicRoot.add(g);
+  };
+
+  const addBrokenObelisk = (x: number, z: number, radius: number, rotY: number, scale = 1.0) => {
+    const y = groundHeightAt(x, z, radius);
+    const g = new THREE.Group();
+    g.position.set(x, y - 0.1, z);
+    g.rotation.y = rotY;
+    g.scale.setScalar(scale);
+
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.18, 0.75, 10), stoneMat);
+    plinth.position.y = 0.35;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 4.4, 6), stoneMat);
+    shaft.position.set(0.1, 2.7, 0);
+    shaft.rotation.z = -0.11;
+    shaft.castShadow = true;
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 8, 18), bronzeMat);
+    band.rotation.x = Math.PI / 2;
+    band.position.set(0.05, 2.2, 0);
+    const shard = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.55, 6), bronzeMat);
+    shard.position.set(1.05, 0.48, 0.45);
+    shard.rotation.z = -1.25;
+    g.add(plinth, shaft, band, shard);
+    dynamicRoot.add(g);
+  };
+
+  const addBoneAltar = (x: number, z: number, radius: number, rotY: number) => {
+    const y = groundHeightAt(x, z, radius);
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = rotY;
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 1.2), stoneMat);
+    slab.position.y = 0.46;
+    slab.castShadow = true;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.18, 1.42), bronzeMat);
+    top.position.y = 0.98;
+    g.add(slab, top);
+    for (let s = -2; s <= 2; s++) {
+      const skull = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 1), boneMat);
+      skull.position.set(s * 0.42, 1.18, (s % 2) * 0.18);
+      g.add(skull);
+    }
+    dynamicRoot.add(g);
+  };
+
+  const addPerimeterParapet = (radius: number) => {
+    const segCount = 48;
+    const curbR = radius + 0.25;
+    const chord = (2 * Math.PI * curbR) / segCount + 0.28;
+    for (let i = 0; i < segCount; i++) {
+      const a = (i / segCount) * Math.PI * 2;
+      const gx = Math.cos(a) * curbR;
+      const gz = Math.sin(a) * curbR;
+      const seg = new THREE.Group();
+      seg.position.set(gx, 0, gz);
+      seg.rotation.y = -a + Math.PI / 2;
+
+      // Low continuous fortified parapet curb so edge is unmistakable and solid
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(chord, 1.15, 0.95), stoneMat);
+      curb.position.y = 0.48;
+      curb.receiveShadow = true;
+      seg.add(curb);
+
+      // Every 2nd segment gets a gothic merlon/crenellation; every 4th gets a buttress pillar
+      if (i % 4 === 0) {
+        const buttress = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.85, 1.35), stoneMat);
+        buttress.position.y = 1.25;
+        buttress.castShadow = true;
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.26, 1.55), bronzeMat);
+        cap.position.y = 2.75;
+        const finial = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.95, 8), bronzeMat);
+        finial.position.y = 3.35;
+        seg.add(buttress, cap, finial);
+      } else if (i % 2 === 0) {
+        const merlon = new THREE.Mesh(new THREE.BoxGeometry(chord * 0.56, 0.65, 0.92), stoneMat);
+        merlon.position.y = 1.35;
+        seg.add(merlon);
+      }
+      // Iron spiked crest rail between buttresses
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(chord, 0.08, 0.1), ironMat);
+      rail.position.y = 1.75;
+      seg.add(rail);
+      for (let sp = -1; sp <= 1; sp++) {
+        const spear = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.52, 6), ironMat);
+        spear.position.set(sp * (chord * 0.28), 2.02, 0);
+        seg.add(spear);
+      }
+      dynamicRoot.add(seg);
+    }
   };
 
   const rebuildLayout = (style: ArenaStyle, size: ArenaSize) => {
@@ -558,12 +779,13 @@ export function buildArenaEnvironment(
     crows = [];
     chains = [];
     swayingBells = [];
+    firePlumes = [];
     trackingEye = null;
 
     const radius = size === 'wide' ? ARENA_CONSTANTS.wideRadius : ARENA_CONSTANTS.radius;
 
     const prevRuneGeo = runeOverlay.geometry;
-    runeOverlay.geometry = new THREE.CircleGeometry(radius - 0.5, 64);
+    runeOverlay.geometry = new THREE.CircleGeometry(radius - 0.5, 96);
     prevRuneGeo.dispose();
 
     // 1. Displaced ancient mud & cobblestone top surface
@@ -572,70 +794,85 @@ export function buildArenaEnvironment(
     surfaceMesh.receiveShadow = true;
     dynamicRoot.add(surfaceMesh);
 
-    // 2. Solid disc plinth & abyssal under-spire below top surface
-    const discHeight = 2.8;
-    const plinthGeo = new THREE.CylinderGeometry(radius, radius - 1.4, discHeight, 72);
+    // 2. Solid disc plinth & abyssal under-spire below top surface (high poly)
+    const discHeight = 3.2;
+    const plinthGeo = new THREE.CylinderGeometry(radius + 0.8, radius - 1.6, discHeight, 96);
     const plinthMesh = new THREE.Mesh(plinthGeo, stoneMat);
     plinthMesh.position.y = -discHeight / 2 - 0.04;
     plinthMesh.receiveShadow = true;
     dynamicRoot.add(plinthMesh);
 
-    const underSpire = new THREE.Mesh(new THREE.ConeGeometry(radius - 1.5, 48, 24), stoneMat);
+    const underSpire = new THREE.Mesh(new THREE.ConeGeometry(radius - 1.4, 58, 36), stoneMat);
     underSpire.rotation.x = Math.PI;
-    underSpire.position.y = -discHeight - 23.54;
+    underSpire.position.y = -discHeight - 28.54;
     dynamicRoot.add(underSpire);
 
-    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.14, 0.28, 10, 72), rimMat);
+    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.14, 0.34, 14, 96), rimMat);
     rimRing.rotation.x = Math.PI / 2;
-    rimRing.position.y = 0.06;
+    rimRing.position.y = 0.08;
     dynamicRoot.add(rimRing);
 
-    // 3. Wrought-iron spiked perimeter fence gaps around non-hub outskirts (leaving North portal & East secret clear)
-    if (style !== 'hub') {
-      const fenceSlots = 12;
-      for (let i = 0; i < fenceSlots; i++) {
-        const a0 = (i / fenceSlots) * Math.PI * 2 + 0.05;
-        const a1 = ((i + 0.55) / fenceSlots) * Math.PI * 2;
-        const mid = (a0 + a1) * 0.5;
-        // Leave clear gaps near North portal (~ -PI/2) and East secret wall (~ 0)
-        const nearNorth = Math.abs(Math.sin(mid) + 1) < 0.18;
-        const nearEast = Math.cos(mid) > 0.85 && Math.abs(Math.sin(mid)) < 0.35;
-        if (!nearNorth && !nearEast && i % 2 === 0) {
-          addIronFenceSegment(a0, a1, radius);
-        }
+    // 3. Continuous fortified gothic perimeter parapet wall (prevents falling off!)
+    addPerimeterParapet(radius);
+
+    // 4. Ring of animated blazing fire braziers across every expanded arena
+    const brazierCount = style === 'hub' ? 6 : 10;
+    const brazierTint =
+      style === 'port' ? 0x35b89e : style === 'city' ? 0xa952ff : style === 'crypt' ? 0xe05024 : 0xff7824;
+    for (let b = 0; b < brazierCount; b++) {
+      const a = (b / brazierCount) * Math.PI * 2 + 0.22;
+      const dist = radius * (b % 2 === 0 ? 0.52 : 0.82);
+      addFireBrazier(Math.cos(a) * dist, Math.sin(a) * dist, radius, b % 2 === 0 ? 1.15 : 1.0, brazierTint);
+    }
+
+    // 5. Expanded ruined arches, broken obelisks, bone altars, tombstones, mud mounds & skull piles
+    const ruinCount = style === 'hub' ? 4 : 8;
+    for (let i = 0; i < ruinCount; i++) {
+      const a = (i / ruinCount) * Math.PI * 2 + 0.18;
+      const dist = radius * (0.62 + (i % 2) * 0.14);
+      const rx = Math.cos(a) * dist;
+      const rz = Math.sin(a) * dist;
+      if (i % 3 === 0) {
+        addRuinedArch(rx, rz, radius, -a + Math.PI * 0.5, 1.0 + (i % 2) * 0.22);
+      } else if (i % 3 === 1) {
+        addBrokenObelisk(rx, rz, radius, -a, 0.95 + (i % 3) * 0.18);
+      } else {
+        addBoneAltar(rx, rz, radius, -a + 0.4);
       }
     }
 
-    // 4. Scattered tombstones, mud mounds, skull piles & rusted embedded swords along outer ring
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + 0.28;
-      const dist = radius * (0.72 + (i % 3) * 0.07);
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + 0.28;
+      const dist = radius * (0.58 + (i % 4) * 0.08);
       const x = Math.cos(a) * dist;
       const z = Math.sin(a) * dist;
       if (i % 2 === 0) {
-        addMudMound(x, z, radius, 0.85 + (i % 3) * 0.2);
+        addMudMound(x, z, radius, 0.95 + (i % 3) * 0.26);
       } else {
         addSkullPile(x, z, radius);
       }
       if (style !== 'hub' && i % 2 === 1) {
-        const tx = Math.cos(a + 0.16) * (radius - 1.35);
-        const tz = Math.sin(a + 0.16) * (radius - 1.35);
-        addTombstone(tx, tz, radius, -a, (i % 3 - 1) * 0.11);
+        const tx = Math.cos(a + 0.12) * (radius - 2.3);
+        const tz = Math.sin(a + 0.12) * (radius - 2.3);
+        addTombstone(tx, tz, radius, -a, ((i % 3) - 1) * 0.12);
       }
     }
-    addEmbeddedSword(-radius * 0.55, radius * 0.35, radius, 0.7);
-    addEmbeddedSword(radius * 0.42, -radius * 0.52, radius, -1.1);
-    if (style !== 'hub') {
-      addEmbeddedSword(-radius * 0.38, -radius * 0.48, radius, 2.2);
-    }
+    addEmbeddedSword(-radius * 0.44, radius * 0.3, radius, 0.7);
+    addEmbeddedSword(radius * 0.38, -radius * 0.46, radius, -1.1);
+    addEmbeddedSword(-radius * 0.32, -radius * 0.52, radius, 2.2);
+    addEmbeddedSword(radius * 0.52, radius * 0.28, radius, 1.5);
+    addDeadTree(-radius * 0.68, -radius * 0.44, radius, 1.15, 0.7);
+    addDeadTree(radius * 0.7, -radius * 0.38, radius, 1.05, -1.1);
+    addDeadTree(-radius * 0.58, radius * 0.6, radius, 0.95, 2.2);
+    addDeadTree(radius * 0.56, radius * 0.62, radius, 1.0, -2.4);
 
-    // 5. Overhead circling crows in every outdoor/horror circle
-    const crowCount = style === 'hub' ? 4 : 9;
+    // 6. Overhead circling crows across expanded sky
+    const crowCount = style === 'hub' ? 7 : 14;
     for (let c = 0; c < crowCount; c++) {
       addCrow(
-        radius * (0.55 + (c % 4) * 0.18),
-        9.5 + (c % 3) * 3.2,
-        (c % 2 === 0 ? 1 : -1) * (0.28 + (c % 3) * 0.07),
+        radius * (0.48 + (c % 5) * 0.15),
+        11 + (c % 4) * 3.8,
+        (c % 2 === 0 ? 1 : -1) * (0.26 + (c % 3) * 0.06),
         (c / crowCount) * Math.PI * 2
       );
     }
@@ -1040,6 +1277,9 @@ export function buildArenaEnvironment(
     },
     get swayingBells() {
       return swayingBells;
+    },
+    get firePlumes() {
+      return firePlumes;
     },
     get trackingEye() {
       return trackingEye;

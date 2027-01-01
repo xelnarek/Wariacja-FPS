@@ -139,55 +139,63 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
 
 export function pickLocationEnemy(location: ArenaStyle, elapsed: number, roll: number): EnemyKind {
   if (elapsed < 16 && location !== 'city') {
-    if (location === 'port') return roll < 0.5 ? 'squid' : 'cultist';
-    return roll < 0.55 ? 'cultist' : roll < 0.85 ? 'hound' : 'arachnid';
+    if (location === 'port') return roll < 0.45 ? 'squid' : roll < 0.8 ? 'cultist' : 'gargoyle';
+    return roll < 0.48 ? 'cultist' : roll < 0.72 ? 'hound' : roll < 0.88 ? 'flagellant' : 'arachnid';
   }
   switch (location) {
     case 'port':
-      if (roll < 0.24) return 'squid';
-      if (roll < 0.44) return 'rlyeh';
-      if (roll < 0.6) return 'cultist';
-      if (roll < 0.72) return 'arachnid';
+      if (roll < 0.2) return 'squid';
+      if (roll < 0.36) return 'rlyeh';
+      if (roll < 0.5) return 'cultist';
+      if (roll < 0.62) return 'arachnid';
+      if (roll < 0.72) return 'gargoyle';
       if (roll < 0.82) return 'wraith';
-      if (roll < 0.91) return 'prophet';
-      if (roll < 0.96) return 'brute';
+      if (roll < 0.9) return 'prophet';
+      if (roll < 0.95) return 'brute';
       return 'mimic';
     case 'corridors':
-      if (roll < 0.22) return 'cultist';
-      if (roll < 0.38) return 'hound';
-      if (roll < 0.54) return 'wraith';
-      if (roll < 0.7) return 'ripper';
+      if (roll < 0.18) return 'cultist';
+      if (roll < 0.32) return 'hound';
+      if (roll < 0.46) return 'flagellant';
+      if (roll < 0.58) return 'wraith';
+      if (roll < 0.72) return 'ripper';
       if (roll < 0.84) return 'paladin';
-      if (roll < 0.94) return 'prophet';
+      if (roll < 0.93) return 'prophet';
       return 'mimic';
     case 'crypt':
-      if (roll < 0.2) return 'cultist';
-      if (roll < 0.36) return 'arachnid';
-      if (roll < 0.52) return 'wraith';
-      if (roll < 0.66) return 'paladin';
-      if (roll < 0.8) return 'brute';
-      if (roll < 0.92) return 'prophet';
+      if (roll < 0.16) return 'cultist';
+      if (roll < 0.28) return 'flagellant';
+      if (roll < 0.4) return 'arachnid';
+      if (roll < 0.52) return 'gargoyle';
+      if (roll < 0.64) return 'wraith';
+      if (roll < 0.76) return 'paladin';
+      if (roll < 0.86) return 'brute';
+      if (roll < 0.94) return 'prophet';
       return 'mimic';
     case 'city':
-      if (roll < 0.18) return 'rlyeh';
-      if (roll < 0.34) return 'paladin';
-      if (roll < 0.5) return 'brute';
-      if (roll < 0.66) return 'wraith';
-      if (roll < 0.8) return 'prophet';
-      if (roll < 0.92) return 'squid';
+      if (roll < 0.14) return 'rlyeh';
+      if (roll < 0.28) return 'gargoyle';
+      if (roll < 0.42) return 'flagellant';
+      if (roll < 0.54) return 'paladin';
+      if (roll < 0.66) return 'brute';
+      if (roll < 0.78) return 'wraith';
+      if (roll < 0.89) return 'prophet';
+      if (roll < 0.95) return 'squid';
       return 'mimic';
     case 'hub':
     case 'cathedral':
     default:
-      if (roll < 0.18) return 'cultist';
-      if (roll < 0.32) return 'hound';
-      if (roll < 0.44) return 'arachnid';
-      if (roll < 0.56) return 'wraith';
-      if (roll < 0.68) return 'squid';
-      if (roll < 0.78) return 'rlyeh';
-      if (roll < 0.86) return 'prophet';
-      if (roll < 0.92) return 'paladin';
-      if (roll < 0.96) return 'brute';
+      if (roll < 0.14) return 'cultist';
+      if (roll < 0.26) return 'hound';
+      if (roll < 0.38) return 'flagellant';
+      if (roll < 0.49) return 'gargoyle';
+      if (roll < 0.59) return 'arachnid';
+      if (roll < 0.68) return 'wraith';
+      if (roll < 0.76) return 'squid';
+      if (roll < 0.83) return 'rlyeh';
+      if (roll < 0.89) return 'prophet';
+      if (roll < 0.94) return 'paladin';
+      if (roll < 0.97) return 'brute';
       return 'mimic';
   }
 }

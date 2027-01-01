@@ -472,75 +472,68 @@ export default function App() {
         </>
       )}
 
-      {/* Title Screen — 3-tab gothic editorial deck leaving the live 3D Oracle unobstructed */}
+      {/* Title Screen — Gothic Darkest Dungeon altar deck leaving the live 3D arena unobstructed */}
       {phase === 'title' && (
-        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 safe-top safe-bottom safe-x sm:p-6">
+        <div
+          className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 safe-top safe-bottom safe-x sm:p-6"
+          style={{
+            background:
+              'radial-gradient(ellipse at 50% 42%, rgba(0,0,0,0) 32%, rgba(8,4,8,0.62) 100%)',
+          }}
+        >
           {/* Top bar */}
           <div className="flex items-start justify-between gap-3">
-            <div className="relative pl-3 sm:pl-4">
-              {/* Sculptural vertical brass spine bar */}
+            <div className="relative pl-4 sm:pl-5">
+              {/* Tarnished brass & dried-blood crest spine */}
               <div
                 className="pointer-events-none absolute bottom-1 left-0 top-0.5 w-[2px]"
                 style={{
-                  background: `linear-gradient(180deg, ${activeHeroMeta.accentHex} 0%, #d6a35c 55%, transparent 100%)`,
+                  background: `linear-gradient(180deg, #b52424 0%, #d49d4f 52%, transparent 100%)`,
                 }}
               />
-              <div className="flex items-center gap-2 text-[10px] font-semibold tracking-[0.34em] text-[#d6a35c] sm:text-[11px]">
-                <span className="inline-block h-[1px] w-4 bg-[#d6a35c]/70" />
-                <span>{t.subtitle}</span>
+              <div className="text-[10px] font-semibold tracking-[0.34em] text-[#d6a35c] sm:text-[11px]">
+                {t.subtitle}
               </div>
               <h1
-                className="font-display mt-1 text-4xl font-extrabold tracking-[0.16em] text-[#f7eedc] sm:text-6xl"
+                className="font-display mt-0.5 text-4xl font-extrabold tracking-[0.16em] text-[#f5e7ce] sm:text-6xl"
                 style={{
-                  textShadow: `0 4px 26px rgba(0,0,0,0.95), 0 0 28px ${activeHeroMeta.accentHex}2a`,
+                  textShadow:
+                    '0 6px 32px rgba(0,0,0,0.96), 0 0 38px rgba(178,42,32,0.34)',
                 }}
               >
                 EMBER ABYSS
               </h1>
-              {/* Sculptural hairline brass rule under title */}
+              {/* Sculpted hairline brass rule under title */}
               <div className="mt-1.5 flex items-center gap-2">
-                <div
-                  className="h-[1px] w-28 sm:w-44"
-                  style={{
-                    background: `linear-gradient(90deg, #e3a858 0%, ${activeHeroMeta.accentHex}88 60%, transparent 100%)`,
-                  }}
-                />
-                <span className="inline-block h-1.5 w-1.5 rotate-45 border border-[#e3a858] bg-[#1a1118]" />
-                <div className="h-[1px] w-12 bg-gradient-to-r from-[#e3a858]/60 to-transparent" />
+                <div className="h-[1px] w-32 bg-gradient-to-r from-[#d8a256] via-[#8c2320] to-transparent sm:w-52" />
+                <span className="inline-block h-1.5 w-1.5 rotate-45 border border-[#e3a858] bg-[#2a0f12]" />
+                <div className="h-[1px] w-14 bg-gradient-to-r from-[#d8a256]/65 to-transparent" />
               </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              {/* Clean unboxed metadata strip (no pill boxes!) */}
+              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium tracking-[0.1em] text-[#d8c7b0] [text-shadow:0_2px_8px_rgba(0,0,0,0.95)]">
+                <span className="text-[#f2dfc0]">{heroInfo.name}</span>
+                <span className="text-[#8a7560]" aria-hidden="true">·</span>
+                <span className="text-[#d99d50]">{t.modes[runConfig.mode].label}</span>
+                <span className="text-[#8a7560]" aria-hidden="true">·</span>
+                <span>{t.skins[save.armory.skin].name}</span>
+                <span className="text-[#8a7560]" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-[#f3ca75] tabular-nums">
+                  <Flame className="h-3.5 w-3.5 text-[#d96926]" />
+                  {save.essence.toLocaleString()} {t.essence}
+                </span>
+                <span className="text-[#8a7560]" aria-hidden="true">·</span>
+                <span className="tabular-nums text-[#ccb8a0]">
+                  {skillRankCount}/27 · {unlockedLoreCount}/{LORE_ORDER.length}
+                </span>
                 {save.bestTime > 0 && (
-                  <div className="inline-flex items-center gap-2 border border-[#c9964e]/45 bg-[#0c0910]/90 px-3 py-1 text-xs tracking-[0.16em] text-[#e8c68e] tabular-nums shadow-[0_2px_12px_rgba(0,0,0,0.65)]">
-                    <Trophy className="h-3.5 w-3.5 text-[#ffd166]" />
-                    {formatTime(save.bestTime)} · {save.bestScore.toLocaleString()} {t.score}
-                  </div>
+                  <>
+                    <span className="text-[#8a7560]" aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 text-[#e8c68e] tabular-nums">
+                      <Trophy className="h-3.5 w-3.5 text-[#e3a858]" />
+                      {formatTime(save.bestTime)} / {save.bestScore.toLocaleString()}
+                    </span>
+                  </>
                 )}
-                <div
-                  className="inline-flex items-center gap-2 border bg-[#0c0910]/90 px-3 py-1 text-[11px] font-semibold tracking-[0.12em] text-[#e6d6bc] shadow-[0_2px_12px_rgba(0,0,0,0.65)]"
-                  style={{ borderColor: `${activeHeroMeta.accentHex}80` }}
-                >
-                  <span
-                    className="h-2 w-2 rotate-45"
-                    style={{ backgroundColor: activeHeroMeta.accentHex }}
-                  />
-                  <span>{heroInfo.name}</span>
-                  <span className="text-[#8e8074]">·</span>
-                  <span className="text-[#d6a35c]">{t.modes[runConfig.mode].label}</span>
-                  <span className="text-[#8e8074]">·</span>
-                  <span>{t.skins[save.armory.skin].name}</span>
-                </div>
-                <div className="inline-flex items-center gap-2 border border-[#ffd268]/45 bg-[#1b140c]/90 px-3 py-1 text-[11px] font-semibold tracking-[0.12em] text-[#ffe196] tabular-nums shadow-[0_2px_12px_rgba(0,0,0,0.65)]">
-                  <Flame className="h-3.5 w-3.5 text-[#ff8b4a]" />
-                  <span>
-                    {save.essence.toLocaleString()} {t.essence}
-                  </span>
-                  <span className="text-[#8e8074]">·</span>
-                  <span className="text-[#d6c8b6]">{skillRankCount}/27</span>
-                  <span className="text-[#8e8074]">·</span>
-                  <span className="text-[#e8c68e]">
-                    {unlockedLoreCount}/{LORE_ORDER.length}
-                  </span>
-                </div>
               </div>
             </div>
 
@@ -558,7 +551,7 @@ export default function App() {
                   updateSettings({ controlMode: nextMode });
                   engineRef.current?.setControlMode(nextMode);
                 }}
-                className="pointer-events-auto cursor-pointer border border-[#c9964e]/45 bg-[#0c0910]/88 px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#e6d6bc] transition-colors hover:border-[#e3a858] hover:text-white"
+                className="pointer-events-auto cursor-pointer border border-[#b58746]/50 bg-[#0d080c]/90 px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#e6d5bc] transition-colors hover:border-[#e6b364] hover:text-white"
               >
                 {save.settings.controlMode === 'pc'
                   ? 'PC'
@@ -566,9 +559,7 @@ export default function App() {
                     ? save.settings.lang === 'pl'
                       ? 'TELEFON'
                       : 'TOUCH'
-                    : save.settings.lang === 'pl'
-                      ? 'AUTO'
-                      : 'AUTO'}
+                    : 'AUTO'}
               </button>
               <PWAInstallButton lang={save.settings.lang} />
               <button
@@ -577,17 +568,23 @@ export default function App() {
                   playClick();
                   updateSettings({ lang: save.settings.lang === 'pl' ? 'en' : 'pl' });
                 }}
-                className="pointer-events-auto cursor-pointer border border-[#c9964e]/45 bg-[#0c0910]/88 px-3 py-1.5 text-xs font-semibold tracking-[0.18em] text-[#e6d6bc] transition-colors hover:border-[#e3a858] hover:text-white"
+                className="pointer-events-auto cursor-pointer border border-[#b58746]/50 bg-[#0d080c]/90 px-3 py-1.5 text-xs font-semibold tracking-[0.18em] text-[#e6d5bc] transition-colors hover:border-[#e6b364] hover:text-white"
               >
                 {save.settings.lang.toUpperCase()}
               </button>
             </div>
           </div>
 
-          {/* Bottom 3-tab editorial action dock */}
-          <div className="ember-scroll pointer-events-auto mx-auto flex max-h-[58vh] w-[min(980px,100%)] flex-col gap-3 overflow-y-auto border border-[#c9964e]/48 bg-[#0b0810]/92 p-3.5 shadow-2xl sm:max-h-none sm:p-4">
+          {/* Bottom Gothic Altar Dock — obsidian & antique brass framing */}
+          <div className="ember-scroll pointer-events-auto relative mx-auto flex max-h-[58dvh] w-[min(1000px,100%)] flex-col gap-3 overflow-y-auto border border-[#b58746]/55 bg-[#0c070b]/93 p-3.5 shadow-[0_-12px_48px_rgba(0,0,0,0.85)] sm:max-h-none sm:p-4">
+            {/* Brass corner filigree */}
+            <span className="pointer-events-none absolute left-1 top-1 h-2.5 w-2.5 border-l border-t border-[#e8bc74]/75" />
+            <span className="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 border-r border-t border-[#e8bc74]/75" />
+            <span className="pointer-events-none absolute bottom-1 left-1 h-2.5 w-2.5 border-b border-l border-[#e8bc74]/75" />
+            <span className="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 border-b border-r border-[#e8bc74]/75" />
+
             {/* Tab strip + persistent CTA */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9964e]/25 pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#b58746]/30 pb-2.5">
               <div className="flex flex-wrap gap-1.5">
                 {(
                   [
@@ -603,13 +600,13 @@ export default function App() {
                       playClick();
                       setMenuTab(id);
                     }}
-                    className={`flex cursor-pointer items-center gap-1.5 border px-3 py-1.5 text-[11px] font-bold tracking-[0.15em] transition-colors ${
+                    className={`flex cursor-pointer items-center gap-1.5 border px-3.5 py-1.5 text-[11px] font-bold tracking-[0.15em] transition-colors ${
                       menuTab === id
-                        ? 'border-[#e3a858] bg-[#2a1a12] text-[#f7ebd8]'
-                        : 'border-[#c9964e]/22 bg-[#130e19] text-[#b4a593] hover:text-white'
+                        ? 'border-[#e3a858] bg-[#2a1513] text-[#faeede] shadow-[inset_0_-2px_0_#d98b32]'
+                        : 'border-[#b58746]/25 bg-[#150e13] text-[#bba892] hover:border-[#b58746]/55 hover:text-[#f5e7ce]'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 text-[#e3a858]" />
+                    <Icon className="h-3.5 w-3.5 text-[#d99d50]" />
                     {label}
                   </button>
                 ))}
@@ -620,25 +617,25 @@ export default function App() {
                   <button
                     type="button"
                     onClick={resumeSavedTrial}
-                    className="font-display flex cursor-pointer items-center justify-center gap-2 border border-[#46efff]/75 bg-[#0e2d35] px-4 py-2 text-xs font-bold tracking-[0.14em] text-[#c8fdff] transition-colors hover:bg-[#164550]"
+                    className="font-display flex cursor-pointer items-center justify-center gap-2 border border-[#c9964e]/75 bg-[#241612] px-4 py-2 text-xs font-bold tracking-[0.14em] text-[#f4d8a6] transition-colors hover:bg-[#38211a]"
                   >
-                    <Play className="h-3.5 w-3.5 fill-current" />
+                    <Play className="h-3.5 w-3.5 fill-current text-[#e89d42]" />
                     {t.resumeRun} · {t.wave} {midRunSave.wave} ({midRunSave.hp} HP)
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={startTraining}
-                  className="font-display flex cursor-pointer items-center justify-center gap-1.5 border border-[#46efff]/55 bg-[#0e2630] px-3.5 py-2 text-xs font-bold tracking-[0.14em] text-[#b4f7ff] transition-colors hover:bg-[#163a47]"
+                  className="font-display flex cursor-pointer items-center justify-center gap-1.5 border border-[#a37d4a]/55 bg-[#1a1114] px-3.5 py-2 text-xs font-bold tracking-[0.14em] text-[#e0ccb0] transition-colors hover:border-[#e3a858] hover:bg-[#2a1a16] hover:text-white"
                 >
-                  <Swords className="h-3.5 w-3.5" />
+                  <Swords className="h-3.5 w-3.5 text-[#d48b3b]" />
                   {t.trainingBtn}
                 </button>
                 <button
                   type="button"
                   data-start="true"
                   onClick={startTrial}
-                  className="font-display flex cursor-pointer items-center justify-center gap-2 border border-[#f0b464] bg-[#8f3018] px-6 py-2 text-sm font-bold tracking-[0.18em] text-[#fff4e4] transition-colors hover:bg-[#b53e1e]"
+                  className="font-display flex cursor-pointer items-center justify-center gap-2 border border-[#f0b464] bg-gradient-to-b from-[#9e261b] to-[#631312] px-7 py-2 text-sm font-bold tracking-[0.2em] text-[#fff2de] shadow-[0_0_24px_rgba(180,44,28,0.45)] transition-colors hover:from-[#ba2f22] hover:to-[#7a1917]"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   {t.start}
