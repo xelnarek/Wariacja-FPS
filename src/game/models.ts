@@ -34,6 +34,7 @@ export interface EnemyMeshBundle {
     ring?: THREE.Object3D;
     crown?: THREE.Object3D;
     jaw?: THREE.Object3D;
+    mandibles?: THREE.Object3D[];
     tentacles?: THREE.Object3D[];
     legs?: THREE.Object3D[];
     petals?: THREE.Object3D[];

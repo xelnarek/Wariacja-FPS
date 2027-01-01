@@ -110,6 +110,7 @@ export function makeSpine(parent: THREE.Group, chitin: THREE.Material, ivory: TH
 }
 
 export interface CentipedeAssetRig {
+  mandibles: THREE.Object3D[];
   bodyMat: THREE.MeshStandardMaterial;
   weakMat: THREE.MeshStandardMaterial;
   weakPoint: THREE.Object3D;
@@ -172,6 +173,19 @@ export function attachCentipedeAsset(parent: THREE.Group, model: THREE.Group, al
     parent.updateWorldMatrix(true,true);
   }
 
+  const mandibles:THREE.Object3D[]=[];
+  for(const side of [-1,1]){
+    const mandible=model.getObjectByName('Head_Mandible_'+side);
+    const fang=model.getObjectByName('Head_Fang_'+side);
+    if(!mandible?.parent||!fang)continue;
+    const hinge=new THREE.Group();hinge.name='RuntimeMandibleHinge_'+side;
+    hinge.position.set(side*.28,.38,-.38);
+    mandible.parent.add(hinge);
+    parent.updateWorldMatrix(true,true);
+    hinge.attach(mandible);hinge.attach(fang);
+    mandibles.push(hinge);
+  }
+
   const worldPosition = new THREE.Vector3();
   const localPosition = new THREE.Vector3();
   const headPosition = new THREE.Vector3();
@@ -218,5 +232,5 @@ export function attachCentipedeAsset(parent: THREE.Group, model: THREE.Group, al
     }
   };
 
-  return { bodyMat, weakMat, weakPoint, update };
+  return { bodyMat, weakMat, weakPoint, update, mandibles };
 }
