@@ -621,6 +621,16 @@ export function HudOverlay({
 
       {/* Center Reticle + hitmarker + Portal / Secret prompts */}
       <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+        {hud.bellTrace && !hud.centipedeWarning && (
+          <div className="pointer-events-none absolute bottom-12 left-1/2 flex w-max -translate-x-1/2 items-center gap-2 border-y border-current/40 bg-black/70 px-3 py-1 text-[11px] font-bold tracking-wider tabular-nums"
+            style={{color:hud.journey.vow==='bind' ? '#ffd893' : '#9df2e3'}}>
+            <span className="font-display text-sm">XIII</span>
+            <span>{hud.bellTrace.lantern ? (lang==='pl'?'WRÓĆ PO ŚWIATŁO':'CLAIM THE LIGHT') :
+              (lang==='pl'?'ŚLAD IWA':'IVO’S TRAIL') + ' · ' + hud.bellTrace.hits}</span>
+            {hud.bellTrace.range > 1 && <><span style={{transform:'rotate('+hud.bellTrace.bearing+'rad)'}}>↑</span>{hud.bellTrace.range} m</>}
+            <span>{hud.bellTrace.seconds} s</span>
+          </div>
+        )}
         {hud.centipedeWarning && <div className="pointer-events-none absolute bottom-12 left-1/2 w-max max-w-[80vw] -translate-x-1/2 border border-[#ff6935]/80 bg-[#160c0a]/95 px-3 py-1 text-center text-xs font-bold tracking-wider text-[#ffbc87]">{lang === 'pl' ? 'SZARŻA · UNIK W BOK' : 'CHARGE · DODGE SIDEWAYS'}</div>}
         {hud.threatDirs.map((ang, idx) => (
           <div

@@ -198,6 +198,9 @@ interface CopyDict {
   brazierLit: string;
   brazierBlast: string;
   narratorLines: {
+    afterimage: string;
+    undertow: string;
+    lantern: string;
     city: string;
     rest: string;
     home: string;
@@ -823,6 +826,7 @@ export const COPY: Record<Lang, CopyDict> = {
       ['LPM', 'Atak główny (unikalny dla każdej z 8 broni)'],
       ['PPM / E', 'Alternatywny strzał broni (ciężki atak / wir / czarna dziura)'],
       ['R', 'Przeładowanie broni'],
+      ['XIII', 'Widmo odtwarza wstecz 5 s ruchu. Przecina pociski i uderza raz w każdy cel. Węzeł daje 2 obole za trafiony cel. Po przecięciu sznura wróć po światło w ciągu 6 s, by zyskać osłonę i 12 poczytalności.'],
       ['AUTO ×12', 'Co 12 zabójstw Dzwon odpiera pociski, broń uwalnia moc, a po niej uderza fala. Przez 4 s automatycznie dobijasz jednego rannego wroga przed sobą.'],
       ['Shift', 'Unik (Perfekcyjny Unik = slow-mo + auto-reload)'],
       ['Spacja', 'Skok'],
@@ -846,6 +850,9 @@ export const COPY: Record<Lang, CopyDict> = {
     brazierLit: 'KANDELABR ZAPALONY',
     brazierBlast: 'WYBUCH SADZY',
     narratorLines: {
+      afterimage: 'Słyszysz trzynaste uderzenie? To moje kroki, w twoich śladach.',
+      undertow: 'Idź dalej. Ja zabiorę tych, którzy idą za tobą.',
+      lantern: 'Zostawiłem ci światło. Wróć po nie.',
       city: 'Sześć kręgów. Jeden grób. I twoja dłoń na sznurze.',
       rest: 'Iwo wreszcie śpi. Na brzegu dziewczynka woła matkę.',
       home: 'O świcie morze oddało nam dzieci. Dzwonnik został na straży.',
@@ -1412,6 +1419,7 @@ export const COPY: Record<Lang, CopyDict> = {
       ['LMB', 'Primary fire (unique per weapon)'],
       ['RMB / E', 'Weapon Alt-Fire (fan / cleave / black hole)'],
       ['R', 'Reload weapon'],
+      ['XIII', 'Your ghost retraces the last 5 s, intercepting shots and striking each foe once. Tie the knot for 2 obols per target. Cut the rope and return to the light within 6 s for a ward and 12 sanity.'],
       ['AUTO ×12', 'Every 12 kills, the Bell deflects shots, your weapon casts its special, then a shockwave erupts. For 4 s you automatically finish one wounded foe in front of you.'],
       ['Shift', 'Dodge (Perfect Dodge = slow-mo + auto-reload)'],
       ['Space', 'Jump'],
@@ -1435,6 +1443,9 @@ export const COPY: Record<Lang, CopyDict> = {
     brazierLit: 'BRAZIER LIT',
     brazierBlast: 'SOOT DETONATION',
     narratorLines: {
+      afterimage: 'Hear the thirteenth toll? My footsteps in your tracks.',
+      undertow: 'Keep going. I will take those who follow.',
+      lantern: 'I left a light for you. Come back for it.',
       city: 'Six circles. One grave. And your hand on the rope.',
       rest: 'Ivo sleeps at last. On the shore, a girl calls for her mother.',
       home: 'At dawn the sea returned our children. The bell ringer kept watch.',

@@ -1,3 +1,4 @@
+import { BellEcho, echoStage, forgetEcho, recordFootsteps, summonEcho } from './bellEcho';
 import {animateEnemyVisuals} from './enemyAnimation';
 import {attachHoundAsset,loadHoundAsset,loadHoundHighTemplate,warmHoundAsset,type HoundVisualRig} from './houndAsset';
 import {houndHighBudget,selectHoundDetail} from './houndBudget';
@@ -444,6 +445,8 @@ export class EmberEngine {
   private deathReason: 'hp' | 'fall' | 'retire' = 'hp';
   private rng = new SeededRandom(Date.now());
   private gate: PortalGate;
+  private bellEcho: BellEcho;
+  private echoMemory = forgetEcho();
   private currentSeed = 0;
   private runId = '';
   private checkpointAt = 0;
@@ -823,6 +826,7 @@ export class EmberEngine {
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
+    this.bellEcho = new BellEcho(this.scene);
 
     this.camera = new THREE.PerspectiveCamera(this.settings.fov, w / h, 0.12, 280);
     this.scene.add(this.camera);
@@ -1699,6 +1703,66 @@ export class EmberEngine {
     this.emitHud();
   }
 
+  private blockedByCover(origin: THREE.Vector3, target: THREE.Vector3, height: number) {
+    for (const col of this.arena.colliders) {
+      if (segmentVsArenaCollider(origin.x, origin.y + 1, origin.z,
+          target.x, target.y + height, target.z, 0, col)) return true;
+    }
+    return false;
+  }
+
+  private updateBellEcho(dt: number) {
+    const walk = this.echoMemory.walk;
+    if (!walk) return;
+    const previous = echoStage(walk);
+    walk.time += dt;
+    const stage = echoStage(walk);
+    if (stage === 'ended') this.echoMemory.walk = null;
+    this.bellEcho.update(this.echoMemory.walk, this.playerPos, this.settings.reduceMotion);
+    if (stage === 'pending' || stage === 'ended') return;
+    const {position, color} = this.bellEcho;
+    if (stage === 'lantern') {
+      if (previous !== stage) {
+        this.audio.playBell(.23, 329.6);
+        this.sayNarrator('lantern', 2, 'cyan');
+      }
+      if (this.playerPos.distanceToSquared(position) <= 1.8 ** 2 && !this.blockedByCover(position, this.playerPos, 1)) {
+        this.echoMemory.walk = null;
+        this.bellEcho.root.visible = false;
+        this.ward = Math.min(5, this.ward + 1);
+        this.sanity = Math.min(100, this.sanity + 12);
+        this.spawnShockwave(position, color, 5, .45);
+        this.audio.playRelic();
+      }
+      return;
+    }
+    const bound = walk.vow === 'bind';
+    if (previous !== stage) {
+      this.audio.playBell(.38, 82.4);
+      this.spawnShockwave(position, color, 4.2, .5);
+      if (this.altCasts % 3 === 1) this.sayNarrator(bound ? 'undertow' : 'afterimage', 1, bound ? 'gold' : 'cyan');
+    }
+    // Never call a hit handler from inside the projectile integration loop.
+    for (let i=this.projectiles.length-1;i>=0;i--) {
+      const shot = this.projectiles[i];
+      if (shot.fromPlayer || shot.pos.distanceToSquared(position) > 10 || this.blockedByCover(position, shot.pos, 0)) continue;
+      this.spawnSparks(shot.pos, color, 5);
+      this.removeProjectile(i);
+    }
+    for (let i=this.enemies.length-1;i>=0;i--) {
+      const e = this.enemies[i];
+      if (position.distanceToSquared(e.pos) > (3.4 + e.radius) ** 2 || walk.touched.includes(e.id)) continue;
+      const height = ENEMY_INFO[e.kind].flying ? 0 : 1;
+      if (this.blockedByCover(position, e.pos, height)) continue;
+      walk.touched.push(e.id);
+      if (bound) { this.obols += 2; this.obolsEarned += 2; }
+      if (!ENEMY_INFO[e.kind].isBoss) e.slowTimer = Math.max(e.slowTimer, 2);
+      this.spawnLightningArc(position.clone().setY(1.2), e.pos.clone().addScaledVector(_up,height), color, .18);
+      this.damageEnemy(i, (bound ? 9 : 5) * this.bonusDmgMult, false, false);
+      if (this.phase !== 'playing') return;
+    }
+  }
+
   private resetChain(): void {
     this.pendingSpecial = this.echoWeapon = null;
     this.executionWindow = this.echoDelay = 0;
@@ -1721,11 +1785,12 @@ export class EmberEngine {
       this.pendingSpecial = this.killstreakCount >= this.killstreakTarget ? this.focusMode : null;
       this.echoWeapon = mode;
       this.echoDelay = 0.65;
+      summonEcho(this.echoMemory, this.playerPos, this.journey.vow);
       this.executionWindow = 4;
       this.ringBell();
       if (this.specialization === 'echo') this.activateTalent(this.runConfig.hero, true);
       this.releaseWeaponSpecial(mode);
-      this.sayNarrator(this.altCasts % 2 ? 'nova' : 'dualAlt', 1, 'gold');
+      if (this.altCasts % 3 !== 1) this.sayNarrator(this.altCasts % 2 ? 'nova' : 'dualAlt', 1, 'gold');
     }
 
     if (this.phase !== 'playing') return;
@@ -3476,6 +3541,7 @@ export class EmberEngine {
   captureCheckpoint() {
     return {
       state: this.checkpointState(),
+      echoMemory: structuredClone(this.echoMemory),
       phase: this.phase,
       playerPos: this.playerPos.toArray(),
       playerVel: this.playerVel.toArray(),
@@ -3509,6 +3575,8 @@ export class EmberEngine {
       if (Object.hasOwn(c.state, key)) Object.assign(state, { [key]: c.state[key] });
     }
     Object.assign(this, state);
+    this.echoMemory = c.echoMemory ? structuredClone(c.echoMemory) : forgetEcho();
+    this.bellEcho.update(this.echoMemory.walk, this.playerPos, this.settings.reduceMotion);
     this.talentActivations=creditNaturalTalent(Number(c.state.talentActivations??0),false);
     // Legacy grounded checkpoints may store a height from the old uneven disc.
     if(this.grounded) {this.playerPos.y=0;this.playerVel.y=0;}
@@ -3796,6 +3864,8 @@ export class EmberEngine {
   }
 
   private clearEntities(): void {
+    this.echoMemory = forgetEcho();
+    this.bellEcho.root.visible = false;
     for (const e of this.enemies) {
       this.scene.remove(e.bundle.group, e.bundle.shadow);
       if (e.bundle.telegraphRing) this.scene.remove(e.bundle.telegraphRing);
@@ -4615,7 +4685,10 @@ export class EmberEngine {
     this.updateSanityAndLantern(dt);
     this.updateWeaponDrops(dt);
     this.updateCataclysmDrops(dt);
+    recordFootsteps(this.echoMemory, dt, this.playerPos);
     this.advanceChain(dt);
+    if (this.phase !== 'playing') return;
+    this.updateBellEcho(dt);
     if (this.phase !== 'playing') return;
     this.updateSpawnDirector(dt);
     if (this.phase !== 'playing') return;
@@ -4852,7 +4925,7 @@ export class EmberEngine {
       const dx = e.pos.x - this.playerPos.x;
       const dz = e.pos.z - this.playerPos.z;
       const dist = Math.hypot(dx, dz);
-      if (dist > 9.5 || dist < 0.01) continue;
+      if (dist > 9.5 || dist < 0.01 || this.blockedByCover(this.playerPos, e.pos, info.flying ? 0 : 1)) continue;
       const dot = (dx * fwdX + dz * fwdZ) / dist;
       if (dot < 0.68) continue;
       const score = dot * 10 - dist * 0.45;
@@ -7019,23 +7092,22 @@ export class EmberEngine {
       p.trailAnchor.lerp(p.prevPos, 1 - Math.exp(-projDt / tailTime));
 
       // Swept segment-vs-cylinder/oriented-box collision against solid arena cover obstacles (zero frame tunneling)
-      let hitCover = false;
-      const cols = this.arena.colliders;
-      for (let ci = 0; ci < cols.length; ci++) {
-        if (segmentVsArenaCollider(p.prevPos.x, p.prevPos.y, p.prevPos.z, p.pos.x, p.pos.y, p.pos.z, p.radius, cols[ci])) {
-          _vecA.set(_segHit.x, _segHit.y, _segHit.z);
-          if (p.splashRadius > 0) {
-            this.spawnProjectileBlast(_vecA,p);
-          } else {
-            if(p.fromPlayer && p.weaponKind) this.spawnWeaponSurfaceFX(_vecA,p);
-            else {this.spawnSparks(_vecA, p.color, 9, 1.1);this.spawnFireWisps(_vecA, p.color, 2, 0.42);this.pulseImpactLight(_vecA, p.color, 3.8, 13, 28);}
-            if (p.fromPlayer) this.audio.playRicochet(false);
-          }
-          hitCover = true;
-          break;
-        }
+      let nearest = Infinity;
+      for (const col of this.arena.colliders) {
+        const a = p.prevPos, b = p.pos;
+        if (!segmentVsArenaCollider(a.x,a.y,a.z,b.x,b.y,b.z,p.radius,col)) continue;
+        const d2 = (_segHit.x-a.x)**2 + (_segHit.y-a.y)**2 + (_segHit.z-a.z)**2;
+        if (d2 >= nearest) continue;
+        nearest = d2;
+        _vecA.set(_segHit.x,_segHit.y,_segHit.z);
       }
-      if (hitCover) {
+      if (nearest !== Infinity) {
+        if (p.splashRadius > 0) this.spawnProjectileBlast(_vecA,p);
+        else {
+          if(p.fromPlayer && p.weaponKind) this.spawnWeaponSurfaceFX(_vecA,p);
+          else {this.spawnSparks(_vecA, p.color, 9, 1.1);this.spawnFireWisps(_vecA, p.color, 2, 0.42);this.pulseImpactLight(_vecA, p.color, 3.8, 13, 28);}
+          if (p.fromPlayer) this.audio.playRicochet(false);
+        }
         this.removeProjectile(i);
         continue;
       }
@@ -8629,6 +8701,13 @@ export class EmberEngine {
       circleStage: this.circleStage,
       circleNodes: [...this.circleNodes],
       journey: this.journey,
+      bellTrace: this.echoMemory.walk && this.bellEcho.root.visible ? {
+        lantern: echoStage(this.echoMemory.walk) === 'lantern',
+        seconds: Math.max(0, Math.ceil((this.echoMemory.walk.time < 4 ? 4 : 10) - this.echoMemory.walk.time)),
+        hits: this.echoMemory.walk.touched.length,
+        bearing: this.yaw + Math.atan2(this.bellEcho.position.x - this.playerPos.x, this.playerPos.z - this.bellEcho.position.z),
+        range: Math.round(this.bellEcho.position.distanceTo(this.playerPos)),
+      } : null,
       gateRemaining: Math.max(0, 12 + this.circleStage * 2 - this.stageKills),
       portalActive: this.portalActive,
       nearPortal: this.nearPortal,
@@ -8818,6 +8897,7 @@ export class EmberEngine {
     this.scene.remove(this.execRing);
     this.execRing.geometry.dispose();
     (this.execRing.material as THREE.Material).dispose();
+    this.bellEcho.dispose();
     this.gate.dispose();
     releaseTree(this.scene);
     this.tex.dispose();

@@ -12,6 +12,10 @@ Przy pierwszym wyborze daru od poziomu 2 karta określa także specjalizację kl
 
 Polskie kwestie narratora wygenerowano w AI Voice Generator. Głośność głosu można regulować osobno. Po zbudowaniu gry polecenie `python3 scripts/portable.py` tworzy paczkę do gry lokalnej w katalogu `portable`.
 
+### Trzynaste uderzenie
+
+Po dwunastym zabójstwie Iwo wraca po twoich śladach z ostatnich pięciu sekund. Jego widmo przez cztery sekundy przechwytuje wrogie pociski i uderza w każdego napotkanego wroga najwyżej raz. Zawiąż węzeł, by zwiększyć obrażenia i zyskać dwa obole od trafionego celu. Jeśli przetniesz sznur, Iwo zostawi światło. Wróć po nie w ciągu sześciu sekund, by odzyskać 12 punktów poczytalności i zyskać osłonę.
+
 ## Broń i walka
 
 Zaczynasz z bronią swojej klasy. Co 40 zabójstw albo po 90 sekundach walki wypada losowa broń. Oba liczniki zerują się przy zrzucie. Zabicie bossa zwiększa szansę na rzadką broń przy kolejnym zrzucie. Pakt Cienia zapewnia osobną zdobycz przy wejściu do obszaru walki.

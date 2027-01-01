@@ -235,28 +235,33 @@ export function segmentVsArenaCollider(
     return true;
   }
 
-  const segXzLenSq = segDx * segDx + segDz * segDz;
-  let t = 0;
-  if (segXzLenSq > 1e-8) {
-    t = ((col.x - ax) * segDx + (col.z - az) * segDz) / segXzLenSq;
-    if (t < 0) t = 0;
-    else if (t > 1) t = 1;
-  }
-  const hitY = ay + segDy * t;
-  if (hitY > yMax || hitY < yMin) {
-    _segHit.hit = false;
-    return false;
-  }
-  const cdx = ax + segDx * t - col.x;
-  const cdz = az + segDz * t - col.z;
-  const hitR = col.r + rPad;
-  if (cdx * cdx + cdz * cdz <= hitR * hitR) {
-    _segHit.hit = true;
-    _segHit.x = ax + segDx * t;
-    _segHit.y = hitY;
-    _segHit.z = az + segDz * t;
-    return true;
-  }
+  // Intersect the interval inside the horizontal disc with the vertical
+  // slab. Closest horizontal approach can lie above a cap that was crossed.
+  const dx = ax - col.x, dz = az - col.z;
+  const r = col.r + rPad;
+  const aa = segDx * segDx + segDz * segDz;
+  const bb = dx * segDx + dz * segDz;
+  const cc = dx * dx + dz * dz - r * r;
+  let enter = 0, leave = 1;
   _segHit.hit = false;
-  return false;
+  if (aa < 1e-12) {
+    if (cc > 0) return false;
+  } else {
+    const disc = bb * bb - aa * cc;
+    if (disc < 0) return false;
+    const root = Math.sqrt(disc);
+    enter = Math.max(enter, (-bb - root) / aa);
+    leave = Math.min(leave, (-bb + root) / aa);
+  }
+  if (Math.abs(segDy) > 1e-10) {
+    const a = (yMin - ay) / segDy, b = (yMax - ay) / segDy;
+    enter = Math.max(enter, Math.min(a,b));
+    leave = Math.min(leave, Math.max(a,b));
+  }
+  if (enter > leave) return false;
+  _segHit.hit = true;
+  _segHit.x = ax + segDx * enter;
+  _segHit.y = ay + segDy * enter;
+  _segHit.z = az + segDz * enter;
+  return true;
 }

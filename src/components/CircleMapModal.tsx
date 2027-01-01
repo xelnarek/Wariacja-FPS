@@ -49,6 +49,9 @@ export function CircleMapModal({hud,lang,onSelectNode,onVow,onFinish,onClose}: P
                 <span className="flex items-center gap-2 font-bold text-[#ffd893]"><Icon size={18}/>{bind ? (pl ? 'Zawiąż trzynasty węzeł' : 'Tie the thirteenth knot') : (pl ? 'Przetnij sznur' : 'Cut the rope')}</span>
                 <span className="text-sm">{t.narratorLines[key]}</span>
                 {!finished && <span className="mt-auto text-xs text-[#e7c492]">{pl ? 'Każda kolejna arena' : 'Each new arena'} · {bind ? (pl ? '+20 oboli, −8 poczytalności' : '+20 obols, −8 sanity') : (pl ? '+1 osłona, maks. 3' : '+1 ward, max. 3')}</span>}
+                {!finished && <span className="text-xs text-[#b8e3da]">XIII · {bind
+                  ? (pl ? 'Widmo uderza mocniej i daje 2 obole za każdy trafiony cel.' : 'The ghost hits harder and earns 2 obols per target.')
+                  : (pl ? 'Wróć po światło w ciągu 6 s, by zyskać osłonę i 12 poczytalności.' : 'Reach the light within 6 s for a ward and 12 sanity.')}</span>}
               </button>;
             })}
           </div>

@@ -1123,6 +1123,7 @@ export interface HudSnapshot {
   circleNodes: CircleNode[];
   journey: BellJourney;
   gateRemaining: number;
+  bellTrace: {lantern:boolean; seconds:number; hits:number; bearing:number; range:number} | null;
   portalActive: boolean;
   nearPortal: boolean;
   secretFound: boolean;
