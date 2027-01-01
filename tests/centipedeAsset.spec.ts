@@ -11,20 +11,43 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
   await page.goto('http://127.0.0.1:4263/', { waitUntil: 'domcontentloaded' });
   const result = await page.evaluate(async () => {
     const { loadCentipedeAsset } = await import('/src/game/centipedeAsset.ts');
+    const { attachCentipedeAsset } = await import('/src/game/centipede.ts');
+    const THREE = await import('three/webgpu');
     const model = await loadCentipedeAsset();
     const names: string[] = [];
     let meshCount = 0;
+    let eyeWorldZ = 0;
+    const eye = model.getObjectByName('WEAKPOINT_EYE');
+    eye?.getWorldPosition(new THREE.Vector3());
+    if (eye) {
+      const eyeWorld = new THREE.Vector3();
+      eye.getWorldPosition(eyeWorld);
+      eyeWorldZ = eyeWorld.z;
+    }
+    const parent = new THREE.Group();
+    const rig = attachCentipedeAsset(parent, model);
+    if (!rig) throw new Error('Blender centipede pivots/materials were not accepted by the runtime adapter.');
+    const spine = Array.from({ length: 9 }, (_, i) => ({ x: 0, y: 0, z: -0.68 * (i + 1) }));
+    rig.update(spine, 0.5);
     model.traverse((object) => {
       names.push(object.name);
       if ((object as { isMesh?: boolean }).isMesh) meshCount++;
     });
     return {
       anchors: names.filter((name) => name.startsWith('RUNTIME_SEGMENT_ANCHOR_')).length,
+      visibleAnchors: names.filter((name) => name.startsWith('RUNTIME_SEGMENT_ANCHOR_') && objectVisible(model, name)).length,
       segmentMeshes: names.filter((name) => name.startsWith('SEGMENT_') && name.endsWith('_RUNTIME_MESH')).length,
       weakPoint: names.includes('WEAKPOINT_EYE'),
       head: names.includes('Head_Skull'),
+      eyeWorldZ,
       meshCount,
+      bodyMat: Boolean(rig.bodyMat),
+      weakMat: Boolean(rig.weakMat),
     };
+
+    function objectVisible(root: import('three').Object3D, name: string) {
+      return Boolean(root.getObjectByName(name)?.visible);
+    }
   });
 
   expect(result.anchors).toBe(9);
