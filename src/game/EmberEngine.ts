@@ -1,6 +1,7 @@
 import { TALENTS } from './heroTalents';
 import { FlightVisuals } from './flight';
-import { followHead, hitsSpine, type Spine } from './centipede';
+import { attachCentipedeAsset, followHead, hitsSpine, type Spine } from './centipede';
+import { loadCentipedeAsset } from './centipedeAsset';
 import { PortalGate } from './gate';
 import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
 import { releaseTree } from './sceneResources';
@@ -3468,7 +3469,9 @@ export class EmberEngine {
       bundle.parts.orbitEyes?.forEach((eye, i) => { eye.visible = e.eyeState?.[i] ?? true; });
       this.scene.add(bundle.group, bundle.shadow);
       if (bundle.telegraphRing) this.scene.add(bundle.telegraphRing);
-      this.enemies.push({...e, bundle, pos: vector(pos), chargeDir: vector(chargeDir)});
+      const restoredEnemy = {...e, bundle, pos: vector(pos), chargeDir: vector(chargeDir)};
+      this.enemies.push(restoredEnemy);
+      if (restoredEnemy.kind === 'centipede') this.activateCentipedeAsset(restoredEnemy.id);
     }
     for (const {pos, vel, hitIds, ...p} of c.projectiles) {
       const speed = vector(vel).length();
@@ -5794,8 +5797,9 @@ export class EmberEngine {
     const bloodMoonHp = this.activeEvent?.id === 'bloodMoon' ? 1.15 : 1.0;
     const maxHp = Math.max(1, info.hp * diffMod.enemyHp * madnessHp * bloodMoonHp);
 
+    const enemyId = this.nextEnemyId++;
     this.enemies.push({
-      id: this.nextEnemyId++,
+      id: enemyId,
       kind,
       bundle,
       pos,
@@ -5825,6 +5829,32 @@ export class EmberEngine {
       mimicRevealed: kind === 'mimic' ? false : undefined,
       spine: kind === 'centipede' ? [] : undefined,
       eyeState: kind === 'oracleboss' ? Array(bundle.parts.orbitEyes?.length ?? 6).fill(true) : undefined,
+    });
+    if (kind === 'centipede') this.activateCentipedeAsset(enemyId);
+  }
+
+  private activateCentipedeAsset(enemyId: number): void {
+    void loadCentipedeAsset().then((model) => {
+      if (this.disposed) return;
+      const enemy = this.enemies.find((candidate) => candidate.id === enemyId);
+      if (!enemy || enemy.kind !== 'centipede') return;
+
+      const rig = attachCentipedeAsset(enemy.bundle.group, model);
+      if (!rig) {
+        console.warn('[Wariacja FPS] Centipede GLB is missing required pivots or materials; keeping procedural fallback.');
+        return;
+      }
+      enemy.bundle.bodyMat = rig.bodyMat;
+      enemy.bundle.weakMat = rig.weakMat;
+      enemy.bundle.weakPoint = rig.weakPoint;
+      enemy.bundle.parts.spine = rig.update;
+
+      if (enemy.spine) {
+        followHead(enemy.spine, enemy.pos, this.arenaRadius, this.settings.arenaStyle);
+        rig.update(enemy.spine, enemy.age);
+      }
+    }).catch((error: unknown) => {
+      console.warn('[Wariacja FPS] Centipede GLB failed to load; keeping procedural fallback.', error);
     });
   }
 
