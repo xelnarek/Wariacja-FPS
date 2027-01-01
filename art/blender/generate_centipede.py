@@ -17,8 +17,10 @@ scene.render.engine = "BLENDER_EEVEE_NEXT"
 scene.render.resolution_x = 1200
 scene.render.resolution_y = 1200
 scene.render.resolution_percentage = 100
-scene.render.image_settings.file_format = "PNG"
-scene.render.film_transparent = True
+scene.render.image_settings.file_format = "JPEG"
+scene.render.image_settings.color_mode = "RGB"
+scene.render.image_settings.quality = 90
+scene.render.film_transparent = False
 scene.world.color = (0.012,0.008,0.014)
 collection = bpy.data.collections.new("OSSUARIUM_CENTIPEDE | Modular Asset")
 scene.collection.children.link(collection)
@@ -144,7 +146,7 @@ area("Key_Warm_Bone",(3,-1.0,6.0),1700,(1,.72,.48),7)
 area("Rim_Cold_Teal",(-5,6,3),2100,(.22,.58,.62),6)
 area("Fill_Crimson",(1,8,2),900,(.62,.1,.12),5)
 scene.view_settings.view_transform="AgX"
-scene.render.filepath=str(PREVIEW_DIR / "centipede_ossuarium_preview.png")
+scene.render.filepath=str(PREVIEW_DIR / "centipede_ossuarium_preview.jpg")
 
 # Consolidate each articulated section into one multi-material mesh.
 # This preserves its pivot while reducing the number of draw calls dramatically.
@@ -182,7 +184,7 @@ bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"centipede_ossuarium.glb"),e
 bpy.ops.object.select_all(action="SELECT"); bpy.context.view_layer.objects.active=root
 bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE_DIR / "centipede_ossuarium.blend"))
 bpy.ops.render.render(write_still=True)
-manifest={"asset_id":"centipede_ossuarium","style":"Hand Painted Dark Fantasy Horror","format":"GLB","forward":"+Z","ground_height":0,"modular_segments":COUNT,"separate_parts":True,"runtime_anchors":COUNT,"weakpoint":"WEAKPOINT_EYE","source_blend":"art/blender/source/centipede_ossuarium.blend","preview":"art/previews/centipede_ossuarium_preview.png","notes":"Concept-derived modular base model. Gameplay spine still needs runtime adapter and validation before replacing the procedural enemy."}
+manifest={"asset_id":"centipede_ossuarium","style":"Hand Painted Dark Fantasy Horror","format":"GLB","forward":"+Z","ground_height":0,"modular_segments":COUNT,"separate_parts":True,"runtime_anchors":COUNT,"weakpoint":"WEAKPOINT_EYE","source_blend":"art/blender/source/centipede_ossuarium.blend","preview":"art/previews/centipede_ossuarium_preview.jpg","notes":"Blender modular model; nine runtime pivots are driven by the existing checkpointed spine adapter. Draco-compressed GLB uses the locally vendored Three.js r176 decoder."}
 with open(os.path.join(OUT,"centipede_ossuarium.manifest.json"),"w") as f: json.dump(manifest,f,indent=2)
 print("ASSET_DONE",json.dumps(manifest))
 
