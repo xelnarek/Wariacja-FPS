@@ -213,7 +213,7 @@ export_objs=[o for o in collection.objects if o.type in {"MESH","CURVE","EMPTY"}
 for o in export_objs: o.select_set(True)
 bpy.context.view_layer.objects.active=root
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"centipede_ossuarium.glb"),export_format="GLB",use_selection=True,export_apply=True,export_materials="EXPORT",export_cameras=False,export_lights=False,
-    export_image_format="JPEG",export_image_quality=85,
+    export_image_format="JPEG",export_image_quality=75,
     export_draco_mesh_compression_enable=True,
     export_draco_mesh_compression_level=6,
     export_draco_position_quantization=14,
@@ -224,7 +224,7 @@ bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"centipede_ossuarium.glb"),e
 bpy.ops.object.select_all(action="SELECT"); bpy.context.view_layer.objects.active=root
 bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE_DIR / "centipede_ossuarium.blend"))
 bpy.ops.render.render(write_still=True)
-manifest={"asset_id":"centipede_ossuarium","style":"Hand Painted Dark Fantasy Horror","format":"GLB","forward":"+Z","ground_height":0,"modular_segments":COUNT,"separate_parts":True,"runtime_anchors":COUNT,"weakpoint":"WEAKPOINT_EYE","source_blend":"art/blender/source/centipede_ossuarium.blend","preview":"art/previews/centipede_ossuarium_preview.jpg","notes":"Blender modular model; nine runtime pivots are driven by the existing checkpointed spine adapter. Draco-compressed GLB uses the locally vendored Three.js r176 decoder."}
+manifest={"asset_id":"centipede_ossuarium","style":"Hand Painted Dark Fantasy Horror","format":"GLB","forward":"+Z","ground_height":0,"modular_segments":COUNT,"separate_parts":True,"runtime_anchors":COUNT,"weakpoint":"WEAKPOINT_EYE","albedo_textures":6,"texture_resolution":512,"albedo_format":"JPEG quality 75","geometry_compression":"Draco level 6","source_blend":"art/blender/source/centipede_ossuarium.blend","preview":"art/previews/centipede_ossuarium_preview.jpg","notes":"Blender modular model; nine runtime pivots are driven by the existing checkpointed spine adapter. Six embedded hand-painted albedo maps and Draco-compressed geometry use the locally vendored Three.js r176 decoder."}
 with open(os.path.join(OUT,"centipede_ossuarium.manifest.json"),"w") as f: json.dump(manifest,f,indent=2)
 print("ASSET_DONE",json.dumps(manifest))
 
