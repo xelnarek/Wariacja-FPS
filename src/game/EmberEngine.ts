@@ -1,3 +1,5 @@
+import {attachHoundAsset,loadHoundAsset,loadHoundHighTemplate,warmHoundAsset,type HoundVisualRig} from './houndAsset';
+import {houndHighBudget,selectHoundDetail} from './houndBudget';
 import {backgroundDue, TopScores} from './menuBudget';
 import {renderBounds,governResolution,shadowMapSize} from './renderBudget';
 import {loadBruteAsset,attachBruteAsset} from './bruteAsset';
@@ -742,6 +744,11 @@ export class EmberEngine {
   private disposed = false;
   private lastTime = 0;
   private menuCovered = false;
+  private houndRigs=new WeakMap<THREE.Group,HoundVisualRig>();
+  private houndHighTemplate:THREE.Group|null=null;
+  private houndHighPending=false;
+  private houndHighRetryAt=0;
+  private houndLODAccum=0;
   private lastTickPhase: GamePhase | null = null;
   private lastTickCovered = false;
   private hudAccum = 0;
@@ -1166,6 +1173,7 @@ export class EmberEngine {
     this.bloomRadius = pp.radius;
     this.bloomThreshold = pp.threshold;
     this.rendererReady = true;
+    window.setTimeout(()=>{if(!this.disposed)void warmHoundAsset().catch(()=>{});},750);
     this.emitHud();
   }
 
@@ -1663,6 +1671,7 @@ export class EmberEngine {
       this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius, next.arenaStyle), 4.6);
     }
     if(controlChanged&&this.effectiveTouch)this.exitPointerLock();
+    if(controlChanged||qualChanged)this.updateHoundDetail(0,true);
     if(controlChanged||qualChanged||scaleChanged||autoDprChanged)this.emitHud();
   }
 
@@ -3504,6 +3513,7 @@ export class EmberEngine {
       this.enemies.push(restoredEnemy);
       if (restoredEnemy.kind === 'centipede') this.activateCentipedeAsset(restoredEnemy);
       else if(restoredEnemy.kind==='brute')this.activateBruteAsset(restoredEnemy);
+      else if(restoredEnemy.kind==='hound')this.activateHoundAsset(restoredEnemy);
     }
     for (const {pos, vel, hitIds, ...p} of c.projectiles) {
       const speed = vector(vel).length();
@@ -5895,6 +5905,7 @@ export class EmberEngine {
     this.enemies.push(enemy);
     if (kind === 'centipede') this.activateCentipedeAsset(enemy);
     else if(kind==='brute')this.activateBruteAsset(enemy);
+    else if(kind==='hound')this.activateHoundAsset(enemy);
   }
 
   private activateCentipedeAsset(enemy: EnemyEntity): void {
@@ -5928,6 +5939,38 @@ export class EmberEngine {
       // Original hit point is retained; visible heart is aligned with it.
       enemy.bundle.parts.bell=rig.club;
     }).catch(error=>console.warn('[Wariacja FPS] Brute GLB failed to load; keeping procedural fallback.',error));
+  }
+
+  private requestHoundDetail():void {
+    if(this.disposed||this.houndHighPending||this.houndHighTemplate||performance.now()<this.houndHighRetryAt||houndHighBudget(this.settings.quality,this.effectiveTouch,this.isSoftwareGl)===0)return;
+    this.houndHighPending=true;
+    void loadHoundHighTemplate().then(template=>{if(!this.disposed)this.houndHighTemplate=template;}).catch(err=>{this.houndHighRetryAt=performance.now()+15000;console.warn('[Wariacja FPS] Hound detail unavailable; using lightweight authored model.',err);}).finally(()=>{this.houndHighPending=false;});
+  }
+  private activateHoundAsset(enemy:EnemyEntity):void {
+    this.requestHoundDetail();
+    void loadHoundAsset().then(model=>{
+      if(this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='hound'||this.houndRigs.has(enemy.bundle.group)||!enemy.bundle.weakPoint)return;
+      const rig=attachHoundAsset(enemy.bundle.group,model,enemy.bundle.weakPoint);
+      if(!rig)return;
+      this.houndRigs.set(enemy.bundle.group,rig);
+      enemy.bundle.bodyMat=rig.bodyMat;enemy.bundle.weakMat=rig.weakMat;
+      // Keep old authoritative weakPoint; only visual rig/pivots change.
+      enemy.bundle.parts.legs=rig.legs;enemy.bundle.parts.jaw=rig.jaw;
+    }).catch(err=>console.warn('[Wariacja FPS] Hound model unavailable; keeping fallback.',err));
+  }
+  private updateHoundDetail(dt:number,force=false):void {
+    this.houndLODAccum+=dt;if(!force&&this.houndLODAccum<.15)return;this.houndLODAccum=0;
+    const capacity=houndHighBudget(this.settings.quality,this.effectiveTouch,this.isSoftwareGl);
+    const template=this.houndHighTemplate;
+    // Only request the heavy geometry once, and only while a Hound is relevant.
+    const candidates=this.enemies.filter(e=>e.kind==='hound'&&this.houndRigs.has(e.bundle.group));
+    if(capacity&&candidates.length&&!template)this.requestHoundDetail();
+    const detailed=template?selectHoundDetail(candidates.map(e=>({id:e.id,distanceSq:e.pos.distanceToSquared(this.playerPos),detailed:this.houndRigs.get(e.bundle.group)!.detailed})),capacity):new Set<number>();
+    for(const enemy of candidates){
+      const rig=this.houndRigs.get(enemy.bundle.group)!;
+      const useDetail=!!template&&detailed.has(enemy.id)&&rig.prepareDetail(template);
+      rig.setDetail(useDetail);
+    }
   }
 
   private spawnRelic(): void {
@@ -6505,6 +6548,7 @@ export class EmberEngine {
       }
     }
 
+    this.updateHoundDetail(dt);
     if (!bossActiveLight) this.bossLight.intensity = 0;
   }
 
