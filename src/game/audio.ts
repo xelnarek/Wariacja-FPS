@@ -1,4 +1,5 @@
-import type { ArenaStyle, FocusMode, WeatherKind } from './types';
+import { Narration, type NarratorLine } from './narration';
+import type { ArenaStyle, FocusMode, Lang, WeatherKind } from './types';
 
 export class ProceduralAudio {
   private ctx: AudioContext | null = null;
@@ -13,6 +14,14 @@ export class ProceduralAudio {
   private lastHitAt = 0;
   private lastStepAt = 0;
   private lastRicochetAt = 0;
+
+  readonly narrator = new Narration();
+
+  narrate(lang: Lang, key: NarratorLine, text: string) {
+    if (this.ctx && this.masterGain && !this.muted) {
+      void this.narrator.play(this.ctx, this.masterGain, lang, key, text);
+    }
+  }
 
   unlock(): void {
     if (this.ctx) {
@@ -1012,6 +1021,7 @@ export class ProceduralAudio {
   }
 
   dispose(): void {
+    this.narrator.stop();
     try {
       void this.ctx?.close();
     } catch {

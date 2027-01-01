@@ -96,8 +96,8 @@ export const DEATHS_DOOR_QUOTES: Array<{ main: Record<Lang, string>; sub: Record
       en: 'Upon the precipice between breath and ash, the heart beats one defiant measure.',
     },
     sub: {
-      pl: 'Kolejne trafienie może być końcem — ulecz się lub wykonaj egzekucję [F].',
-      en: 'The next blow may claim your soul — heal or land an Execute [F].',
+      pl: 'Kolejne trafienie może być końcem — ulecz się lub wyceluj w rannego z bliska.',
+      en: 'The next blow may claim your soul — heal or aim at a nearby wounded foe.',
     },
   },
   {
@@ -136,8 +136,8 @@ export const DEATHS_DOOR_QUOTES: Array<{ main: Record<Lang, string>; sub: Record
       en: 'Shadows claw at your ribs, yet stubborn wrath outweighs the grave.',
     },
     sub: {
-      pl: 'Każde udane wykończenie [F] natychmiast odrywa cię od progu śmierci.',
-      en: 'Any Execute [F] immediately pulls you back from the brink.',
+      pl: 'Każde udane wykończenie natychmiast odrywa cię od progu śmierci.',
+      en: 'Any Execute immediately pulls you back from the brink.',
     },
   },
 ];

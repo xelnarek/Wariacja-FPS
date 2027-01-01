@@ -72,7 +72,7 @@ export const AMULET_DEFS: Record<AmuletId, AmuletDef> = {
     synergyPair: 'bleedingChalice',
     accentHex: '#cc1b24',
     name: { pl: 'Relikwiarz Kości', en: 'Bone Reliquary' },
-    desc: { pl: 'Egzekucja [F] leczy dodatkowo +14 PŻ i daje +12 Poczytalności.', en: 'Execute [F] heals +14 extra HP & +12 Sanity.' },
+    desc: { pl: 'Egzekucja leczy dodatkowo +14 PŻ i daje +12 Poczytalności.', en: 'Execute heals +14 extra HP & +12 Sanity.' },
     synergyDesc: { pl: 'Synergia z Kielichem Krwi: Egzekucja wywołuje krwawą eksplozję.', en: 'With Bleeding Chalice: Execute unleashes a blood nova.' },
   },
   bleedingChalice: {
@@ -191,8 +191,8 @@ export const SYNERGY_DEFS: SynergyDef[] = [
     accentHex: '#2e8f7b',
     name: { pl: 'Burza Serca', en: 'Heart Storm' },
     desc: {
-      pl: 'Wybuch Otchłani uwalnia 4 samonaprowadzające błyskawice.',
-      en: 'Abyssal Nova unleashes 4 seeking lightning bolts.',
+      pl: 'Fala Dzwonu uwalnia 12 pocisków zamiast 8.',
+      en: 'The shockwave unleashes 12 seeking bolts instead of 8.',
     },
   },
   {
@@ -205,8 +205,8 @@ export const SYNERGY_DEFS: SynergyDef[] = [
     accentHex: '#cc1b24',
     name: { pl: 'Wampiryczny Szał', en: 'Vampiric Fury' },
     desc: {
-      pl: 'Kryty dodają dodatkowy Styl, ładują Nowę i leczą +2 PŻ.',
-      en: 'Crits grant bonus Style, Nova charge & heal +2 HP.',
+      pl: 'Trafienia krytyczne zwiększają styl i przywracają 2 PŻ.',
+      en: 'Crits grant bonus Style and heal +2 HP.',
     },
   },
   {
@@ -275,8 +275,8 @@ export const SYNERGY_DEFS: SynergyDef[] = [
     accentHex: '#cc1b24',
     name: { pl: 'Łańcuch Nowy', en: 'Nova Chain' },
     desc: {
-      pl: 'Zabójstwa z łańcucha dają dodatkowy ładunek Nowy i +1 Obol.',
-      en: 'Kills feed bonus Nova charge & +1 Obol.',
+      pl: 'Zabójstwa dają dodatkowy obol.',
+      en: 'Kills grant an extra obol.',
     },
   },
   {

@@ -1,7 +1,9 @@
+import panorama from '../assets/images/tide.webp';
 import * as THREE from 'three/webgpu';
 import type { ArenaStyle } from './types';
 
 export interface ProceduralTextures {
+  skyline: THREE.Texture;
   basaltMap: THREE.CanvasTexture;
   basaltNormal: THREE.CanvasTexture;
   basaltRough: THREE.CanvasTexture;
@@ -986,7 +988,11 @@ export function createProceduralTextures(): ProceduralTextures {
   const sparkHot = new THREE.CanvasTexture(shCanvas);
   sparkHot.colorSpace = THREE.SRGBColorSpace;
 
+  const skyline = new THREE.TextureLoader().load(panorama);
+  skyline.colorSpace = THREE.SRGBColorSpace;
+  skyline.wrapS = THREE.MirroredRepeatWrapping;
   return {
+    skyline,
     basaltMap,
     basaltNormal,
     basaltRough,
@@ -1020,6 +1026,7 @@ export function createProceduralTextures(): ProceduralTextures {
     flameWisp,
     sparkHot,
     dispose: () => {
+      skyline.dispose();
       basaltMap.dispose();
       basaltNormal.dispose();
       basaltRough.dispose();

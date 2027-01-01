@@ -43,12 +43,9 @@ interface HudOverlayProps {
   onToggleMute: () => void;
   onSelectWeapon: (mode: HudSnapshot['focusMode']) => void;
   onCycleWeapon?: () => void;
-  onBell: () => void;
-  onTriggerNova: () => void;
   onTriggerMode2: () => void;
   onReload: () => void;
   onOpenAltar: () => void;
-  onTriggerExecute: () => void;
   onEnterPortal: () => void;
   onToggleLantern?: () => void;
   onPickupWeaponDrop?: () => void;
@@ -136,12 +133,9 @@ export function HudOverlay({
   onToggleMute,
   onSelectWeapon,
   onCycleWeapon,
-  onBell,
-  onTriggerNova,
   onTriggerMode2,
   onReload,
   onOpenAltar,
-  onTriggerExecute,
   onEnterPortal,
   onToggleLantern,
   onPickupWeaponDrop,
@@ -157,6 +151,7 @@ export function HudOverlay({
   const ammoLabel = hud.weaponAmmo === 0
     ? (lang === 'pl' ? 'PUSTO' : 'EMPTY')
     : `${lowAmmo ? '! ' : ''}${hud.weaponAmmo}/${hud.weaponMagSize}`;
+  const progress = hud.level >= 4 ? 'MAX' : (hud.level === 3 ? hud.charges : hud.gems) + '/' + hud.nextTierTarget;
   const currentSlot = hud.pickedWeapons.indexOf(hud.focusMode) + 1;
   const reserveIndex = hud.pickedWeapons.findIndex(mode => mode !== hud.focusMode);
   const reserve = hud.pickedWeapons[reserveIndex];
@@ -299,6 +294,7 @@ export function HudOverlay({
           {!hud.trainingMode && hud.locationId !== 'hub' && (
             <div className="gothic-hud-bar order-last px-2 py-1 text-xs tabular-nums text-[#f3c578]">
               {lang === 'pl' ? 'Zrzut' : 'Drop'} · {dropProgress}
+              {!hud.portalActive && hud.locationId !== 'city' && <div className="mt-1 text-[#a2ddd0]">{lang === 'pl' ? 'Do bramy' : 'Gate in'} · {hud.gateRemaining}</div>}
             </div>
           )}
           <div className="gothic-hud-bar px-3.5 py-2 sm:px-4">
@@ -388,10 +384,6 @@ export function HudOverlay({
               {hud.effectiveTouch ? `${t.altar} ×${hud.altarTokens}` : `[B] ${t.altar} ×${hud.altarTokens}`}
             </button>
           )}
-          <button type="button" className="pointer-events-auto border border-amber-500/60 bg-black/70 px-2 py-1 text-amber-200 disabled:opacity-60"
-            onClick={onBell} disabled={hud.bellReady < 1}>
-            {lang === 'pl' ? 'Dzwon' : 'Bell'} {hud.bellReady < 1 ? Math.ceil((1-hud.bellReady)*7.5) + 's' : ''}
-          </button>
           {hud.cursedRelics > 0 && (
             <span className="inline-flex items-center gap-1 border border-[#e04232]/55 bg-[#220c10]/88 px-1.5 py-0.5 text-[#ff9f94] tabular-nums">
               <Skull className="h-2.5 w-2.5" /> {hud.cursedRelics}
@@ -578,7 +570,7 @@ export function HudOverlay({
 
       {/* Location Lore Intro Toast */}
       {hud.locationIntroBanner && hud.banner?.tone !== 'crimson' && !boss && (
-        <div className="pointer-events-none fixed inset-x-0 top-36 xl:top-20 z-20 flex justify-center px-4">
+        <div className="pointer-events-none fixed inset-x-0 top-36 min-[1560px]:top-20 [@media(max-height:540px)]:top-[27%] z-20 flex justify-center px-4">
           <div className="gothic-hud-bar max-w-lg px-5 py-2.5 text-center">
             <div className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#faf0de]">
               {t.arenas[hud.locationIntroBanner.locationId].label}
@@ -619,7 +611,7 @@ export function HudOverlay({
         </div>
       )}
 
-      {/* Center Reticle + hitmarker + Execute / Portal / Secret prompts */}
+      {/* Center Reticle + hitmarker + Portal / Secret prompts */}
       <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
         {hud.threatDirs.map((ang, idx) => (
           <div
@@ -681,19 +673,7 @@ export function HudOverlay({
           }}
         />
 
-        {hud.canExecute && (
-          <button
-            type="button"
-            onClick={onTriggerExecute}
-            aria-label={t.execute}
-            className="pointer-events-auto absolute left-1/2 top-10 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-[#ffd166]/90 bg-[#2a1a08]/95 px-3 py-1.5 text-xs font-bold tracking-[0.14em] text-[#ffe48f] shadow-lg transition-colors hover:bg-[#3f260c]"
-          >
-            <Skull className="h-3.5 w-3.5 text-[#ffd166]" />
-            <span>{hud.effectiveTouch ? t.execute : `[F] ${t.execute}`}</span>
-          </button>
-        )}
-
-        {hud.portalActive && (hud.nearPortal || !hud.canExecute) && (
+        {hud.portalActive && (
           <button
             type="button"
             onClick={onEnterPortal}
@@ -743,7 +723,7 @@ export function HudOverlay({
 
       {/* Narrator safe-area subtitle caption */}
       {hud.narrator && (
-        <div className="fixed inset-x-0 bottom-28 flex justify-center px-4 sm:bottom-28">
+        <div className="fixed inset-x-0 bottom-28 flex justify-center px-4 sm:bottom-28 [@media(max-height:540px)]:bottom-[22%]">
           <div
             className="max-w-xl border-x-2 bg-[#09070d]/88 px-4 py-1.5 text-center text-xs italic tracking-wide text-[#efe6d8] sm:text-sm"
             style={{
@@ -838,11 +818,8 @@ export function HudOverlay({
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={onTriggerNova}
-                disabled={!hud.killstreakReady}
-                className="flex min-h-[34px] shrink-0 items-center gap-1 border px-2.5 py-1 text-[11px] font-bold tracking-[0.08em] tabular-nums transition-colors disabled:opacity-85"
+              <div role="meter" aria-valuenow={hud.killstreak} aria-valuemin={0} aria-valuemax={hud.killstreakTarget}
+                className="flex min-h-[34px] shrink-0 items-center gap-1 border px-2.5 py-1 text-[11px] font-bold tracking-[0.08em] tabular-nums transition-colors"
                 style={{
                   borderColor: hud.killstreakReady ? '#ffd166' : 'rgba(201,150,78,0.4)',
                   backgroundColor: hud.killstreakReady ? 'rgba(54,22,10,0.95)' : 'rgba(14,11,18,0.92)',
@@ -852,9 +829,9 @@ export function HudOverlay({
               >
                 <Flame className={`h-3.5 w-3.5 ${hud.killstreakReady ? 'text-[#ffae42]' : 'text-[#9e8e80]'}`} />
                 <span>
-                  {hud.killstreak}/{hud.killstreakTarget}
+                  AUTO · {hud.killstreak}/{hud.killstreakTarget}
                 </span>
-              </button>
+              </div>
             </div>
 
             {/* Tappable Weapon & Ammo badge (cycles weapons) + Reload button */}
@@ -875,7 +852,7 @@ export function HudOverlay({
                       className="truncate"
                       style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}
                     >
-                      {currentSlot}/{hud.pickedWeapons.length} · {weaponLabel}
+                      {currentSlot}/{hud.pickedWeapons.length} · {weaponLabel} · {progress}
                     </span>
                     <span className="shrink-0" style={{ color: lowAmmo ? ammoColor : '#f5e7cf' }}>
                       {hud.reloading
@@ -1154,13 +1131,11 @@ export function HudOverlay({
                 />
               </button>
 
-              {/* Streamlined 12-Kill Catharsis Special [Q] */}
-              <button
-                type="button"
-                disabled={!hud.killstreakReady}
-                onClick={onTriggerNova}
-                title={`${t.nova} (Q / V) — ${hud.killstreak}/${hud.killstreakTarget}`}
-                className="relative flex h-9 min-w-[50px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[10px] font-bold tracking-[0.08em] transition-colors disabled:cursor-not-allowed"
+              {/* Automatic chain progress */}
+              <div role="meter" aria-valuenow={hud.killstreak} aria-valuemin={0} aria-valuemax={hud.killstreakTarget}
+                aria-label={t.nova}
+                title={`${t.dualAltNames[hud.focusMode]} · AUTO — ${hud.killstreak}/${hud.killstreakTarget}`}
+                className="relative flex h-9 min-w-[50px] flex-col items-center justify-center overflow-hidden border px-1.5 text-[10px] font-bold tracking-[0.08em] transition-colors"
                 style={{
                   borderColor: hud.killstreakReady ? '#ffd166' : 'rgba(201, 150, 78, 0.36)',
                   backgroundColor: hud.killstreakReady
@@ -1171,10 +1146,10 @@ export function HudOverlay({
               >
                 <span className="relative z-10 flex items-center gap-0.5 leading-none">
                   <Flame className={`h-3 w-3 ${hud.killstreakReady ? 'text-[#ffae42]' : ''}`} />
-                  Q
+                  AUTO
                 </span>
                 <span className="relative z-10 mt-0.5 text-[10px] tabular-nums leading-none">
-                  {hud.killstreakReady ? 'MAX' : `${hud.killstreak}/${hud.killstreakTarget}`}
+                  {hud.killstreakReady ? '✦' : `${hud.killstreak}/${hud.killstreakTarget}`}
                 </span>
                 <span
                   className="absolute inset-x-0 bottom-0 h-0.5"
@@ -1183,7 +1158,7 @@ export function HudOverlay({
                     backgroundColor: hud.killstreakReady ? '#ffd166' : '#d47a28',
                   }}
                 />
-              </button>
+              </div>
             </div>
 
             {/* Weapon Ammo / Tier / Mode description */}
@@ -1214,7 +1189,7 @@ export function HudOverlay({
               <div className="flex items-center justify-between text-[11px] font-medium tracking-[0.06em] text-[#bfb09e]">
                 <span className="truncate pr-2">{t.weaponModes[hud.focusMode].mode1}</span>
                 <span className="flex shrink-0 items-center gap-1 font-semibold tabular-nums text-[#72f6ff]">
-                  <Zap className="h-3 w-3" /> {hud.charges} · {hud.gems}/{hud.nextTierTarget}
+                  <Zap className="h-3 w-3" /> {progress}
                 </span>
               </div>
             </div>

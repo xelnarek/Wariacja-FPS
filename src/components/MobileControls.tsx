@@ -3,8 +3,6 @@ import {
   ArrowUp,
   Compass,
   Crosshair,
-  Flame,
-  Skull,
   Sparkles,
   Wind,
   Zap,
@@ -36,7 +34,6 @@ export function MobileControls({
   const isPl = lang === 'pl';
   const mode2Ready = (hud.mode2Ready ?? 1) >= 0.99;
   const dashReady = (hud.dashReady ?? 1) >= 0.99;
-  const killstreakReady = Boolean(hud.killstreakReady);
 
   return (
     <div
@@ -115,7 +112,7 @@ export function MobileControls({
       </div>
 
       {/* Contextual left-side prompts (above joystick so right aim space stays 100% clear) */}
-      {(hud.canExecute || hud.portalActive || hud.nearWeaponDrop) && (
+      {(hud.portalActive || hud.nearWeaponDrop) && (
         <div
           className="pointer-events-auto fixed flex flex-col gap-2"
           style={{
@@ -123,20 +120,6 @@ export function MobileControls({
             bottom: 'max(12.2rem, calc(env(safe-area-inset-bottom) + 11.4rem))',
           }}
         >
-          {hud.canExecute && (
-            <button
-              type="button"
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                engineRef.current?.triggerExecute();
-              }}
-              className="flex h-11 items-center gap-1.5 rounded-full border border-[#ffd166]/90 bg-[#2a1808]/94 px-4 text-xs font-bold tracking-wider text-[#ffe48f] shadow-lg"
-              aria-label={isPl ? 'Dobij' : 'Execute'}
-            >
-              <Skull className="h-4 w-4" />
-              <span>{isPl ? 'Dobij' : 'Exec'}</span>
-            </button>
-          )}
           {hud.portalActive && (
             <button
               type="button"
@@ -168,7 +151,7 @@ export function MobileControls({
         </div>
       )}
 
-      {/* Ergonomic right-thumb curved arc (4 clear controls + pulsing Special when 12/12 ready) */}
+      {/* Ergonomic right-thumb curved arc (4 clear controls) */}
       {/* 1. Primary FIRE button — supports drag-to-aim while held */}
       <button
         type="button"
@@ -279,28 +262,6 @@ export function MobileControls({
         </span>
       </button>
 
-      {/* 5. Streamlined Killstreak Special — emerges ONLY when 12/12 kills are charged */}
-      {killstreakReady && (
-        <button
-          type="button"
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            engineRef.current?.triggerKillstreakSpecial();
-          }}
-          style={{
-            right: 'calc(max(0.95rem, env(safe-area-inset-right)) + 4.2rem)',
-            bottom: 'calc(max(5.5rem, calc(env(safe-area-inset-bottom) + 4.8rem)) + 6.2rem)',
-            touchAction: 'none',
-          }}
-          className="pointer-events-auto fixed flex h-13 w-13 animate-pulse flex-col items-center justify-center rounded-full border-2 border-[#ffd166] bg-[#36160a]/95 text-[#ffe38a] shadow-[0_0_20px_rgba(255,160,64,0.55)] active:scale-95"
-          aria-label={isPl ? 'Katarzys' : 'Catharsis'}
-        >
-          <Flame className="h-4 w-4 text-[#ffae42]" />
-          <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider leading-none">
-            {isPl ? 'Rzeź' : 'Fury'}
-          </span>
-        </button>
-      )}
     </div>
   );
 }

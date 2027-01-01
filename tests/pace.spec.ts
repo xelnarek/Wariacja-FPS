@@ -45,7 +45,6 @@ test('estimate drop pace with nearest-target fire', async ({page}) => {
           engine.pitch = Math.asin(aim.y);
           engine.mouseDown = true;
           if (engine.mode2Cooldown<=0) engine.triggerWeaponMode2();
-          if (engine.killstreakCount >=12) engine.triggerKillstreakSpecial();
         }
         engine.clock.advance(1/60,engine.simulate);
         if (tick%2===0) engine.updateAmbientWorld(1/30);

@@ -14,6 +14,8 @@ import {
   sin,
   smoothstep,
   step,
+  texture,
+  uv,
   time,
   uniform,
 } from 'three/tsl';
@@ -108,6 +110,7 @@ function makeDisplacedDiscFloor(radius: number, style: ArenaStyle): THREE.Buffer
   const cMid = new THREE.Color();
   const cHigh = new THREE.Color();
   const cTmp = new THREE.Color();
+  const pale = new THREE.Color(0xfff8f0);
 
   if (style === 'port') {
     cLow.setHex(0x3a4844);   // wet tidal mudflats
@@ -153,6 +156,7 @@ function makeDisplacedDiscFloor(radius: number, style: ArenaStyle): THREE.Buffer
       } else {
         cTmp.copy(cMid).lerp(cHigh, hNorm);
       }
+      cTmp.lerp(pale, 0.58);
       colors.push(cTmp.r, cTmp.g, cTmp.b);
     }
   }
@@ -164,8 +168,8 @@ function makeDisplacedDiscFloor(radius: number, style: ArenaStyle): THREE.Buffer
       const b = a + 1;
       const c = (r + 1) * stride + s;
       const d = c + 1;
-      indices.push(a, c, b);
-      indices.push(b, c, d);
+      indices.push(a, b, c);
+      indices.push(b, d, c);
     }
   }
 
@@ -223,15 +227,14 @@ export function buildArenaEnvironment(
   const pulseWave = exp(pulseDiff.mul(pulseDiff).negate())
     .mul(step(0.01, uPulse))
     .mul(float(1.0).sub(uPulse));
-  const floorPulseEmissive = uAccent.mul(pulseWave.mul(0.95));
+  const floorPulseEmissive = uAccent.mul(pulseWave.mul(0.32));
 
   const floorMat = new THREE.MeshStandardNodeMaterial({
     map: tex.basaltMap,
     normalMap: tex.basaltNormal,
     normalScale: new THREE.Vector2(1.45, 1.45),
-    roughnessMap: tex.basaltRough,
-    roughness: 0.78,
-    metalness: 0.16,
+    roughness: 0.68,
+    metalness: 0.09,
     color: 0x867a94,
     vertexColors: true,
   });
@@ -291,11 +294,10 @@ export function buildArenaEnvironment(
     polygonOffsetUnits: -1,
   });
   const runeOverlay = new THREE.Mesh(
-    new THREE.CircleGeometry(ARENA_CONSTANTS.radius - 0.5, 64),
+    new THREE.BufferGeometry(),
     runeMat
   );
-  runeOverlay.rotation.x = -Math.PI / 2;
-  runeOverlay.position.y = 0.04;
+  runeOverlay.position.y = 0.014;
   group.add(runeOverlay);
 
   const stoneMat = new THREE.MeshStandardMaterial({
@@ -374,9 +376,15 @@ export function buildArenaEnvironment(
     roughness: 0.35,
   });
 
-  // Grimdark TSL Cosmic Eclipse Sky Dome (no bright horizon orange wash)
-  const skyGeo = new THREE.SphereGeometry(200, 32, 20);
+  // Mirror the city across the horizon. Veil the far hemisphere above
+  // the skyline, so only one eclipse is visible from the arena.
+  const skyGeo = new THREE.SphereGeometry(200, 96, 48);
+  const coords = skyGeo.getAttribute('uv');
+  for (let i = 0; i < coords.count; i++) {
+    coords.setXY(i, 0.46 + (0.75 - coords.getX(i)) * 2, 0.37 + (coords.getY(i) - 0.5) * 2.25);
+  }
   const skyMat = new THREE.MeshBasicNodeMaterial({
+    fog: false,
     side: THREE.BackSide,
     depthWrite: false,
   });
@@ -398,7 +406,12 @@ export function buildArenaEnvironment(
     .add(uSkyAccent.mul(bandWave.mul(0.075).add(horizonGlow)))
     .add(uSkyAccent.mul(eclipseRim.mul(0.28)))
     .mul(float(1.0).sub(eclipseCore.mul(0.88)));
-  skyMat.colorNode = skyFinal;
+  const rear = smoothstep(-0.15, 0.3, sDir.z);
+  const veil = smoothstep(0.06, 0.24, uv().y)
+    .mul(float(1).sub(smoothstep(0.85, 1, uv().y)))
+    .mul(float(1).sub(rear.mul(smoothstep(0.49, 0.69, uv().y))));
+  const skyline = texture(tex.skyline, uv()).rgb.mul(0.46);
+  skyMat.colorNode = mix(skyFinal, skyline.add(uSkyAccent.mul(0.018)), veil);
   group.add(new THREE.Mesh(skyGeo, skyMat));
 
   // Portal Gate & Secret Shrine persistent objects
@@ -877,11 +890,18 @@ export function buildArenaEnvironment(
     const radius = size === 'wide' ? ARENA_CONSTANTS.wideRadius : ARENA_CONSTANTS.radius;
 
     const prevRuneGeo = runeOverlay.geometry;
-    runeOverlay.geometry = new THREE.CircleGeometry(radius - 0.5, 96);
     prevRuneGeo.dispose();
 
     // 1. Multi-biome sculpted terrain surface with vertex relief shading & distinct material per location
     const surfaceGeo = makeDisplacedDiscFloor(radius, style);
+    // Follow the physical floor through ramps, trenches and raised platforms.
+    const inlay = surfaceGeo.clone();
+    const points = inlay.getAttribute('position');
+    const ink = inlay.getAttribute('uv');
+    for (let i = 0; i < points.count; i++) {
+      ink.setXY(i, 0.5 + points.getX(i) / (radius * 2), 0.5 - points.getZ(i) / (radius * 2));
+    }
+    runeOverlay.geometry = inlay;
     const chosenFloorMat =
       style === 'port'
         ? portFloorMat
@@ -900,7 +920,7 @@ export function buildArenaEnvironment(
     const discHeight = 3.2;
     const plinthGeo = new THREE.CylinderGeometry(radius + 0.8, radius - 1.6, discHeight, 96);
     const plinthMesh = new THREE.Mesh(plinthGeo, stoneMat);
-    plinthMesh.position.y = -discHeight / 2 - 0.04;
+    plinthMesh.position.y = -discHeight / 2 - 0.85;
     plinthMesh.receiveShadow = true;
     dynamicRoot.add(plinthMesh);
 
@@ -1140,12 +1160,37 @@ export function buildArenaEnvironment(
       const frameRing = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.65, 10, 32), stoneMat);
       frameRing.position.y = 14.5;
       roseWall.add(frameRing);
-      for (let sp = 0; sp < 8; sp++) {
-        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 12.2, 0.35), bronzeMat);
-        spoke.position.y = 14.5;
-        spoke.rotation.z = (sp / 8) * Math.PI;
-        roseWall.add(spoke);
+      const tracery = new THREE.Group();
+      tracery.position.set(0, 14.5, 0.17);
+      const petal = new THREE.TorusGeometry(1, 0.085, 6, 24);
+      const pane = new THREE.CircleGeometry(1, 24);
+      const glass = [0x6a2a19, 0xb06434, 0x214446].map(color =>
+        new THREE.MeshBasicMaterial({ color, fog: false }));
+      const lancet = new THREE.ConeGeometry(1.7, 7.4, 4);
+      for (const sign of [-1, 1]) {
+        const pinnacle = new THREE.Mesh(lancet, stoneMat);
+        pinnacle.position.set(sign * 7.8, 26.7, 0.8);
+        roseWall.add(pinnacle);
       }
+      for (let sp = 0; sp < 12; sp++) {
+        const spoke = new THREE.Group();
+        spoke.rotation.z = sp * Math.PI / 6;
+        const lead = new THREE.Mesh(petal, bronzeMat);
+        const light = new THREE.Mesh(pane, glass[sp % 3]);
+        for (const part of [lead, light]) {
+          part.scale.set(0.91, 2.07, 1);
+          part.position.set(0, 3.92, part === lead ? 0.15 : 0);
+          spoke.add(part);
+        }
+        const roundel = new THREE.Mesh(petal, bronzeMat);
+        roundel.position.set(1.35, 5.02, 0.15);
+        roundel.scale.setScalar(0.58);
+        spoke.add(roundel);
+        tracery.add(spoke);
+      }
+      const bezel = new THREE.Mesh(new THREE.TorusGeometry(1.97, 0.19, 8, 36), bronzeMat);
+      tracery.add(bezel);
+      roseWall.add(tracery);
       for (const sx of [-7.8, 7.8]) {
         const buttress = new THREE.Mesh(new THREE.BoxGeometry(2.6, 24, 3.2), stoneMat);
         buttress.position.set(sx, 11, 0.8);
@@ -1161,30 +1206,20 @@ export function buildArenaEnvironment(
       addOverheadBell(0, 21.5, -9.5, 1.15);
 
       const eyeGrp = new THREE.Group();
-      eyeGrp.position.set(0, 26, -12);
-      const eclipseDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(7.2, 32),
-        new THREE.MeshBasicMaterial({ color: 0x040206 })
-      );
-      const eclipseRing = new THREE.Mesh(
-        new THREE.TorusGeometry(7.5, 0.24, 8, 40),
-        new THREE.MeshBasicMaterial({ color: 0x6e0e14 })
-      );
-      const irisOrb = new THREE.Mesh(
-        new THREE.SphereGeometry(2.4, 16, 16),
-        new THREE.MeshStandardMaterial({
-          color: 0x5c0910,
-          emissive: 0x8a0f18,
-          emissiveIntensity: 0.9,
-          roughness: 0.25,
-        })
-      );
-      const slit = new THREE.Mesh(
-        new THREE.BoxGeometry(0.45, 2.8, 0.6),
-        new THREE.MeshBasicMaterial({ color: 0x020104 })
-      );
-      slit.position.z = 2.25;
-      eyeGrp.add(eclipseDisc, eclipseRing, irisOrb, slit);
+      eyeGrp.position.set(0, 14.5, -(radius + 4.8));
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(1.85, 32, 18),
+        new THREE.MeshStandardMaterial({ color: 0xc98a6e, map: tex.fleshMap,
+          normalMap: tex.fleshNormal, roughness: 0.31, emissive: 0x401913 }));
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(1.25, 32, 18),
+        new THREE.MeshStandardMaterial({ color: 0x953807, map: tex.bronzeMap,
+          emissive: 0xff6816, emissiveMap: tex.bronzeMap, emissiveIntensity: 2, roughness: 0.18 }));
+      iris.scale.z = 0.56;
+      iris.position.z = 1.41;
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x100604 }));
+      pupil.position.z = 1.95;
+      pupil.scale.set(0.55, 1.5, 0.47);
+      eyeGrp.add(sclera, iris, pupil);
       dynamicRoot.add(eyeGrp);
       trackingEye = eyeGrp;
     } else if (style === 'corridors') {
@@ -1469,16 +1504,20 @@ export function buildArenaEnvironment(
     } else {
       scene.fog = new THREE.FogExp2(pal.fogHex, pal.fogDensity);
     }
-    floorMat.color.setHex(pal.floorTint);
-    stoneMat.color.setHex(pal.stoneTint);
+    if (scene.fog instanceof THREE.FogExp2) {
+      scene.fog.color.lerp(new THREE.Color(0x46525c), 0.31);
+      scene.fog.density *= 0.85;
+    }
+    floorMat.color.setHex(pal.floorTint).lerp(new THREE.Color(0xe4ddca), 0.32);
+    stoneMat.color.setHex(pal.stoneTint).lerp(new THREE.Color(0xe6dad1), 0.24);
     glowMat.color.setHex(pal.accentHex);
     glowMat.emissive.setHex(pal.accentHex);
     floorUniforms.uAccent.value.setHex(pal.accentHex);
 
     keyLight.color.setHex(pal.keyLightHex);
-    hemi.color.setHex(pal.hemiSkyHex);
+    hemi.color.setHex(pal.hemiSkyHex).lerp(new THREE.Color(0xcbe5f2), 0.52);
     hemi.groundColor.setHex(pal.hemiGroundHex);
-    rimLight.color.setHex(pal.accentHex);
+    rimLight.color.setHex(pal.accentHex).lerp(new THREE.Color(0xffcb90), 0.57);
 
     skyUniforms.topColor.value.setHex(pal.skyTop);
     skyUniforms.bottomColor.value.setHex(pal.skyBottom);

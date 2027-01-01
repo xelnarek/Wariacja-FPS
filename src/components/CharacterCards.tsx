@@ -1,3 +1,5 @@
+import { EVOLUTION } from '../game/combat';
+import { AMULET_DEFS } from '../game/synergies';
 import { TALENTS } from '../game/heroTalents';
 import { useState, type MouseEvent } from 'react';
 import { Check, Flame, Lock, Shield, Sparkles, Swords } from 'lucide-react';
@@ -155,7 +157,10 @@ function CharacterCard({
         <p className="italic text-[#cbbba6]">{info.quote}</p>
         <div className="flex items-start gap-1.5 text-[#f0cf95]">
           <Swords className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: meta.accentHex }} />
-          <span className="font-semibold">{t.focusNames[meta.startForm]}</span>
+          <span className="font-semibold">{t.focusNames[meta.startForm]}
+            <span className="block pt-1 font-normal text-stone-300">AUTO ×12 · {t.dualAltNames[meta.startForm]}</span>
+            <span className="block pt-1 font-normal text-teal-200">{t.tier} 2 + {AMULET_DEFS[EVOLUTION[meta.startForm]].name[lang]} → {t.evolvedNames[meta.startForm]}</span>
+          </span>
         </div>
         <div className="flex items-start gap-1.5 text-[#dfd3c2]">
           <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#52b8ae]" />

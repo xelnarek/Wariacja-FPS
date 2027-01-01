@@ -198,7 +198,9 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
                                 : 0x2c3c52;
 
   const bodyMat = new THREE.MeshStandardMaterial({
-    color: bodyColor,
+    color: new THREE.Color(bodyColor).lerp(new THREE.Color(0xe9ddd1), 0.19),
+    emissive: bodyColor,
+    emissiveIntensity: 0.12,
     map: isFlesh ? tex.fleshMap : isChitin ? tex.chitinMap : tex.stoneMap,
     normalMap: isFlesh ? tex.fleshNormal : isChitin ? tex.chitinNormal : tex.stoneNormal,
     normalScale: new THREE.Vector2(1.3, 1.3),
@@ -211,7 +213,9 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     map: tex.fleshMap,
     normalMap: tex.stoneNormal,
     normalScale: new THREE.Vector2(0.7, 0.7),
-    color: kind === 'veilboss' ? 0x36141d : 0x1d1722,
+    color: kind === 'veilboss' ? 0x812533 : 0x664451,
+    emissive: 0x210f12,
+    emissiveIntensity: 0.55,
     roughness: 0.88,
     metalness: 0.06,
   });
@@ -220,7 +224,9 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
   const boneMat = new THREE.MeshStandardMaterial({
     normalMap: tex.stoneNormal,
     normalScale: new THREE.Vector2(0.72, 0.72),
-    color: 0x766754,
+    color: 0xc2a77c,
+    emissive: 0x402c18,
+    emissiveIntensity: 0.42,
     roughness: 0.8,
     metalness: 0.05,
   });
@@ -229,7 +235,7 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     map: tex.fleshMap,
     normalMap: tex.fleshNormal,
     normalScale: new THREE.Vector2(1.45, 1.45),
-    color: 0x7a1c24,
+    color: 0xb54b48,
     emissive: 0x260509,
     emissiveIntensity: 0.22,
     roughness: 0.36,
@@ -470,7 +476,7 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     // Recessed ossuary ribs seated cleanly against sinewy chest
     for (let r = 0; r < 4; r++) {
       const rib = new THREE.Mesh(new THREE.TorusGeometry(0.25 - r * 0.015, 0.024, 8, 16, Math.PI), boneMat);
-      rib.position.set(0, 0.98 + r * 0.11, 0.1);
+      rib.position.set(0, 0.98 + r * 0.11, 0.22);
       rib.rotation.x = Math.PI * 0.45;
       group.add(rib);
     }
@@ -478,19 +484,27 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     // Sculpted skull-mask with recessed eye sockets & bronze brow plate
     const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), boneMat);
     cranium.scale.set(0.88, 1.14, 0.98);
-    cranium.position.set(0, 1.72, 0.12);
+    cranium.position.set(0, 1.78, 0.16);
     const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.18, 10), boneMat);
-    jaw.position.set(0, 1.54, 0.16);
+    jaw.position.set(0, 1.59, 0.23);
     const browPlate = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.028, 8, 16, Math.PI), bronzeMat);
-    browPlate.position.set(0, 1.77, 0.18);
+    browPlate.position.set(0, 1.81, 0.26);
     browPlate.rotation.x = -0.35;
     group.add(cranium, jaw, browPlate);
+    // Split ossuary mitre keeps the mask visible above the collar.
+    const prong = new THREE.ConeGeometry(0.096, 0.53, 5);
+    for (const side of [-1, 1]) {
+      const tine = new THREE.Mesh(prong, boneMat);
+      tine.position.set(side * 0.245, 1.95, 0.06);
+      tine.rotation.z = -side * 0.5;
+      group.add(tine);
+    }
 
     for (const sx of [-0.085, 0.085]) {
       const sock = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), socketMat);
-      sock.position.set(sx, 1.71, 0.31);
+      sock.position.set(sx, 1.78, 0.373);
       const glow = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), weakMat);
-      glow.position.set(sx, 1.71, 0.34);
+      glow.position.set(sx, 1.78, 0.418);
       group.add(sock, glow);
       if (sx > 0) weakPoint = glow;
     }
@@ -1575,11 +1589,11 @@ export function buildGauntletRig(
     clearcoat: 0.38,
   });
   const gunSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x3b404d,
+    color: 0x373a40,
     normalMap: tex?.stoneNormal ?? null,
     normalScale: new THREE.Vector2(0.4, 0.4),
-    roughness: 0.34,
-    metalness: 0.88,
+    roughness: 0.43,
+    metalness: 0.77,
   });
   const brightEdgeMat = new THREE.MeshStandardMaterial({
     color: 0x9aa2b0,
@@ -1741,7 +1755,23 @@ export function buildGauntletRig(
   const revSight = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.016, 0.024), brightEdgeMat);
   revSight.position.set(0, 0.056, -0.39);
   const revRuneInlay = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.006, 0.09), runeMat);
-  revRuneInlay.position.set(0, 0.02, -0.24);
+  revRuneInlay.position.set(0, 0.052, -0.24);
+  revRuneInlay.scale.x = 0.22;
+  const hoop = new THREE.TorusGeometry(0.033, 0.0045, 6, 16);
+  for (const z of [-0.411, -0.365, -0.124]) {
+    const ferrule = new THREE.Mesh(hoop, trimMat);
+    ferrule.position.set(0, 0.018, z);
+    fRevolver.add(ferrule);
+  }
+  const rearPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.037, 0.017, 8), bracerMat);
+  rearPlate.rotation.x = Math.PI / 2;
+  rearPlate.position.set(0, 0.002, 0.081);
+  const seal = new THREE.Mesh(new THREE.TorusGeometry(0.023, 0.003, 5, 20), trimMat);
+  seal.position.set(0, 0.002, 0.092);
+  const ember = new THREE.Mesh(new THREE.OctahedronGeometry(0.011), runeMat);
+  ember.position.set(0, 0.002, 0.093);
+  ember.scale.y = 1.5;
+  fRevolver.add(rearPlate, seal, ember);
 
   const revolverCylinder = new THREE.Group();
   revolverCylinder.position.set(0, 0.008, -0.012);

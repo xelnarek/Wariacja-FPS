@@ -19,9 +19,9 @@ export class FireBuffer {
 
 export const actions = [
   ['KeyW','Naprzód','Forward'], ['KeyS','Wstecz','Back'], ['KeyA','W lewo','Left'], ['KeyD','W prawo','Right'],
-  ['KeyR','Przeładuj','Reload'], ['KeyF','Egzekucja','Execute'], ['KeyE','Drugi atak','Alt fire'],
-  ['KeyQ','Specjalny','Special'], ['KeyL','Latarnia','Lantern'], ['KeyT','Podnieś','Pick up'],
-  ['KeyG','Portal','Portal'], ['KeyB','Ołtarz','Altar'], ['KeyH','Dzwon','Bell'],
+  ['KeyR','Przeładuj','Reload'], ['KeyE','Drugi atak','Alt fire'],
+  ['KeyL','Latarnia','Lantern'], ['KeyT','Podnieś','Pick up'],
+  ['KeyG','Portal','Portal'], ['KeyB','Ołtarz','Altar'],
   ['Space','Skok','Jump'], ['ShiftLeft','Unik','Dodge'],
 ] as const;
 

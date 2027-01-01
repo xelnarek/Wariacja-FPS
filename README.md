@@ -4,13 +4,21 @@
 
 Wersja PWA działa na komputerze i urządzeniach dotykowych. Przy pierwszym uruchomieniu poczekaj na pobranie zasobów. Kolejne uruchomienia mogą działać bez sieci. Zapisy pozostają w profilu przeglądarki.
 
+## Ostatni dzwon
+
+Przy pierwszej bramie wybierasz los dzwonnika. Węzeł daje 20 oboli za 8 punktów poczytalności na kolejnych arenach. Przecięcie sznura daje jedną osłonę do trzech. Po pokonaniu Oka w Mieście Pradawnych możesz zakończyć wyprawę lub wrócić do obozu i walczyć dalej.
+
+Przy pierwszym wyborze daru od poziomu 2 karta określa także specjalizację klasy na resztę wyprawy. Echo uruchamia talent co 12 zabójstw, Czuwanie wydłuża jego działanie o 2 sekundy, a Gorliwość skraca przerwę między aktywacjami do sekundy. Pierwszy wybór amuletu oferuje składnik ewolucji aktywnej broni.
+
+Polskie kwestie narratora wygenerowano w AI Voice Generator. Głośność głosu można regulować osobno. Po zbudowaniu gry polecenie `python3 scripts/portable.py` tworzy paczkę do gry lokalnej w katalogu `portable`.
+
 ## Broń i walka
 
 Zaczynasz z bronią swojej klasy. Co 40 zabójstw albo po 90 sekundach walki wypada losowa broń. Oba liczniki zerują się przy zrzucie. Zabicie bossa zwiększa szansę na rzadką broń przy kolejnym zrzucie. Pakt Cienia zapewnia osobną zdobycz przy wejściu do obszaru walki.
 
 - Podnieś broń klawiszem **T** lub dotknij nazwy zdobyczy. Gdy oba miejsca są zajęte, wymienisz aktywną broń.
 - Zmieniaj broń rolką, klawiszami **1–2** lub przyciskiem broni na ekranie. W treningu klawisze **1–8** pozwalają wybrać dowolną broń.
-- LPM i PPM uruchamiają ataki broni. MMB lub **Q** uruchamia Katarzys. **H** uruchamia Dzwon. **F3** pokazuje statystyki renderera.
+- LPM i PPM uruchamiają ataki broni. Co 12 zabójstw Dzwon odbija pociski, aktywna broń wyzwala atak specjalny, a po 0,65 s nadchodzi fala. Przez 4 s możesz automatycznie dobić jednego rannego wroga przed sobą. Przy Ostatnim Tchnieniu dobicie jest dostępne od razu. **F3** pokazuje statystyki renderera.
 - **P** lub **Esc** wstrzymuje grę i zapisuje próbę. Wcześniejsze zapisy v2 zachowują aktywną broń i postęp. Dane, których v2 nie przechowywała, pojawią się w kolejnych zapisach.
 
 ## Kontry

@@ -95,6 +95,12 @@ export const ALL_HORROR_EVENTS: HorrorEventId[] = [
   'ashIchorRain',
 ];
 
+export interface BellJourney {
+  path: string[];
+  vow: 'bind' | 'hush' | null;
+  finished: boolean;
+}
+
 export interface CircleNode {
   id: string;
   stage: number; // 0..5
@@ -985,6 +991,7 @@ export interface GameSettings {
   lang: Lang;
   muted: boolean;
   narratorMuted: boolean;
+  voiceVolume: number;
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -1007,6 +1014,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   lang: 'pl',
   muted: false,
   narratorMuted: false,
+  voiceVolume: 0.88,
 };
 
 export interface RadarBlip {
@@ -1103,6 +1111,8 @@ export interface HudSnapshot {
   } | null;
   circleStage: number;
   circleNodes: CircleNode[];
+  journey: BellJourney;
+  gateRemaining: number;
   portalActive: boolean;
   nearPortal: boolean;
   secretFound: boolean;
@@ -1117,7 +1127,6 @@ export interface HudSnapshot {
   effectiveTouch: boolean;
   rendererReady: boolean;
   rendererFailed: boolean;
-  bellReady: number; // 0..1
   showDebug: boolean;
   debugInfo: DebugTelemetry;
   banner: {
@@ -1157,6 +1166,7 @@ export interface HudSnapshot {
   markedCount: number;
   activeSynergies: SynergyId[];
   trainingMode: boolean;
+  specialization: import('./heroTalents').Specialization | null;
   talentSeconds: number;
   talentCooldown: number;
   reserveAmmo: number[];

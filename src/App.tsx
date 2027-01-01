@@ -1,3 +1,6 @@
+import { TALENTS, SPECIALIZATIONS } from './game/heroTalents';
+import { EVOLUTION } from './game/combat';
+import { TitleScreen } from './components/TitleScreen';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   BookMarked,
@@ -115,6 +118,7 @@ export default function App() {
   const saveRef = useRef(save);
   saveRef.current = save;
 
+  const [preparing, setPreparing] = useState(false);
   const [menuTab, setMenuTab] = useState<MenuTab>('play');
   const [modal, setModal] = useState<ModalTab>('none');
   const [armoryOpen, setArmoryOpen] = useState(false);
@@ -139,11 +143,14 @@ export default function App() {
       } else if (modal !== 'none') {
         setModal('none');
         e.stopPropagation();
+      } else if (preparing) {
+        setPreparing(false);
+        e.stopPropagation();
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [armoryOpen, altarOpen, loreOpen, modal]);
+  }, [armoryOpen, altarOpen, loreOpen, modal, preparing]);
 
   const runConfig = save.runConfig;
   const runConfigRef = useRef(runConfig);
@@ -368,6 +375,7 @@ export default function App() {
     setRecentUnlocks([]);
     setMidRunSave(null);
     engineRef.current?.playUiClick();
+    engineRef.current?.previewArena(saveRef.current.settings.arenaStyle, runConfigRef.current.arenaSize);
     engineRef.current?.startRun(runConfigRef.current);
   }, []);
 
@@ -396,6 +404,11 @@ export default function App() {
   const unlockedLoreCount = LORE_ORDER.filter((id) => isLoreUnlocked(id, save)).length;
 
   useEffect(() => {
+    if (engineRef.current) engineRef.current.titleCovered = !preparing;
+    if (phase !== 'title') setPreparing(false);
+  }, [phase, preparing]);
+
+  useEffect(() => {
     document.body.dataset.state = phase;
   }, [phase]);
 
@@ -414,16 +427,17 @@ export default function App() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (phase === 'title' && e.key === 'Enter') {
+      if (phase === 'title' && e.key === 'Enter' && !e.repeat && !(e.target as HTMLElement)?.closest('button,input,select')) {
         if (modal === 'none' && !armoryOpen && !altarOpen && !loreOpen) {
           e.preventDefault();
-          startTrial();
+          if (midRunSave) resumeSavedTrial();
+          else startTrial();
         }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [phase, modal, armoryOpen, altarOpen, loreOpen, startTrial]);
+  }, [phase, modal, armoryOpen, altarOpen, loreOpen, startTrial, midRunSave, resumeSavedTrial]);
 
   return (
     <div className="relative h-[100dvh] min-h-[100svh] w-full overflow-hidden bg-[#08070a]">
@@ -473,12 +487,9 @@ export default function App() {
             onToggleMute={() => updateSettings({ muted: !save.settings.muted })}
             onSelectWeapon={(w) => engineRef.current?.selectWeapon(w)}
             onCycleWeapon={() => engineRef.current?.cycleWeapon()}
-            onBell={() => engineRef.current?.triggerBell()}
-            onTriggerNova={() => engineRef.current?.triggerKillstreakSpecial()}
             onTriggerMode2={() => engineRef.current?.triggerWeaponMode2()}
             onReload={() => engineRef.current?.reloadWeapon()}
             onOpenAltar={() => engineRef.current?.openBlackAltar(true)}
-            onTriggerExecute={() => engineRef.current?.triggerExecute()}
             onEnterPortal={() => engineRef.current?.enterPortal()}
             onToggleLantern={() => engineRef.current?.toggleFlashlight()}
             onPickupWeaponDrop={() => engineRef.current?.pickupWeaponDrop()}
@@ -492,8 +503,21 @@ export default function App() {
         </>
       )}
 
-      {/* Title Screen — Gothic Darkest Dungeon altar deck leaving the live 3D arena unobstructed */}
-      {phase === 'title' && (
+      {phase === 'title' && !preparing && (
+        <TitleScreen save={save} resume={midRunSave} start={startTrial} continueRun={resumeSavedTrial}
+          train={startTraining}
+          language={() => updateSettings({lang: save.settings.lang === 'pl' ? 'en' : 'pl'})}
+          configure={tab => { playClick(); setMenuTab(tab); setPreparing(true); }}
+          open={page => {
+            playClick();
+            if (page === 'altar') setAltarOpen(true);
+            else if (page === 'armory') setArmoryOpen(true);
+            else if (page === 'lore') setLoreOpen(true);
+            else setModal(page);
+          }}
+        />
+      )}
+      {phase === 'title' && preparing && (
         <div
           className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 safe-top safe-bottom safe-x sm:p-6"
           style={{
@@ -558,6 +582,7 @@ export default function App() {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2">
+              <button className="gothic-btn pointer-events-auto px-4 py-2 text-xs font-bold tracking-widest" onClick={() => {playClick(); setPreparing(false);}}>← MENU</button>
               <button
                 type="button"
                 onClick={() => {
@@ -1077,6 +1102,7 @@ export default function App() {
             <div className="ember-scroll mt-5 grid max-h-[68dvh] grid-cols-1 gap-3.5 overflow-y-auto pr-0.5 md:grid-cols-3 md:gap-4">
               {hud.giftChoices.map((perk: PerkKind, idx) => {
                 const info = t.perks[perk];
+                const spec = hud.level >= 2 && !hud.specialization ? SPECIALIZATIONS[idx] : null;
                 const rank = hud.perks[perk] ?? 0;
                 const accent = PERK_ACCENT[perk];
                 const matchingSyns = SYNERGY_DEFS.filter(
@@ -1155,6 +1181,10 @@ export default function App() {
                     <p className="mt-3.5 text-sm leading-relaxed text-[#e6dac8] sm:text-[15px]">
                       {info.desc}
                     </p>
+                    {spec && <div className="mt-3 w-full border-l-2 border-amber-500 bg-[#352518] px-3 py-2 text-sm text-[#ffe0ac]">
+                      <strong>{TALENTS[hud.hero].name[save.settings.lang]}</strong>
+                      <div>{spec[save.settings.lang]}</div>
+                    </div>}
 
                     {(readySyns.length > 0 || nearSyns.length > 0) && (
                       <div className="mt-3.5 flex w-full flex-col gap-1.5 border-t border-white/12 pt-2.5">
@@ -1197,7 +1227,7 @@ export default function App() {
       {/* Ancient Amulet 1-of-3 Picker */}
       {phase === 'amulet' && hud && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/82 p-3 safe-top safe-bottom safe-x sm:p-5">
-          <div className="gothic-panel relative w-[min(980px,96vw)] border-[#2e8f7b]/75 p-5 sm:p-7">
+          <div className="gothic-panel relative w-[min(980px,96vw)] max-h-[92dvh] overflow-y-auto border-[#2e8f7b]/75 p-5 sm:p-7">
             <span className="pointer-events-none absolute left-1.5 top-1.5 h-3.5 w-3.5 border-l border-t border-[#7cf6e0]/75" />
             <span className="pointer-events-none absolute right-1.5 top-1.5 h-3.5 w-3.5 border-r border-t border-[#7cf6e0]/75" />
             <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3.5 w-3.5 border-b border-l border-[#7cf6e0]/75" />
@@ -1215,6 +1245,7 @@ export default function App() {
             <div className="ember-scroll mt-5 grid max-h-[68dvh] grid-cols-1 gap-3.5 overflow-y-auto md:grid-cols-3 md:gap-4">
               {hud.amuletChoices.map((amId: AmuletId, idx) => {
                 const def = AMULET_DEFS[amId];
+                const evolves = hud.pickedWeapons.find(w => EVOLUTION[w] === amId);
                 const hasPair = Boolean(def.synergyPair && hud.amulets.includes(def.synergyPair));
                 return (
                   <button
@@ -1234,7 +1265,7 @@ export default function App() {
                       <span style={{ color: def.accentHex }}>[{idx + 1}]</span>
                       {hasPair && (
                         <span className="border border-[#ffd166]/75 bg-[#2a1d0a] px-2 py-0.5 text-xs text-[#ffe39a]">
-                          SYNERGIA!
+                          {save.settings.lang === 'pl' ? 'SYNERGIA' : 'SYNERGY'}
                         </span>
                       )}
                     </div>
@@ -1244,6 +1275,10 @@ export default function App() {
                     <p className="mt-2.5 text-sm leading-relaxed text-[#e6dac8] sm:text-[15px]">
                       {def.desc[save.settings.lang]}
                     </p>
+                    {evolves && <div className="mt-3 w-full border-l-2 border-amber-500 bg-[#352518] px-3 py-2 text-sm text-[#ffe0ac]">
+                      {hud.level >= 2 ? (save.settings.lang === 'pl' ? 'Ewolucja teraz' : 'Evolve now') : (save.settings.lang === 'pl' ? 'Ewolucja na poz. 2' : 'Evolve at level 2')}
+                      <div className="font-bold">{t.focusNames[evolves]} → {t.evolvedNames[evolves]}</div>
+                    </div>}
                     <div className="mt-3.5 w-full border-t border-white/12 pt-2.5 text-xs sm:text-[13px] font-medium text-[#92f8e0]">
                       {def.synergyDesc[save.settings.lang]}
                     </div>
@@ -1258,6 +1293,8 @@ export default function App() {
       {/* Portal Branching Circle Map */}
       {phase === 'circlemap' && hud && (
         <CircleMapModal
+          onVow={vow => engineRef.current?.chooseVow(vow)}
+          onFinish={() => engineRef.current?.finishJourney()}
           hud={hud}
           lang={save.settings.lang}
           onSelectNode={(nodeId) => {
@@ -1454,10 +1491,10 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9964e]/30 pb-2">
                 <div className="text-left">
                   <div className="text-xs font-bold tracking-[0.2em] text-[#e6b162]">
-                    {t.postMortemTitle}
+                    {hud.journey.finished ? t.subtitle : t.postMortemTitle}
                   </div>
                   <h2 className="font-display text-xl font-bold tracking-[0.14em] text-[#faf0de] sm:text-2xl">
-                    {t.fallen}
+                    {hud.journey.finished ? (save.settings.lang === 'pl' ? 'ŚWIT NAD PORTEM' : 'DAWN OVER THE HARBOUR') : t.fallen}
                   </h2>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -1477,7 +1514,7 @@ export default function App() {
 
               <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-xs text-[#cbbca8] sm:text-sm">
                 <span className="truncate">
-                  {hud.deathReason === 'fall'
+                  {hud.journey.finished ? t.narratorLines[hud.journey.vow === 'bind' ? 'home' : 'rest'] : hud.deathReason === 'fall'
                     ? t.deathFall
                     : hud.deathReason === 'retire'
                       ? t.deathRetire

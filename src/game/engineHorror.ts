@@ -5,6 +5,7 @@ import {
   type AmuletId,
   type ArenaStyle,
   type CircleNode,
+  type BellJourney,
   type EnemyKind,
   type HorrorEventId,
 } from './types';
@@ -20,17 +21,25 @@ export interface BlackHoleEntity {
   damage: number;
 }
 
-export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = 'cathedral'): CircleNode[] {
+export function beginJourney(location: ArenaStyle, nextStage?: number): BellJourney {
+  const opening: Record<ArenaStyle, string> = {
+    hub: 'stage0_hub', cathedral: 'stage1_cathedral', corridors: 'stage1_corridors',
+    port: 'stage2_port', crypt: 'stage3_crypt', city: 'stage5_city',
+  };
+  // Pre-story checkpoints know only the current arena and next stage.
+  const node = nextStage && buildCircleMapNodes([]).find(n => n.stage === nextStage - 1 && n.location === location);
+  return { path: [node ? node.id : opening[location]], vow: null, finished: false };
+}
+
+export function buildCircleMapNodes(path: string[]): CircleNode[] {
   // Branching Darkest Dungeon / Slay the Spire style progression through 6 horror locations
-  const nodes: CircleNode[] = [
+  const nodes: Omit<CircleNode, 'cleared' | 'available'>[] = [
     {
       id: 'stage0_hub',
       stage: 0,
       row: 0,
       location: 'hub',
       nodeType: 'hub',
-      cleared: currentStage > 0,
-      available: currentStage === 0,
       nextIds: ['stage1_cathedral', 'stage1_corridors'],
     },
     {
@@ -39,8 +48,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 0,
       location: 'cathedral',
       nodeType: 'combat',
-      cleared: currentStage > 1 || (currentStage === 1 && currentLoc === 'cathedral'),
-      available: currentStage === 1 || currentStage === 0,
       nextIds: ['stage2_corridors', 'stage2_port'],
     },
     {
@@ -49,8 +56,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 1,
       location: 'corridors',
       nodeType: 'secret',
-      cleared: currentStage > 1 || (currentStage === 1 && currentLoc === 'corridors'),
-      available: currentStage === 1 || currentStage === 0,
       nextIds: ['stage2_port', 'stage2_altar'],
     },
     {
@@ -59,8 +64,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 0,
       location: 'corridors',
       nodeType: 'curio',
-      cleared: currentStage > 2,
-      available: currentStage === 2,
       nextIds: ['stage3_port', 'stage3_crypt'],
     },
     {
@@ -69,8 +72,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 1,
       location: 'port',
       nodeType: 'relic',
-      cleared: currentStage > 2,
-      available: currentStage === 2,
       nextIds: ['stage3_port', 'stage3_crypt'],
     },
     {
@@ -79,8 +80,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 2,
       location: 'cathedral',
       nodeType: 'altar',
-      cleared: currentStage > 2,
-      available: currentStage === 2,
       nextIds: ['stage3_crypt'],
     },
     {
@@ -89,8 +88,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 0,
       location: 'port',
       nodeType: 'combat',
-      cleared: currentStage > 3,
-      available: currentStage === 3,
       nextIds: ['stage4_crypt', 'stage4_camp'],
     },
     {
@@ -99,8 +96,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 1,
       location: 'crypt',
       nodeType: 'curio',
-      cleared: currentStage > 3,
-      available: currentStage === 3,
       nextIds: ['stage4_crypt', 'stage4_camp', 'stage4_altar'],
     },
     {
@@ -109,8 +104,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 0,
       location: 'crypt',
       nodeType: 'combat',
-      cleared: currentStage > 4,
-      available: currentStage === 4,
       nextIds: ['stage5_city'],
     },
     {
@@ -119,8 +112,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 1,
       location: 'hub',
       nodeType: 'camp',
-      cleared: currentStage > 4,
-      available: currentStage === 4,
       nextIds: ['stage5_city'],
     },
     {
@@ -129,8 +120,6 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 2,
       location: 'cathedral',
       nodeType: 'altar',
-      cleared: currentStage > 4,
-      available: currentStage === 4,
       nextIds: ['stage5_city'],
     },
     {
@@ -139,12 +128,15 @@ export function buildCircleMapNodes(currentStage = 0, currentLoc: ArenaStyle = '
       row: 0,
       location: 'city',
       nodeType: 'boss',
-      cleared: currentStage > 5,
-      available: currentStage >= 5,
       nextIds: ['stage0_hub'],
     },
   ];
-  return nodes;
+  const last = nodes.find(n => n.id === path.at(-1));
+  return nodes.map(node => ({
+    ...node,
+    cleared: path.includes(node.id) && !last?.nextIds.includes(node.id),
+    available: last?.nextIds.includes(node.id) ?? false,
+  }));
 }
 
 export function pickLocationEnemy(location: ArenaStyle, elapsed: number, roll: number): EnemyKind {

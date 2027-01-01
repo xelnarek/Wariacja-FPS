@@ -100,8 +100,8 @@ export function PWAInstallButton({ lang }: { lang: Lang }) {
               )}
               <p className="border border-[#c9964e]/25 bg-[#15101b] p-2.5 text-[11px] text-[#b9aa99]">
                 {lang === 'pl'
-                  ? 'Jeśli potrzebujesz pliku instalacyjnego .apk, możesz wyeksportować tę gotową aplikację PWA do Android APK za pomocą narzędzia Bubblewrap lub Capacitor po pobraniu kodu.'
-                  : 'If you need a standalone .apk file, you can package this PWA into an Android APK using Bubblewrap or Capacitor after exporting the project.'}
+                  ? 'Poczekaj na pobranie wszystkich zasobów przed pierwszą grą offline.'
+                  : 'Allow the game to finish downloading its files before playing offline.'}
               </p>
             </div>
           </div>

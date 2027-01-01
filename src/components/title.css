@@ -1,0 +1,53 @@
+.bell-title {
+  --edge: max(6vw,env(safe-area-inset-left));
+  position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column;
+  overflow-y: auto; touch-action: pan-y; color: #eee2ce;
+  padding: max(2.6dvh,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right)) env(safe-area-inset-bottom) var(--edge);
+  background: linear-gradient(0deg,#070709 0%,transparent 23%),
+    linear-gradient(90deg, #040608bd 0%,#08070a58 31%,transparent 60%),
+    url('../assets/images/bell.webp') 66% center / cover no-repeat #08080b;
+}
+.bell-title button { cursor:pointer; transition: color .18s, filter .18s, border-color .18s }
+.bell-title button:is(:hover,:focus-visible) {color:white; filter:brightness(1.28); border-color:#edb663}
+.bell-title button:focus-visible {outline:1px solid #ffdc93; outline-offset:3px}
+.bell-title header {display:flex; align-items:center; gap:1.6em; justify-content:end; font-size:11px; font-weight:700; letter-spacing:.11em; color:#edc581; text-shadow:0 2px 6px black}
+.bell-lang {padding:6px 11px; background:#0b0a09b8; border:1px solid #96744c}
+.bell-title section {width:min(36vw,57dvh,610px); min-width:286px; margin:auto 0; padding:3dvh 0; text-align:center; position:relative}
+.bell-title h1 {font-weight:770; font-size:min(8vw,12.6dvh,132px); text-transform:uppercase; line-height:.86; letter-spacing:.055em; padding:.1em 0; background:linear-gradient(#fff7df 12%,#cfaa75 48%,#fff5d5 59%,#bf8e5a); background-clip:text; color:transparent; filter:drop-shadow(0 5px 16px #020102)}
+.bell-title h1 span {letter-spacing:.108em; padding-left:.055em}
+.bell-sub {display:flex; align-items:center; gap:1.5em; margin:1.1dvh 2% 5.3dvh; white-space:nowrap; color:#f1bf7f; font-size:clamp(10px,1.58dvh,16px); letter-spacing:.46em; font-weight:700}
+.bell-sub::before,.bell-sub::after {content:""; flex:1; height:7px; background:linear-gradient(90deg,transparent 0%,#da9c54 95%) left center/100% 1px no-repeat, linear-gradient(45deg, #cf9151,#f6bc72) right center/6px 6px no-repeat;clip-path:polygon(0 0,calc(100% - 7px) 50%,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,calc(100% - 7px) 50%,0 100%)}
+.bell-sub::after {transform:scaleX(-1)}
+.bell-details {font-size:clamp(10px,1.58dvh,15px);color:#e2d0b9;letter-spacing:.09em;margin-bottom:1.45dvh;text-shadow:0 1px 5px black}
+.bell-start {position:relative;display:flex;align-items:center;justify-content:center;gap:1em;width:100%; min-height:clamp(44px,7.8dvh,76px); background:linear-gradient(90deg,#350e0a 0%,#85251b 50%,#350e0a 100%);border:1px solid #cb955a;box-shadow:inset 0 0 0 3px #340b0a,inset 0 0 0 4px #d5ac704d,0 5px 26px #000b;font-size:clamp(14px,2.4dvh,24px);letter-spacing:.1em;color:#ffedc8;font-weight:750;text-shadow:0 2px 4px #200400}
+.bell-start::before,.bell-start::after {content:"";position:absolute;width:9px;height:9px;background:#b67d45;border:1px solid #ffcf83;transform:rotate(45deg);left:-5px}
+.bell-start::after {left:auto;right:-5px}
+.bell-paths {display:grid;grid-template-columns:1fr 1fr;gap:.45dvh 1vw;margin-top:2.1dvh}
+.bell-paths button,.bell-title nav button {display:flex; align-items:center;justify-content:center;gap:.68em; font-weight:600;white-space:nowrap;min-height:max(40px,5.6dvh);text-shadow:0 2px 5px black}
+.bell-paths button {font-size:clamp(11px,1.75dvh,17px);border-bottom:1px solid #c997543d}
+.bell-paths svg,.bell-title nav svg {color:#dcab70;width:1.32em;height:1.32em}
+.bell-title nav {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 1em;padding:1.45dvh 0 2.4dvh;border-top:1px solid #ae84534d;position:relative}
+.bell-title nav button {font-size:clamp(10px,.87vw,15px);letter-spacing:.13em}
+.bell-ash {position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.bell-ash i {position:absolute;top:97%;width:2px;height:2px;background:#ffca76;box-shadow:0 0 6px 1px #ff561b;border-radius:50%;animation:bell-rise 7s linear infinite}
+@keyframes bell-rise {0%,100% {opacity:0} 35% {opacity:.85} 100% {transform:translate(6vw,-72dvh)}}
+@media (prefers-reduced-motion:reduce) {.bell-ash {display:none}}
+@media (max-aspect-ratio: 1/1) {
+  .bell-title {background-position:75% center;box-shadow:inset 0 0 0 100vmax #06060a61}
+  .bell-title section {width:min(90%,420px);margin:auto}
+  .bell-title h1 {font-size:min(17vw,12dvh)}
+  .bell-title header {padding-top:2rem}
+  .bell-title nav {justify-content:center;gap:0 1.6rem}
+}
+@media (max-height:550px) and (orientation:landscape) {
+  .bell-title {--edge:max(4vw,env(safe-area-inset-left));padding-top:max(2dvh,env(safe-area-inset-top))}
+  .bell-title header {position:absolute; top:max(2.8dvh,env(safe-area-inset-top)); right:max(3vw,env(safe-area-inset-right));gap:1em}
+  .bell-title section {padding:1dvh 0;width:41vw}
+  .bell-title h1 {font-size:clamp(32px,12dvh,66px)}
+  .bell-title nav {padding:.6dvh 0;gap:0 5px}
+  .bell-title nav button {letter-spacing:.035em;font-size:9px}
+  .bell-paths {margin-top:1dvh}
+  .bell-paths button,.bell-title nav button {min-height:36px}
+  .bell-sub {margin-bottom:2dvh}
+  .bell-start {min-height:40px}
+}
