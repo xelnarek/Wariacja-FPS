@@ -130,7 +130,7 @@ export function MobileControls({
                 e.stopPropagation();
                 engineRef.current?.triggerExecute();
               }}
-              className="flex h-11 items-center gap-1.5 rounded-full border border-[#ffd166]/90 bg-[#2a1808]/94 px-3.5 text-[11px] font-bold tracking-wider text-[#ffe48f] shadow-lg"
+              className="flex h-11 items-center gap-1.5 rounded-full border border-[#ffd166]/90 bg-[#2a1808]/94 px-4 text-xs font-bold tracking-wider text-[#ffe48f] shadow-lg"
               aria-label={isPl ? 'Dobij' : 'Execute'}
             >
               <Skull className="h-4 w-4" />
@@ -144,7 +144,7 @@ export function MobileControls({
                 e.stopPropagation();
                 engineRef.current?.enterPortal();
               }}
-              className="flex h-11 items-center gap-1.5 rounded-full border border-[#4b9e96]/90 bg-[#0b231e]/94 px-3.5 text-[11px] font-bold tracking-wider text-[#8ef7de] shadow-lg"
+              className="flex h-11 items-center gap-1.5 rounded-full border border-[#4b9e96]/90 bg-[#0b231e]/94 px-4 text-xs font-bold tracking-wider text-[#8ef7de] shadow-lg"
               aria-label="Portal"
             >
               <Compass className="h-4 w-4" />
@@ -158,7 +158,7 @@ export function MobileControls({
                 e.stopPropagation();
                 engineRef.current?.pickupWeaponDrop();
               }}
-              className="flex h-11 items-center gap-1.5 rounded-full border border-[#f09a42]/90 bg-[#1a1008]/94 px-3.5 text-[11px] font-bold tracking-wider text-[#ffd9a8] shadow-lg"
+              className="flex h-11 items-center gap-1.5 rounded-full border border-[#f09a42]/90 bg-[#1a1008]/94 px-4 text-xs font-bold tracking-wider text-[#ffd9a8] shadow-lg"
               aria-label={isPl ? 'Podnieś broń' : 'Pick up'}
             >
               <Sparkles className="h-4 w-4" />
@@ -196,14 +196,14 @@ export function MobileControls({
         }}
         style={{
           right: 'max(0.95rem, env(safe-area-inset-right))',
-          bottom: 'max(5.1rem, calc(env(safe-area-inset-bottom) + 4.3rem))',
+          bottom: 'max(5.5rem, calc(env(safe-area-inset-bottom) + 4.8rem))',
           touchAction: 'none',
         }}
-        className="pointer-events-auto fixed flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 border-[#e0383e]/95 bg-[#360d12]/88 text-[#ffb2aa] shadow-[0_0_20px_rgba(217,40,50,0.35)] active:scale-95"
+        className="pointer-events-auto fixed flex h-17 w-17 flex-col items-center justify-center rounded-full border-2 border-[#e0383e]/95 bg-[#360d12]/90 text-[#ffbeb6] shadow-[0_0_22px_rgba(217,40,50,0.38)] active:scale-95"
         aria-label={isPl ? 'Ogień' : 'Fire'}
       >
         <Crosshair className="h-6 w-6" />
-        <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider leading-none">
+        <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider leading-none">
           {isPl ? 'Ogień' : 'Fire'}
         </span>
       </button>
@@ -216,19 +216,19 @@ export function MobileControls({
           engineRef.current?.triggerWeaponMode2();
         }}
         style={{
-          right: 'calc(max(0.95rem, env(safe-area-inset-right)) + 4.6rem)',
-          bottom: 'calc(max(5.1rem, calc(env(safe-area-inset-bottom) + 4.3rem)) + 2.35rem)',
+          right: 'calc(max(0.95rem, env(safe-area-inset-right)) + 4.8rem)',
+          bottom: 'calc(max(5.5rem, calc(env(safe-area-inset-bottom) + 4.8rem)) + 2.45rem)',
           touchAction: 'none',
         }}
         className={`pointer-events-auto fixed flex h-12 w-12 flex-col items-center justify-center rounded-full border transition-colors active:scale-95 ${
           mode2Ready
-            ? 'border-[#4b9e96]/95 bg-[#0d2628]/90 text-[#92fff2] shadow-[0_0_12px_rgba(75,158,150,0.32)]'
-            : 'border-[#4a5256]/50 bg-[#0d1214]/70 text-[#728085]'
+            ? 'border-[#4b9e96]/95 bg-[#0d2628]/92 text-[#92fff2] shadow-[0_0_12px_rgba(75,158,150,0.32)]'
+            : 'border-[#556065]/55 bg-[#0d1214]/78 text-[#8f9ea3]'
         }`}
         aria-label="M2"
       >
         <Zap className="h-4 w-4" />
-        <span className="mt-0.5 text-[8.5px] font-bold uppercase tracking-wider leading-none">
+        <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider leading-none">
           M2
         </span>
       </button>
@@ -242,14 +242,14 @@ export function MobileControls({
         }}
         style={{
           right: 'calc(max(0.95rem, env(safe-area-inset-right)) + 0.5rem)',
-          bottom: 'calc(max(5.1rem, calc(env(safe-area-inset-bottom) + 4.3rem)) + 5.1rem)',
+          bottom: 'calc(max(5.5rem, calc(env(safe-area-inset-bottom) + 4.8rem)) + 5.2rem)',
           touchAction: 'none',
         }}
-        className="pointer-events-auto fixed flex h-11 w-11 flex-col items-center justify-center rounded-full border border-[#c9964e]/65 bg-[#15101b]/88 text-[#eadbc4] active:scale-95"
+        className="pointer-events-auto fixed flex h-12 w-12 flex-col items-center justify-center rounded-full border border-[#c9964e]/75 bg-[#15101b]/90 text-[#f2e4ce] active:scale-95"
         aria-label={isPl ? 'Skok' : 'Jump'}
       >
         <ArrowUp className="h-4 w-4" />
-        <span className="text-[8px] font-bold uppercase tracking-wider leading-none">
+        <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider leading-none">
           {isPl ? 'Skok' : 'Jump'}
         </span>
       </button>
@@ -262,19 +262,19 @@ export function MobileControls({
           engineRef.current?.triggerDash();
         }}
         style={{
-          right: 'calc(max(0.95rem, env(safe-area-inset-right)) + 5.1rem)',
-          bottom: 'calc(max(5.1rem, calc(env(safe-area-inset-bottom) + 4.3rem)) - 0.1rem)',
+          right: 'calc(max(0.95rem, env(safe-area-inset-right)) + 5.2rem)',
+          bottom: 'calc(max(5.5rem, calc(env(safe-area-inset-bottom) + 4.8rem)) - 0.1rem)',
           touchAction: 'none',
         }}
-        className={`pointer-events-auto fixed flex h-11 w-11 flex-col items-center justify-center rounded-full border active:scale-95 ${
+        className={`pointer-events-auto fixed flex h-12 w-12 flex-col items-center justify-center rounded-full border active:scale-95 ${
           dashReady
-            ? 'border-[#e3a858]/85 bg-[#1f140a]/90 text-[#f5cf8e]'
-            : 'border-[#5a4a3a]/45 bg-[#120d0a]/72 text-[#807060]'
+            ? 'border-[#e3a858]/90 bg-[#1f140a]/92 text-[#f7d496]'
+            : 'border-[#5a4a3a]/55 bg-[#120d0a]/78 text-[#948474]'
         }`}
         aria-label={isPl ? 'Unik' : 'Dash'}
       >
         <Wind className="h-4 w-4" />
-        <span className="text-[8px] font-bold uppercase tracking-wider leading-none">
+        <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider leading-none">
           {isPl ? 'Unik' : 'Dash'}
         </span>
       </button>
@@ -288,15 +288,15 @@ export function MobileControls({
             engineRef.current?.triggerKillstreakSpecial();
           }}
           style={{
-            right: 'calc(max(0.95rem, env(safe-area-inset-right)) + 4.1rem)',
-            bottom: 'calc(max(5.1rem, calc(env(safe-area-inset-bottom) + 4.3rem)) + 6.1rem)',
+            right: 'calc(max(0.95rem, env(safe-area-inset-right)) + 4.2rem)',
+            bottom: 'calc(max(5.5rem, calc(env(safe-area-inset-bottom) + 4.8rem)) + 6.2rem)',
             touchAction: 'none',
           }}
-          className="pointer-events-auto fixed flex h-12 w-12 animate-pulse flex-col items-center justify-center rounded-full border-2 border-[#ffd166] bg-[#36160a]/95 text-[#ffe38a] shadow-[0_0_20px_rgba(255,160,64,0.55)] active:scale-95"
+          className="pointer-events-auto fixed flex h-13 w-13 animate-pulse flex-col items-center justify-center rounded-full border-2 border-[#ffd166] bg-[#36160a]/95 text-[#ffe38a] shadow-[0_0_20px_rgba(255,160,64,0.55)] active:scale-95"
           aria-label={isPl ? 'Katarzys' : 'Catharsis'}
         >
           <Flame className="h-4 w-4 text-[#ffae42]" />
-          <span className="mt-0.5 text-[7.5px] font-bold uppercase tracking-wider leading-none">
+          <span className="mt-0.5 text-[10px] font-bold uppercase tracking-wider leading-none">
             {isPl ? 'Rzeź' : 'Fury'}
           </span>
         </button>

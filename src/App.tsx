@@ -494,50 +494,50 @@ export default function App() {
             <div className="relative pl-4 sm:pl-5">
               {/* Tarnished brass & dried-blood crest spine */}
               <div
-                className="pointer-events-none absolute bottom-1 left-0 top-0.5 w-[2px]"
+                className="pointer-events-none absolute bottom-1 left-0 top-0.5 w-[3px]"
                 style={{
-                  background: `linear-gradient(180deg, #b52424 0%, #d49d4f 52%, transparent 100%)`,
+                  background: `linear-gradient(180deg, #c92b28 0%, #e4ab58 55%, transparent 100%)`,
                 }}
               />
-              <div className="text-[10px] font-semibold tracking-[0.34em] text-[#d6a35c] sm:text-[11px]">
+              <div className="text-xs font-bold tracking-[0.26em] text-[#e6b368] sm:text-sm [text-shadow:0_2px_10px_rgba(0,0,0,0.95)]">
                 {t.subtitle}
               </div>
               <h1
-                className="font-display mt-0.5 text-4xl font-extrabold tracking-[0.16em] text-[#f5e7ce] sm:text-6xl"
+                className="font-display mt-0.5 text-4xl font-extrabold tracking-[0.14em] text-[#faf0de] sm:text-6xl"
                 style={{
                   textShadow:
-                    '0 6px 32px rgba(0,0,0,0.96), 0 0 38px rgba(178,42,32,0.34)',
+                    '0 6px 32px rgba(0,0,0,0.98), 0 0 42px rgba(178,42,32,0.38)',
                 }}
               >
                 EMBER ABYSS
               </h1>
               {/* Sculpted hairline brass rule under title */}
-              <div className="mt-1.5 flex items-center gap-2">
-                <div className="h-[1px] w-32 bg-gradient-to-r from-[#d8a256] via-[#8c2320] to-transparent sm:w-52" />
-                <span className="inline-block h-1.5 w-1.5 rotate-45 border border-[#e3a858] bg-[#2a0f12]" />
-                <div className="h-[1px] w-14 bg-gradient-to-r from-[#d8a256]/65 to-transparent" />
+              <div className="mt-2 flex items-center gap-2">
+                <div className="h-[1px] w-36 bg-gradient-to-r from-[#e3ab5c] via-[#9e2620] to-transparent sm:w-56" />
+                <span className="inline-block h-2 w-2 rotate-45 border border-[#f0bc6e] bg-[#2a0f12]" />
+                <div className="h-[1px] w-16 bg-gradient-to-r from-[#e3ab5c]/70 to-transparent" />
               </div>
               {/* Clean unboxed metadata strip (no pill boxes!) */}
-              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] font-medium tracking-[0.1em] text-[#d8c7b0] [text-shadow:0_2px_8px_rgba(0,0,0,0.95)]">
-                <span className="text-[#f2dfc0]">{heroInfo.name}</span>
-                <span className="text-[#8a7560]" aria-hidden="true">·</span>
-                <span className="text-[#d99d50]">{t.modes[runConfig.mode].label}</span>
-                <span className="text-[#8a7560]" aria-hidden="true">·</span>
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold tracking-[0.06em] text-[#e8dac5] sm:text-sm [text-shadow:0_2px_10px_rgba(0,0,0,0.98)]">
+                <span className="text-[#faf0de]">{heroInfo.name}</span>
+                <span className="text-[#9e8870]" aria-hidden="true">·</span>
+                <span className="text-[#f0b45c]">{t.modes[runConfig.mode].label}</span>
+                <span className="text-[#9e8870]" aria-hidden="true">·</span>
                 <span>{t.skins[save.armory.skin].name}</span>
-                <span className="text-[#8a7560]" aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 text-[#f3ca75] tabular-nums">
-                  <Flame className="h-3.5 w-3.5 text-[#d96926]" />
+                <span className="text-[#9e8870]" aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 text-[#ffd57e] tabular-nums">
+                  <Flame className="h-3.5 w-3.5 text-[#ea7228]" />
                   {save.essence.toLocaleString()} {t.essence}
                 </span>
-                <span className="text-[#8a7560]" aria-hidden="true">·</span>
-                <span className="tabular-nums text-[#ccb8a0]">
+                <span className="text-[#9e8870]" aria-hidden="true">·</span>
+                <span className="tabular-nums text-[#d8c6b0]">
                   {skillRankCount}/27 · {unlockedLoreCount}/{LORE_ORDER.length}
                 </span>
                 {save.bestTime > 0 && (
                   <>
-                    <span className="text-[#8a7560]" aria-hidden="true">·</span>
-                    <span className="inline-flex items-center gap-1 text-[#e8c68e] tabular-nums">
-                      <Trophy className="h-3.5 w-3.5 text-[#e3a858]" />
+                    <span className="text-[#9e8870]" aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 text-[#f0cf92] tabular-nums">
+                      <Trophy className="h-3.5 w-3.5 text-[#e8b464]" />
                       {formatTime(save.bestTime)} / {save.bestScore.toLocaleString()}
                     </span>
                   </>
@@ -545,7 +545,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -559,7 +559,7 @@ export default function App() {
                   updateSettings({ controlMode: nextMode });
                   engineRef.current?.setControlMode(nextMode);
                 }}
-                className="pointer-events-auto cursor-pointer border border-[#b58746]/50 bg-[#0d080c]/90 px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#e6d5bc] transition-colors hover:border-[#e6b364] hover:text-white"
+                className="gothic-btn pointer-events-auto min-h-[40px] cursor-pointer px-3.5 py-2 text-xs font-bold tracking-[0.12em] text-[#efe0c8] transition-colors hover:text-white sm:text-sm"
               >
                 {save.settings.controlMode === 'pc'
                   ? 'PC'
@@ -576,24 +576,24 @@ export default function App() {
                   playClick();
                   updateSettings({ lang: save.settings.lang === 'pl' ? 'en' : 'pl' });
                 }}
-                className="pointer-events-auto cursor-pointer border border-[#b58746]/50 bg-[#0d080c]/90 px-3 py-1.5 text-xs font-semibold tracking-[0.18em] text-[#e6d5bc] transition-colors hover:border-[#e6b364] hover:text-white"
+                className="gothic-btn pointer-events-auto min-h-[40px] cursor-pointer px-3.5 py-2 text-xs font-bold tracking-[0.16em] text-[#efe0c8] transition-colors hover:text-white sm:text-sm"
               >
                 {save.settings.lang.toUpperCase()}
               </button>
             </div>
           </div>
 
-          {/* Bottom Gothic Altar Dock — obsidian & antique brass framing */}
-          <div className="ember-scroll pointer-events-auto relative mx-auto flex max-h-[58dvh] w-[min(1000px,100%)] flex-col gap-3 overflow-y-auto border border-[#b58746]/55 bg-[#0c070b]/93 p-3.5 shadow-[0_-12px_48px_rgba(0,0,0,0.85)] sm:max-h-none sm:p-4">
+          {/* Bottom Gothic Altar Dock — sculpted obsidian & tarnished brass framing */}
+          <div className="gothic-panel ember-scroll pointer-events-auto relative mx-auto flex max-h-[64dvh] w-[min(1120px,100%)] flex-col gap-3.5 overflow-y-auto p-4 sm:max-h-[70dvh] sm:p-5">
             {/* Brass corner filigree */}
-            <span className="pointer-events-none absolute left-1 top-1 h-2.5 w-2.5 border-l border-t border-[#e8bc74]/75" />
-            <span className="pointer-events-none absolute right-1 top-1 h-2.5 w-2.5 border-r border-t border-[#e8bc74]/75" />
-            <span className="pointer-events-none absolute bottom-1 left-1 h-2.5 w-2.5 border-b border-l border-[#e8bc74]/75" />
-            <span className="pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 border-b border-r border-[#e8bc74]/75" />
+            <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#f0c478]/85" />
 
             {/* Tab strip + persistent CTA */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#b58746]/30 pb-2.5">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#c9964e]/35 pb-3">
+              <div className="flex flex-wrap gap-2">
                 {(
                   [
                     { id: 'play' as MenuTab, label: t.tabs.play, Icon: Swords },
@@ -608,42 +608,42 @@ export default function App() {
                       playClick();
                       setMenuTab(id);
                     }}
-                    className={`flex cursor-pointer items-center gap-1.5 border px-3.5 py-1.5 text-[11px] font-bold tracking-[0.15em] transition-colors ${
+                    className={`flex min-h-[42px] cursor-pointer items-center gap-2 border px-4 py-2 text-xs font-bold tracking-[0.14em] transition-colors sm:text-sm ${
                       menuTab === id
-                        ? 'border-[#e3a858] bg-[#2a1513] text-[#faeede] shadow-[inset_0_-2px_0_#d98b32]'
-                        : 'border-[#b58746]/25 bg-[#150e13] text-[#bba892] hover:border-[#b58746]/55 hover:text-[#f5e7ce]'
+                        ? 'gothic-card-active text-[#fff3df] shadow-[inset_0_-2px_0_#e69b3a]'
+                        : 'gothic-btn text-[#cbb8a0] hover:text-white'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 text-[#d99d50]" />
+                    <Icon className="h-4 w-4 text-[#e5a856]" />
                     {label}
                   </button>
                 ))}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
                 {midRunSave && (
                   <button
                     type="button"
                     onClick={resumeSavedTrial}
-                    className="font-display flex cursor-pointer items-center justify-center gap-2 border border-[#c9964e]/75 bg-[#241612] px-4 py-2 text-xs font-bold tracking-[0.14em] text-[#f4d8a6] transition-colors hover:bg-[#38211a]"
+                    className="gothic-btn font-display flex min-h-[44px] cursor-pointer items-center justify-center gap-2 border-[#d99d4e]/80 px-4 py-2 text-xs font-bold tracking-[0.12em] text-[#f7dca8] transition-colors hover:text-white sm:text-sm"
                   >
-                    <Play className="h-3.5 w-3.5 fill-current text-[#e89d42]" />
+                    <Play className="h-4 w-4 fill-current text-[#f0a548]" />
                     {t.resumeRun} · {t.wave} {midRunSave.wave} ({midRunSave.hp} HP)
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={startTraining}
-                  className="font-display flex cursor-pointer items-center justify-center gap-1.5 border border-[#a37d4a]/55 bg-[#1a1114] px-3.5 py-2 text-xs font-bold tracking-[0.14em] text-[#e0ccb0] transition-colors hover:border-[#e3a858] hover:bg-[#2a1a16] hover:text-white"
+                  className="gothic-btn font-display flex min-h-[44px] cursor-pointer items-center justify-center gap-2 px-4 py-2 text-xs font-bold tracking-[0.12em] text-[#ebdac0] transition-colors hover:text-white sm:text-sm"
                 >
-                  <Swords className="h-3.5 w-3.5 text-[#d48b3b]" />
+                  <Swords className="h-4 w-4 text-[#e29542]" />
                   {t.trainingBtn}
                 </button>
                 <button
                   type="button"
                   data-start="true"
                   onClick={startTrial}
-                  className="font-display flex cursor-pointer items-center justify-center gap-2 border border-[#f0b464] bg-gradient-to-b from-[#9e261b] to-[#631312] px-7 py-2 text-sm font-bold tracking-[0.2em] text-[#fff2de] shadow-[0_0_24px_rgba(180,44,28,0.45)] transition-colors hover:from-[#ba2f22] hover:to-[#7a1917]"
+                  className="gothic-btn-primary font-display flex min-h-[44px] cursor-pointer items-center justify-center gap-2.5 px-7 py-2.5 text-sm font-bold tracking-[0.18em] text-[#fff5e4] transition-all sm:text-base"
                 >
                   <Play className="h-4 w-4 fill-current" />
                   {t.start}
@@ -653,12 +653,12 @@ export default function App() {
 
             {/* Tab content */}
             {menuTab === 'play' && (
-              <div className="grid gap-3 md:grid-cols-[1fr_auto]">
+              <div className="grid gap-3.5 md:grid-cols-[1fr_auto]">
                 <div>
-                  <div className="mb-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#c9964e]">
+                  <div className="mb-2 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                     {t.mode}
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     {ALL_MODES.map((m) => (
                       <button
                         key={m}
@@ -667,14 +667,16 @@ export default function App() {
                           playClick();
                           updateRunConfig({ mode: m });
                         }}
-                        className={`flex cursor-pointer flex-col items-start border p-2 text-left transition-colors ${
+                        className={`flex cursor-pointer flex-col items-start border p-3 text-left transition-colors ${
                           runConfig.mode === m
-                            ? 'border-[#e3a858] bg-[#261812] text-[#f5e7ce]'
-                            : 'border-[#c9964e]/22 bg-[#140f19] text-[#b4a593] hover:border-[#c9964e]/45 hover:text-white'
+                            ? 'gothic-card-active text-[#fff3df]'
+                            : 'gothic-card text-[#cbbba8] hover:border-[#e3a858]/60 hover:text-white'
                         }`}
                       >
-                        <span className="text-xs font-bold tracking-wide">{t.modes[m].label}</span>
-                        <span className="mt-0.5 text-[10px] leading-snug text-[#a59684]">
+                        <span className="text-sm font-bold tracking-wide text-[#f8eedb]">
+                          {t.modes[m].label}
+                        </span>
+                        <span className="mt-1 text-xs leading-snug text-[#d4c6b4]">
                           {t.modes[m].desc}
                         </span>
                       </button>
@@ -682,11 +684,11 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="md:w-56">
-                  <div className="mb-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#c9964e]">
+                <div className="md:w-64">
+                  <div className="mb-2 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                     {t.difficulty}
                   </div>
-                  <div className="flex flex-col gap-1.5">
+                  <div className="flex flex-col gap-2">
                     {ALL_DIFFS.map((d) => (
                       <button
                         key={d}
@@ -695,10 +697,10 @@ export default function App() {
                           playClick();
                           updateRunConfig({ difficulty: d });
                         }}
-                        className={`cursor-pointer border px-3 py-1.5 text-left text-xs font-semibold tracking-wider transition-colors ${
+                        className={`min-h-[40px] cursor-pointer border px-3.5 py-2 text-left text-xs font-bold tracking-wider transition-colors sm:text-sm ${
                           runConfig.difficulty === d
-                            ? 'border-[#e36c48] bg-[#2d1310] text-[#ffd4c4]'
-                            : 'border-[#c9964e]/22 bg-[#140f19] text-[#b4a593] hover:text-white'
+                            ? 'gothic-card-active border-[#e8724e] text-[#ffe1d2]'
+                            : 'gothic-card text-[#cbbba8] hover:border-[#e3a858]/60 hover:text-white'
                         }`}
                       >
                         {t.difficulties[d]}
@@ -710,11 +712,11 @@ export default function App() {
             )}
 
             {menuTab === 'hero' && (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 <div>
-                  <div className="mb-1.5 flex items-center justify-between text-[10px] font-semibold tracking-[0.2em] text-[#c9964e]">
+                  <div className="mb-2 flex items-center justify-between text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                     <span>{t.heroLabel}</span>
-                    <span className="text-[#ffd4a6] tabular-nums">
+                    <span className="text-[#ffdda8] tabular-nums">
                       {save.essence.toLocaleString()} {t.essence}
                     </span>
                   </div>
@@ -727,12 +729,12 @@ export default function App() {
                   />
                 </div>
 
-                <div className="grid gap-3 md:grid-cols-[1.2fr_1fr]">
+                <div className="grid gap-3.5 lg:grid-cols-[1.25fr_1fr]">
                   <div>
-                    <div className="mb-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#c9964e]">
+                    <div className="mb-2 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                       {t.pactLabel}
                     </div>
-                    <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                       {ALL_PACTS.map((p) => {
                         const active = runConfig.pact === p;
                         return (
@@ -743,14 +745,16 @@ export default function App() {
                               playClick();
                               updateRunConfig({ pact: p });
                             }}
-                            className={`flex cursor-pointer flex-col items-start border p-2 text-left transition-colors ${
+                            className={`flex cursor-pointer flex-col items-start border p-3 text-left transition-colors ${
                               active
-                                ? 'border-[#e36c48] bg-[#2a1312] text-[#ffdcd0]'
-                                : 'border-[#c9964e]/20 bg-[#140f19] text-[#b4a593] hover:text-white'
+                                ? 'gothic-card-active border-[#e8724e] text-[#ffe6da]'
+                                : 'gothic-card text-[#cbbba8] hover:border-[#e3a858]/60 hover:text-white'
                             }`}
                           >
-                            <span className="text-[11px] font-bold">{t.pacts[p].name}</span>
-                            <span className="mt-0.5 text-[9.5px] leading-snug text-[#aa9b8b]">
+                            <span className="text-xs sm:text-sm font-bold text-[#f8eedb]">
+                              {t.pacts[p].name}
+                            </span>
+                            <span className="mt-1 text-xs leading-snug text-[#cfc1af]">
                               {t.pacts[p].desc}
                             </span>
                           </button>
@@ -759,16 +763,16 @@ export default function App() {
                     </div>
                   </div>
                   {/* Madness Pact I-X Escalation */}
-                  <div className="border border-[#e04232]/35 bg-[#170c12] p-2">
-                    <div className="flex items-center justify-between text-[10px] font-semibold tracking-[0.16em]">
-                      <span className="text-[#ff9c94]">
+                  <div className="gothic-card border-[#e04232]/45 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-1 text-xs font-bold tracking-[0.14em]">
+                      <span className="text-[#ffa49c]">
                         {t.madnessLabel} {runConfig.madnessRank > 0 ? ROMAN_MADNESS[runConfig.madnessRank] : '—'}
                       </span>
-                      <span className="tabular-nums text-[#ffd479]">
+                      <span className="tabular-nums text-[#ffdc85]">
                         +{runConfig.madnessRank * 12}% {t.essence} · +{runConfig.madnessRank * 10}% {t.obols}
                       </span>
                     </div>
-                    <div className="mt-1.5 flex items-center gap-1">
+                    <div className="mt-2.5 flex items-center gap-1.5">
                       <button
                         type="button"
                         disabled={runConfig.madnessRank <= 0}
@@ -776,11 +780,11 @@ export default function App() {
                           playClick();
                           updateRunConfig({ madnessRank: Math.max(0, runConfig.madnessRank - 1) });
                         }}
-                        className="h-6 w-7 cursor-pointer border border-[#c9964e]/35 bg-[#120d16] text-xs font-bold text-[#e6d6bc] hover:border-[#e36c48] disabled:opacity-35"
+                        className="gothic-btn h-9 w-9 cursor-pointer text-sm font-bold text-[#f0e0ca] disabled:opacity-35"
                       >
                         −
                       </button>
-                      <div className="grid flex-1 grid-cols-10 gap-0.5">
+                      <div className="grid flex-1 grid-cols-5 gap-1 sm:grid-cols-10">
                         {Array.from({ length: 10 }, (_, idx) => {
                           const lvl = idx + 1;
                           const active = runConfig.madnessRank >= lvl;
@@ -795,11 +799,11 @@ export default function App() {
                                 });
                               }}
                               title={`${t.madnessLabel} ${ROMAN_MADNESS[lvl]}`}
-                              className="h-4 cursor-pointer border text-[8px] font-bold transition-colors"
+                              className="h-9 cursor-pointer border text-xs font-bold transition-colors"
                               style={{
-                                borderColor: active ? '#ff6448' : 'rgba(201,150,78,0.22)',
-                                backgroundColor: active ? '#6e1e1a' : '#120d16',
-                                color: active ? '#ffd8d0' : '#7b6e65',
+                                borderColor: active ? '#ff6b4e' : 'rgba(201,150,78,0.28)',
+                                backgroundColor: active ? '#73201b' : '#120d16',
+                                color: active ? '#ffe2da' : '#a8998d',
                               }}
                             >
                               {ROMAN_MADNESS[lvl]}
@@ -814,7 +818,7 @@ export default function App() {
                           playClick();
                           updateRunConfig({ madnessRank: Math.min(10, runConfig.madnessRank + 1) });
                         }}
-                        className="h-6 w-7 cursor-pointer border border-[#c9964e]/35 bg-[#120d16] text-xs font-bold text-[#e6d6bc] hover:border-[#e36c48] disabled:opacity-35"
+                        className="gothic-btn h-9 w-9 cursor-pointer text-sm font-bold text-[#f0e0ca] disabled:opacity-35"
                       >
                         +
                       </button>
@@ -825,12 +829,12 @@ export default function App() {
             )}
 
             {menuTab === 'world' && (
-              <div className="grid gap-3 md:grid-cols-[1.4fr_1fr]">
+              <div className="grid gap-3.5 lg:grid-cols-[1.45fr_1fr]">
                 <div>
-                  <div className="mb-1.5 text-[10px] font-semibold tracking-[0.2em] text-[#c9964e]">
+                  <div className="mb-2 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                     {t.arena}
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                     {ALL_ARENAS.map((style) => {
                       const active = save.settings.arenaStyle === style;
                       return (
@@ -841,14 +845,16 @@ export default function App() {
                             playClick();
                             updateSettings({ arenaStyle: style });
                           }}
-                          className={`flex cursor-pointer flex-col items-start border p-2 text-left transition-colors ${
+                          className={`flex cursor-pointer flex-col items-start border p-3 text-left transition-colors ${
                             active
-                              ? 'border-[#e3a858] bg-[#261812] text-[#f5e7ce]'
-                              : 'border-[#c9964e]/22 bg-[#140f19] text-[#b4a593] hover:text-white'
+                              ? 'gothic-card-active text-[#fff3df]'
+                              : 'gothic-card text-[#cbbba8] hover:border-[#e3a858]/60 hover:text-white'
                           }`}
                         >
-                          <span className="text-[11px] font-bold">{t.arenas[style].label}</span>
-                          <span className="mt-0.5 text-[9.5px] leading-snug text-[#a59684]">
+                          <span className="text-xs sm:text-sm font-bold text-[#f8eedb]">
+                            {t.arenas[style].label}
+                          </span>
+                          <span className="mt-1 text-xs leading-snug text-[#cfc1af]">
                             {t.arenas[style].desc}
                           </span>
                         </button>
@@ -857,14 +863,14 @@ export default function App() {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-3">
                   {/* Arena scale + Start wave */}
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div>
-                      <div className="mb-1 text-[10px] font-semibold tracking-[0.18em] text-[#c9964e]">
+                      <div className="mb-1.5 text-xs font-bold tracking-[0.16em] text-[#e6b162]">
                         {t.arenaSizeLabel}
                       </div>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1.5">
                         {(['classic', 'wide'] as ArenaSize[]).map((sz) => (
                           <button
                             key={sz}
@@ -873,10 +879,10 @@ export default function App() {
                               playClick();
                               updateRunConfig({ arenaSize: sz });
                             }}
-                            className={`flex-1 cursor-pointer border px-1.5 py-1 text-[10px] font-semibold transition-colors ${
+                            className={`min-h-[40px] flex-1 cursor-pointer border px-2 py-1.5 text-xs sm:text-sm font-semibold transition-colors ${
                               runConfig.arenaSize === sz
-                                ? 'border-[#e3a858] bg-[#261812] text-[#f5e7ce]'
-                                : 'border-[#c9964e]/22 bg-[#140f19] text-[#b4a593] hover:text-white'
+                                ? 'gothic-card-active text-[#fff3df]'
+                                : 'gothic-card text-[#cbbba8] hover:text-white'
                             }`}
                           >
                             {sz === 'classic' ? '24m' : '32m'}
@@ -886,10 +892,10 @@ export default function App() {
                     </div>
 
                     <div>
-                      <div className="mb-1 text-[10px] font-semibold tracking-[0.18em] text-[#c9964e]">
+                      <div className="mb-1.5 text-xs font-bold tracking-[0.16em] text-[#e6b162]">
                         {t.startWaveLabel}
                       </div>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1.5">
                         {START_WAVES.map((w) => (
                           <button
                             key={w}
@@ -898,10 +904,10 @@ export default function App() {
                               playClick();
                               updateRunConfig({ startWave: w });
                             }}
-                            className={`flex-1 cursor-pointer border py-1 text-[10px] font-semibold transition-colors ${
+                            className={`min-h-[40px] flex-1 cursor-pointer border py-1.5 text-xs sm:text-sm font-semibold transition-colors ${
                               runConfig.startWave === w
-                                ? 'border-[#e3a858] bg-[#261812] text-[#f5e7ce]'
-                                : 'border-[#c9964e]/22 bg-[#140f19] text-[#b4a593] hover:text-white'
+                                ? 'gothic-card-active text-[#fff3df]'
+                                : 'gothic-card text-[#cbbba8] hover:text-white'
                             }`}
                           >
                             {w}
@@ -912,9 +918,9 @@ export default function App() {
                   </div>
 
                   {/* Weather + Frequent bosses */}
-                  <div className="grid grid-cols-[1fr_auto] items-end gap-2">
+                  <div className="grid grid-cols-[1fr_auto] items-end gap-2.5">
                     <div>
-                      <div className="mb-1 text-[10px] font-semibold tracking-[0.18em] text-[#c9964e]">
+                      <div className="mb-1.5 text-xs font-bold tracking-[0.16em] text-[#e6b162]">
                         {t.weatherLabel}
                       </div>
                       <select
@@ -923,7 +929,7 @@ export default function App() {
                           playClick();
                           updateRunConfig({ weatherPref: e.target.value as WeatherPreference });
                         }}
-                        className="w-full cursor-pointer border border-[#c9964e]/35 bg-[#140f19] px-2 py-1 text-[11px] font-semibold text-[#efe7db] outline-none"
+                        className="gothic-inset min-h-[40px] w-full cursor-pointer px-3 py-2 text-xs sm:text-sm font-semibold text-[#f5ebd8] outline-none"
                       >
                         {ALL_WEATHERS.map((wp) => (
                           <option key={wp} value={wp} className="bg-[#120d16]">
@@ -938,10 +944,10 @@ export default function App() {
                         playClick();
                         updateRunConfig({ frequentBosses: !runConfig.frequentBosses });
                       }}
-                      className={`cursor-pointer border px-2.5 py-1 text-[10px] font-semibold tracking-wider transition-colors ${
+                      className={`min-h-[40px] cursor-pointer border px-3.5 py-2 text-xs font-bold tracking-wider transition-colors sm:text-sm ${
                         runConfig.frequentBosses
-                          ? 'border-[#e36c48] bg-[#2d1310] text-[#ffd4c4]'
-                          : 'border-[#c9964e]/25 bg-[#140f19] text-[#a99a8a] hover:text-white'
+                          ? 'gothic-card-active border-[#e8724e] text-[#ffdcd0]'
+                          : 'gothic-card text-[#bfb09e] hover:text-white'
                       }`}
                     >
                       {t.frequentBosses}: {runConfig.frequentBosses ? t.on : t.off}
@@ -952,17 +958,17 @@ export default function App() {
             )}
 
             {/* Secondary navigation bar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#c9964e]/20 pt-2.5">
-              <div className="flex flex-wrap gap-1.5 sm:gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#c9964e]/30 pt-3">
+              <div className="flex flex-wrap gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     playClick();
                     setAltarOpen(true);
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 border border-[#ff8b4a]/55 bg-[#27150e] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-[#ffd4a6] transition-colors hover:border-[#ffd268] hover:text-white sm:px-3"
+                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 border-[#ff8b4a]/60 px-3.5 py-2 text-xs font-bold tracking-[0.1em] text-[#ffd9ae] transition-colors hover:border-[#ffd268] hover:text-white sm:text-[13px]"
                 >
-                  <Flame className="h-3.5 w-3.5 text-[#ff8b4a]" /> {t.altar}
+                  <Flame className="h-4 w-4 text-[#ff8b4a]" /> {t.altar}
                 </button>
                 <button
                   type="button"
@@ -970,9 +976,9 @@ export default function App() {
                     playClick();
                     setArmoryOpen(true);
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 border border-[#e3a858]/55 bg-[#231710] px-2.5 py-1 text-[11px] font-bold tracking-[0.12em] text-[#ffe1a8] transition-colors hover:border-[#ffd268] hover:text-white sm:px-3"
+                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 border-[#e3a858]/60 px-3.5 py-2 text-xs font-bold tracking-[0.1em] text-[#ffe4b2] transition-colors hover:border-[#ffd268] hover:text-white sm:text-[13px]"
                 >
-                  <Sparkles className="h-3.5 w-3.5 text-[#ffd268]" /> {t.armory}
+                  <Sparkles className="h-4 w-4 text-[#ffd268]" /> {t.armory}
                 </button>
                 <button
                   type="button"
@@ -980,9 +986,9 @@ export default function App() {
                     playClick();
                     setLoreOpen(true);
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 border border-[#c9964e]/35 bg-[#16101c] px-2.5 py-1 text-[11px] font-semibold tracking-[0.12em] text-[#e6d6bc] transition-colors hover:border-[#e3a858] hover:text-white sm:px-3"
+                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 px-3.5 py-2 text-xs font-semibold tracking-[0.1em] text-[#ebdac0] transition-colors hover:text-white sm:text-[13px]"
                 >
-                  <BookMarked className="h-3.5 w-3.5 text-[#e3a858]" /> {t.lore}
+                  <BookMarked className="h-4 w-4 text-[#e8b464]" /> {t.lore}
                 </button>
                 <button
                   type="button"
@@ -990,9 +996,9 @@ export default function App() {
                     playClick();
                     setModal('bestiary');
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 border border-[#c9964e]/25 px-2.5 py-1 text-[11px] font-semibold tracking-[0.12em] text-[#d6c8b6] transition-colors hover:border-[#e3a858] hover:text-white sm:px-3"
+                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 px-3.5 py-2 text-xs font-semibold tracking-[0.1em] text-[#dfd0bc] transition-colors hover:text-white sm:text-[13px]"
                 >
-                  <BookOpen className="h-3.5 w-3.5 text-[#e3a858]" /> {t.bestiary}
+                  <BookOpen className="h-4 w-4 text-[#e8b464]" /> {t.bestiary}
                 </button>
                 <button
                   type="button"
@@ -1000,9 +1006,9 @@ export default function App() {
                     playClick();
                     setModal('hall');
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 border border-[#c9964e]/25 px-2.5 py-1 text-[11px] font-semibold tracking-[0.12em] text-[#d6c8b6] transition-colors hover:border-[#e3a858] hover:text-white sm:px-3"
+                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 px-3.5 py-2 text-xs font-semibold tracking-[0.1em] text-[#dfd0bc] transition-colors hover:text-white sm:text-[13px]"
                 >
-                  <Trophy className="h-3.5 w-3.5 text-[#e3a858]" /> {t.hall}
+                  <Trophy className="h-4 w-4 text-[#e8b464]" /> {t.hall}
                 </button>
                 <button
                   type="button"
@@ -1010,9 +1016,9 @@ export default function App() {
                     playClick();
                     setModal('options');
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 border border-[#c9964e]/25 px-2.5 py-1 text-[11px] font-semibold tracking-[0.12em] text-[#d6c8b6] transition-colors hover:border-[#e3a858] hover:text-white sm:px-3"
+                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 px-3.5 py-2 text-xs font-semibold tracking-[0.1em] text-[#dfd0bc] transition-colors hover:text-white sm:text-[13px]"
                 >
-                  <Settings className="h-3.5 w-3.5 text-[#e3a858]" /> {t.options}
+                  <Settings className="h-4 w-4 text-[#e8b464]" /> {t.options}
                 </button>
                 <button
                   type="button"
@@ -1020,12 +1026,12 @@ export default function App() {
                     playClick();
                     setModal('guide');
                   }}
-                  className="flex cursor-pointer items-center gap-1.5 border border-[#c9964e]/25 px-2.5 py-1 text-[11px] font-semibold tracking-[0.12em] text-[#d6c8b6] transition-colors hover:border-[#e3a858] hover:text-white sm:px-3"
+                  className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-2 px-3.5 py-2 text-xs font-semibold tracking-[0.1em] text-[#dfd0bc] transition-colors hover:text-white sm:text-[13px]"
                 >
-                  <HelpCircle className="h-3.5 w-3.5 text-[#e3a858]" /> {t.guide}
+                  <HelpCircle className="h-4 w-4 text-[#e8b464]" /> {t.guide}
                 </button>
               </div>
-              <span className="text-[11px] text-[#9e9080]">
+              <span className="text-xs font-medium text-[#bfa992]">
                 {t.pacts[runConfig.pact].name} · {t.arenaSizes[runConfig.arenaSize]}
               </span>
             </div>
@@ -1035,29 +1041,32 @@ export default function App() {
 
       {/* Gift / Upgrade selection screen */}
       {phase === 'gift' && hud && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/78 p-4">
-          <div className="relative w-[min(860px,96vw)] border border-[#e3a858]/60 bg-[#0d0912] p-6 shadow-2xl">
-            <div className="pointer-events-none absolute inset-1 border border-[#e3a858]/18" />
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/80 p-3 safe-top safe-bottom safe-x sm:p-5">
+          <div className="gothic-panel relative w-[min(980px,96vw)] p-5 sm:p-7">
+            <span className="pointer-events-none absolute left-1.5 top-1.5 h-3.5 w-3.5 border-l border-t border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute right-1.5 top-1.5 h-3.5 w-3.5 border-r border-t border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3.5 w-3.5 border-b border-l border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3.5 w-3.5 border-b border-r border-[#f0c478]/85" />
+
             <div className="text-center">
-              <div className="text-[10px] font-semibold tracking-[0.3em] text-[#e3a858]">
+              <div className="text-xs font-bold tracking-[0.26em] text-[#e8b464] sm:text-sm">
                 {hud.giftReason === 'tier' ? t.giftTierSub : t.giftWaveSub}
               </div>
-              <h2 className="font-display mt-1 text-2xl font-bold tracking-[0.18em] text-[#f5ebd8]">
+              <h2 className="font-display mt-1.5 text-2xl font-bold tracking-[0.16em] text-[#faf0de] sm:text-4xl">
                 {t.chooseGift}
               </h2>
-              <div className="mx-auto mt-2 flex w-48 items-center gap-2">
-                <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-[#e3a858]/70" />
-                <span className="inline-block h-1.5 w-1.5 rotate-45 border border-[#e3a858]" />
-                <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-[#e3a858]/70" />
+              <div className="mx-auto mt-2.5 flex w-56 items-center gap-2">
+                <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-[#e8b464]/80" />
+                <span className="inline-block h-2 w-2 rotate-45 border border-[#e8b464]" />
+                <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-[#e8b464]/80" />
               </div>
             </div>
 
-            <div className="ember-scroll mt-4 grid max-h-[68dvh] gap-2.5 overflow-y-auto pr-0.5 sm:mt-5 sm:grid-cols-3 sm:gap-3">
+            <div className="ember-scroll mt-5 grid max-h-[68dvh] grid-cols-1 gap-3.5 overflow-y-auto pr-0.5 md:grid-cols-3 md:gap-4">
               {hud.giftChoices.map((perk: PerkKind, idx) => {
                 const info = t.perks[perk];
                 const rank = hud.perks[perk] ?? 0;
                 const accent = PERK_ACCENT[perk];
-                // Compute synergies that picking this perk unlocks immediately or advances
                 const matchingSyns = SYNERGY_DEFS.filter(
                   (syn) => syn.requires.includes(perk) && !hud.activeSynergies.includes(syn.id)
                 );
@@ -1085,64 +1094,66 @@ export default function App() {
                       playClick();
                       engineRef.current?.selectGift(perk);
                     }}
-                    className="group relative flex cursor-pointer flex-col items-start border bg-[#150f1c] p-4 text-left transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#1e1528]"
+                    className="gothic-card group relative flex cursor-pointer flex-col items-start p-5 text-left transition-all duration-150 hover:-translate-y-0.5 hover:brightness-110"
                     style={{
-                      borderColor: readySyns.length > 0 ? `${readySyns[0].accentHex}bb` : `${accent}55`,
+                      borderColor: readySyns.length > 0 ? `${readySyns[0].accentHex}cc` : `${accent}66`,
                       boxShadow:
                         readySyns.length > 0
-                          ? `0 0 22px ${readySyns[0].accentHex}2a, inset 0 0 18px ${accent}12`
-                          : `inset 0 0 14px ${accent}0d`,
+                          ? `0 12px 28px rgba(0,0,0,0.75), 0 0 24px ${readySyns[0].accentHex}30, inset 0 1px 0 rgba(255,220,155,0.22)`
+                          : `0 12px 28px rgba(0,0,0,0.7), inset 0 1px 0 rgba(244,198,122,0.18)`,
                     }}
                   >
                     {/* Top accent hairline */}
                     <div
-                      className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-80 transition-opacity group-hover:opacity-100"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-[2px] opacity-85 transition-opacity group-hover:opacity-100"
                       style={{
                         background: `linear-gradient(90deg, transparent 0%, ${accent} 50%, transparent 100%)`,
                       }}
                     />
 
-                    <div className="flex w-full items-center justify-between text-[10px] font-semibold tracking-[0.18em]">
+                    <div className="flex w-full items-center justify-between text-xs font-bold tracking-[0.14em]">
                       <span style={{ color: accent }}>[{idx + 1}]</span>
                       {rank > 0 ? (
                         <span
-                          className="border px-1.5 py-0.5 text-[10px] tabular-nums"
-                          style={{ borderColor: `${accent}70`, color: '#f7eedc' }}
+                          className="border px-2 py-0.5 text-xs tabular-nums"
+                          style={{ borderColor: `${accent}80`, color: '#faf0de' }}
                         >
                           {save.settings.lang === 'pl' ? `RANGA ${rank + 1}` : `RANK ${rank + 1}`}
                         </span>
                       ) : (
-                        <span className="text-[9px] tracking-[0.16em] text-[#9b8d7e]">
+                        <span className="text-xs tracking-[0.14em] text-[#b9aa96]">
                           {save.settings.lang === 'pl' ? 'NOWY DAR' : 'NEW GIFT'}
                         </span>
                       )}
                     </div>
 
-                    <div className="mt-3 flex w-full items-center gap-3">
-                      <PerkGlyph perk={perk} size={56} className="transition-transform duration-150 group-hover:scale-105" />
+                    <div className="mt-3.5 flex w-full items-center gap-3.5">
+                      <PerkGlyph perk={perk} size={62} className="shrink-0 transition-transform duration-150 group-hover:scale-105" />
                       <div className="min-w-0 flex-1">
-                        <div className="font-display text-base font-bold leading-tight tracking-wider text-[#f7ebd4]">
+                        <div className="font-display text-lg font-bold leading-tight tracking-wide text-[#faf0de] sm:text-xl">
                           {info.name}
                         </div>
                         <div
-                          className="mt-1 h-[1px] w-10 opacity-70"
+                          className="mt-1.5 h-[2px] w-12 opacity-80"
                           style={{ backgroundColor: accent }}
                         />
                       </div>
                     </div>
 
-                    <p className="mt-3 text-xs leading-relaxed text-[#cfc3b2]">{info.desc}</p>
+                    <p className="mt-3.5 text-sm leading-relaxed text-[#e6dac8] sm:text-[15px]">
+                      {info.desc}
+                    </p>
 
                     {(readySyns.length > 0 || nearSyns.length > 0) && (
-                      <div className="mt-3 flex w-full flex-col gap-1 border-t border-white/10 pt-2">
+                      <div className="mt-3.5 flex w-full flex-col gap-1.5 border-t border-white/12 pt-2.5">
                         {readySyns.slice(0, 2).map((syn) => (
                           <div
                             key={syn.id}
-                            className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.1em]"
+                            className="flex items-center gap-1.5 text-xs font-bold tracking-[0.06em]"
                             style={{ color: syn.accentHex }}
                           >
-                            <Sparkles className="h-3 w-3 shrink-0" />
-                            <span className="truncate">
+                            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                            <span>
                               {save.settings.lang === 'pl' ? 'ODBLOKUJE' : 'UNLOCKS'}: {syn.name[save.settings.lang]}
                             </span>
                           </div>
@@ -1150,13 +1161,13 @@ export default function App() {
                         {nearSyns.map((syn) => (
                           <div
                             key={syn.id}
-                            className="flex items-center gap-1.5 text-[10px] tracking-[0.08em] text-[#b4a694]"
+                            className="flex items-center gap-1.5 text-xs tracking-[0.05em] text-[#c7b8a4]"
                           >
                             <span
-                              className="inline-block h-1.5 w-1.5 shrink-0 rotate-45"
+                              className="inline-block h-2 w-2 shrink-0 rotate-45"
                               style={{ backgroundColor: syn.accentHex }}
                             />
-                            <span className="truncate">
+                            <span>
                               {save.settings.lang === 'pl' ? 'Synergia' : 'Synergy'}: {syn.name[save.settings.lang]}
                             </span>
                           </div>
@@ -1173,18 +1184,23 @@ export default function App() {
 
       {/* Ancient Amulet 1-of-3 Picker */}
       {phase === 'amulet' && hud && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/82 p-4">
-          <div className="relative w-[min(860px,96vw)] border border-[#2e8f7b]/70 bg-[#0c0911] p-5 shadow-2xl sm:p-6">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/82 p-3 safe-top safe-bottom safe-x sm:p-5">
+          <div className="gothic-panel relative w-[min(980px,96vw)] border-[#2e8f7b]/75 p-5 sm:p-7">
+            <span className="pointer-events-none absolute left-1.5 top-1.5 h-3.5 w-3.5 border-l border-t border-[#7cf6e0]/75" />
+            <span className="pointer-events-none absolute right-1.5 top-1.5 h-3.5 w-3.5 border-r border-t border-[#7cf6e0]/75" />
+            <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3.5 w-3.5 border-b border-l border-[#7cf6e0]/75" />
+            <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3.5 w-3.5 border-b border-r border-[#7cf6e0]/75" />
+
             <div className="text-center">
-              <div className="text-[10px] font-semibold tracking-[0.3em] text-[#2e8f7b]">
+              <div className="text-xs font-bold tracking-[0.24em] text-[#5ce3c7] sm:text-sm">
                 {t.amuletsLabel} ({hud.amulets.length}/10)
               </div>
-              <h2 className="font-display mt-1 text-2xl font-bold tracking-[0.16em] text-[#f5ebd8]">
+              <h2 className="font-display mt-1.5 text-2xl font-bold tracking-[0.16em] text-[#faf0de] sm:text-4xl">
                 {t.chooseAmulet}
               </h2>
-              <p className="mt-1 text-xs text-[#b8a998]">{t.amuletSub}</p>
+              <p className="mt-1.5 text-sm text-[#cbbca8]">{t.amuletSub}</p>
             </div>
-            <div className="mt-5 grid gap-3.5 sm:grid-cols-3">
+            <div className="ember-scroll mt-5 grid max-h-[68dvh] grid-cols-1 gap-3.5 overflow-y-auto md:grid-cols-3 md:gap-4">
               {hud.amuletChoices.map((amId: AmuletId, idx) => {
                 const def = AMULET_DEFS[amId];
                 const hasPair = Boolean(def.synergyPair && hud.amulets.includes(def.synergyPair));
@@ -1196,27 +1212,27 @@ export default function App() {
                       playClick();
                       engineRef.current?.selectAmulet(amId);
                     }}
-                    className="group flex cursor-pointer flex-col items-start border bg-[#140e1a] p-4 text-left transition-all hover:-translate-y-0.5 hover:bg-[#1c1324]"
+                    className="gothic-card group flex cursor-pointer flex-col items-start p-5 text-left transition-all hover:-translate-y-0.5 hover:brightness-110"
                     style={{
-                      borderColor: hasPair ? '#ffd166' : `${def.accentHex}75`,
-                      boxShadow: hasPair ? `0 0 22px ${def.accentHex}38` : 'none',
+                      borderColor: hasPair ? '#ffd166' : `${def.accentHex}85`,
+                      boxShadow: hasPair ? `0 0 24px ${def.accentHex}44` : undefined,
                     }}
                   >
-                    <div className="flex w-full items-center justify-between text-[10px] font-bold tracking-[0.16em]">
+                    <div className="flex w-full items-center justify-between text-xs font-bold tracking-[0.14em]">
                       <span style={{ color: def.accentHex }}>[{idx + 1}]</span>
                       {hasPair && (
-                        <span className="border border-[#ffd166]/65 bg-[#2a1d0a] px-1.5 py-0.5 text-[9px] text-[#ffe196]">
+                        <span className="border border-[#ffd166]/75 bg-[#2a1d0a] px-2 py-0.5 text-xs text-[#ffe39a]">
                           SYNERGIA!
                         </span>
                       )}
                     </div>
-                    <div className="font-display mt-2 text-base font-bold text-[#f7ebd4]">
+                    <div className="font-display mt-2.5 text-lg font-bold text-[#faf0de] sm:text-xl">
                       {def.name[save.settings.lang]}
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#cfc3b2]">
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#e6dac8] sm:text-[15px]">
                       {def.desc[save.settings.lang]}
                     </p>
-                    <div className="mt-3 w-full border-t border-white/10 pt-2 text-[10.5px] text-[#8ef7de]">
+                    <div className="mt-3.5 w-full border-t border-white/12 pt-2.5 text-xs sm:text-[13px] font-medium text-[#92f8e0]">
                       {def.synergyDesc[save.settings.lang]}
                     </div>
                   </button>
@@ -1324,31 +1340,36 @@ export default function App() {
 
       {/* Pause menu */}
       {phase === 'paused' && hud && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4">
-          <div className="w-[min(420px,92vw)] border border-[#c9964e]/55 bg-[#0e0a12] p-6 text-center shadow-2xl">
-            <h2 className="font-display text-2xl font-bold tracking-[0.22em] text-[#f5ebd8]">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/75 p-4">
+          <div className="gothic-panel relative w-[min(480px,94vw)] p-6 text-center sm:p-7">
+            <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#f0c478]/85" />
+
+            <h2 className="font-display text-2xl font-bold tracking-[0.2em] text-[#faf0de] sm:text-3xl">
               {t.paused}
             </h2>
-            <div className="mt-2 text-xs text-[#cbbca7] tabular-nums">
+            <div className="mt-2 text-sm text-[#d6c6b2] tabular-nums">
               {formatTime(hud.elapsed)} · {t.wave} {hud.wave} · {t.kills}: {hud.kills}
             </div>
 
-            <div className="mt-5 flex flex-col gap-2">
+            <div className="mt-5 flex flex-col gap-2.5">
               <button
                 type="button"
                 onClick={() => engineRef.current?.resumeGame()}
-                className="font-display cursor-pointer border border-[#f0b464] bg-[#8f3018] py-2.5 text-sm font-bold tracking-[0.18em] text-[#fff4e4] hover:bg-[#b53e1e]"
+                className="gothic-btn-primary font-display min-h-[46px] cursor-pointer py-2.5 text-sm font-bold tracking-[0.16em] text-[#fff6e8] sm:text-base"
               >
                 {t.resume}
               </button>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     playClick();
                     setAltarOpen(true);
                   }}
-                  className="cursor-pointer border border-[#ff8b4a]/45 bg-[#25140e] py-2 text-xs font-semibold tracking-[0.14em] text-[#ffd4a6] hover:border-[#ffd268]"
+                  className="gothic-btn min-h-[44px] cursor-pointer border-[#ff8b4a]/50 py-2 text-xs font-bold tracking-[0.12em] text-[#ffd9b0] sm:text-sm"
                 >
                   {t.altar}
                 </button>
@@ -1358,19 +1379,19 @@ export default function App() {
                     playClick();
                     setArmoryOpen(true);
                   }}
-                  className="cursor-pointer border border-[#e3a858]/45 bg-[#201510] py-2 text-xs font-semibold tracking-[0.14em] text-[#ffe1a8] hover:border-[#ffd268]"
+                  className="gothic-btn min-h-[44px] cursor-pointer border-[#e3a858]/50 py-2 text-xs font-bold tracking-[0.12em] text-[#ffe4b2] sm:text-sm"
                 >
                   {t.armory}
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => {
                     playClick();
                     setLoreOpen(true);
                   }}
-                  className="cursor-pointer border border-[#c9964e]/35 bg-[#15101b] py-2 text-xs font-semibold tracking-[0.14em] text-[#e6d6bc] hover:border-[#e3a858]"
+                  className="gothic-btn min-h-[44px] cursor-pointer py-2 text-xs font-semibold tracking-[0.12em] text-[#efe0c8] sm:text-sm"
                 >
                   {t.lore}
                 </button>
@@ -1380,7 +1401,7 @@ export default function App() {
                     playClick();
                     setModal('options');
                   }}
-                  className="cursor-pointer border border-[#c9964e]/35 bg-[#15101b] py-2 text-xs font-semibold tracking-[0.14em] text-[#e6d6bc] hover:border-[#e3a858]"
+                  className="gothic-btn min-h-[44px] cursor-pointer py-2 text-xs font-semibold tracking-[0.12em] text-[#efe0c8] sm:text-sm"
                 >
                   {t.options}
                 </button>
@@ -1391,14 +1412,14 @@ export default function App() {
                   playClick();
                   setModal('guide');
                 }}
-                className="cursor-pointer border border-[#c9964e]/35 bg-[#15101b] py-2 text-xs font-semibold tracking-[0.16em] text-[#e6d6bc] hover:border-[#e3a858]"
+                className="gothic-btn min-h-[44px] cursor-pointer py-2 text-xs font-semibold tracking-[0.14em] text-[#efe0c8] sm:text-sm"
               >
                 {t.guide}
               </button>
               <button
                 type="button"
                 onClick={() => engineRef.current?.retireRun()}
-                className="cursor-pointer border border-[#c94a38]/45 bg-[#1f0f0e] py-2 text-xs font-semibold tracking-[0.16em] text-[#ff9d8a] hover:bg-[#2d1512]"
+                className="min-h-[44px] cursor-pointer border border-[#c94a38]/55 bg-[#24100e] py-2 text-xs font-bold tracking-[0.14em] text-[#ffa594] transition-colors hover:bg-[#361614] sm:text-sm"
               >
                 {t.retire}
               </button>
@@ -1410,34 +1431,39 @@ export default function App() {
       {/* Game Over / Zero-Scrollbar Compact 4x2 Post-Mortem Report */}
       {phase === 'gameover' && hud && (
         <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/84 p-2 safe-top safe-bottom safe-x sm:p-4">
-          <div className="flex max-h-[94dvh] w-[min(680px,96vw)] flex-col justify-between gap-1.5 overflow-hidden border border-[#c9964e]/60 bg-[#0d0911] p-2.5 text-center shadow-2xl sm:gap-2.5 sm:p-4">
+          <div className="gothic-panel relative flex max-h-[94dvh] w-[min(760px,96vw)] flex-col justify-between gap-2.5 overflow-hidden p-4 text-center sm:gap-3 sm:p-6">
+            <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#f0c478]/85" />
+            <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#f0c478]/85" />
+
             {/* Compact Header + Killer + Essence */}
             <div>
-              <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#c9964e]/25 pb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9964e]/30 pb-2">
                 <div className="text-left">
-                  <div className="text-[9px] font-semibold tracking-[0.24em] text-[#c9964e] sm:text-[10px]">
+                  <div className="text-xs font-bold tracking-[0.2em] text-[#e6b162]">
                     {t.postMortemTitle}
                   </div>
-                  <h2 className="font-display text-base font-bold tracking-[0.14em] text-[#f5ebd8] sm:text-xl">
+                  <h2 className="font-display text-xl font-bold tracking-[0.14em] text-[#faf0de] sm:text-2xl">
                     {t.fallen}
                   </h2>
                 </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-2">
                   {hud.isNewRecord && (
-                    <span className="border border-[#f0b464]/70 bg-[#2a1d10] px-2 py-0.5 text-[9px] font-bold tracking-[0.18em] text-[#ffd479]">
+                    <span className="border border-[#f0b464]/75 bg-[#2d1e10] px-2.5 py-1 text-xs font-bold tracking-[0.14em] text-[#ffda82]">
                       {t.newRecord}
                     </span>
                   )}
                   {hud.lastEssenceEarned > 0 && (
-                    <span className="inline-flex items-center gap-1 border border-[#ff8b4a]/65 bg-[#26140d] px-2.5 py-0.5 text-[10px] font-bold tracking-[0.12em] text-[#ffd4a6] tabular-nums">
-                      <Flame className="h-3 w-3 text-[#ff8b4a]" />
+                    <span className="inline-flex items-center gap-1.5 border border-[#ff8b4a]/70 bg-[#2a150d] px-3 py-1 text-xs font-bold tracking-[0.1em] text-[#ffdcad] tabular-nums">
+                      <Flame className="h-3.5 w-3.5 text-[#ff8b4a]" />
                       +{hud.lastEssenceEarned} {t.essence}
                     </span>
                   )}
                 </div>
               </div>
 
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-1 text-[10.5px] text-[#b8a998] sm:text-xs">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5 text-xs text-[#cbbca8] sm:text-sm">
                 <span className="truncate">
                   {hud.deathReason === 'fall'
                     ? t.deathFall
@@ -1445,12 +1471,12 @@ export default function App() {
                       ? t.deathRetire
                       : t.deathHp}
                   {hud.postMortem?.lastHitSource && (
-                    <span className="ml-1.5 text-[#ff9c94]">· {hud.postMortem.lastHitSource}</span>
+                    <span className="ml-1.5 font-semibold text-[#ffa89e]">· {hud.postMortem.lastHitSource}</span>
                   )}
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-[#e6d6bc]">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-[#f0e0ca]">
                   <span
-                    className="h-2 w-2 rounded-full"
+                    className="h-2.5 w-2.5 rounded-full"
                     style={{ backgroundColor: HERO_META[hud.hero].accentHex }}
                   />
                   {t.heroes[hud.hero].name}
@@ -1462,7 +1488,7 @@ export default function App() {
             </div>
 
             {/* Compact 4x2 Stats Grid (8 core metrics always visible without scrollbars) */}
-            <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums sm:gap-2">
+            <div className="grid grid-cols-2 gap-2 text-center tabular-nums sm:grid-cols-4 sm:gap-2.5">
               {[
                 { label: t.time, val: formatTime(hud.elapsed), accent: true },
                 { label: t.wave, val: String(hud.wave), accent: true },
@@ -1483,14 +1509,14 @@ export default function App() {
               ].map((cell) => (
                 <div
                   key={cell.label}
-                  className="border border-[#c9964e]/28 bg-[#140f1a] px-1.5 py-1.5 sm:px-2 sm:py-2"
+                  className="gothic-card px-2.5 py-2 sm:px-3 sm:py-2.5"
                 >
-                  <div className="truncate text-[8px] font-semibold tracking-[0.12em] text-[#9c8d7f] sm:text-[9px]">
+                  <div className="truncate text-[11px] font-semibold tracking-[0.1em] text-[#bfb09e]">
                     {cell.label}
                   </div>
                   <div
                     className={`font-display mt-0.5 truncate font-bold ${
-                      cell.accent ? 'text-sm text-[#f5ebd8] sm:text-base' : 'text-xs text-[#e6d6bc] sm:text-sm'
+                      cell.accent ? 'text-base text-[#faf0de] sm:text-xl' : 'text-sm text-[#efe0ca] sm:text-base'
                     }`}
                   >
                     {cell.val}
@@ -1501,7 +1527,7 @@ export default function App() {
 
             {/* Optional 1-line compact unlock/synergy note */}
             {(recentUnlocks.length > 0 || (hud.postMortem?.activeSynergies.length ?? 0) > 0) && (
-              <div className="truncate border border-[#c9964e]/25 bg-[#120d17] px-2.5 py-1 text-[10px] text-[#ffe39c]">
+              <div className="gothic-inset truncate px-3 py-1.5 text-xs font-medium text-[#ffe5a4]">
                 {recentUnlocks.length > 0
                   ? `${t.unlockBanner}: ${recentUnlocks.join(' · ')}`
                   : `${t.synergiesLabel}: ${hud.postMortem!.activeSynergies
@@ -1511,13 +1537,13 @@ export default function App() {
             )}
 
             {/* Always-visible Footer Action Buttons (360-412px safe) */}
-            <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+            <div className="grid grid-cols-3 gap-2 sm:gap-2.5">
               <button
                 type="button"
                 onClick={startTrial}
-                className="font-display flex cursor-pointer items-center justify-center gap-1.5 border border-[#f0b464] bg-[#8f3018] py-2 text-[11px] font-bold tracking-[0.12em] text-[#fff4e4] hover:bg-[#b53e1e] sm:py-2.5 sm:text-xs"
+                className="gothic-btn-primary font-display flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 py-2.5 text-xs font-bold tracking-[0.1em] text-[#fff6e8] sm:text-sm"
               >
-                <RotateCcw className="h-3.5 w-3.5 shrink-0" />
+                <RotateCcw className="h-4 w-4 shrink-0" />
                 <span className="truncate">{t.restart}</span>
               </button>
               <button
@@ -1526,9 +1552,9 @@ export default function App() {
                   playClick();
                   setArmoryOpen(true);
                 }}
-                className="font-display flex cursor-pointer items-center justify-center gap-1.5 border border-[#e3a858]/55 bg-[#231710] py-2 text-[11px] font-bold tracking-[0.12em] text-[#ffe1a8] hover:border-[#ffd268] sm:py-2.5 sm:text-xs"
+                className="gothic-btn font-display flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 border-[#e3a858]/60 py-2.5 text-xs font-bold tracking-[0.1em] text-[#ffe4b2] sm:text-sm"
               >
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#ffd268]" />
+                <Sparkles className="h-4 w-4 shrink-0 text-[#ffd268]" />
                 <span className="truncate">{t.armory}</span>
               </button>
               <button
@@ -1538,7 +1564,7 @@ export default function App() {
                   engineRef.current?.returnToTitle();
                   setMidRunSave(loadMidRunSave());
                 }}
-                className="font-display flex cursor-pointer items-center justify-center border border-[#c9964e]/40 bg-[#15101b] py-2 text-[11px] font-bold tracking-[0.12em] text-[#e6d6bc] hover:border-[#e3a858] sm:py-2.5 sm:text-xs"
+                className="gothic-btn font-display flex min-h-[44px] cursor-pointer items-center justify-center py-2.5 text-xs font-bold tracking-[0.1em] text-[#efe0c8] sm:text-sm"
               >
                 <span className="truncate">{t.menuBtn}</span>
               </button>

@@ -139,16 +139,16 @@ export function DeathsDoorCinematic({
         <button
           type="button"
           onClick={onSkip}
-          className="inline-flex cursor-pointer items-center gap-2 border border-[#e06a5c]/70 bg-[#18070a]/90 px-4 py-2 text-xs font-semibold tracking-[0.14em] text-[#ffe2dc] transition-colors hover:border-[#ffaa94] hover:bg-[#310d12] whitespace-nowrap shrink-0"
+          className="gothic-btn inline-flex min-h-[42px] cursor-pointer items-center gap-2 border-[#e06a5c]/75 px-4 py-2 text-xs sm:text-sm font-semibold tracking-[0.12em] text-[#ffe4de] transition-colors hover:border-[#ffaa94] hover:text-white whitespace-nowrap shrink-0"
         >
-          <FastForward className="h-3.5 w-3.5" />
+          <FastForward className="h-4 w-4 text-[#ff8878]" />
           <span>{lang === 'pl' ? 'Pomiń [SPACE / ESC]' : 'Skip [SPACE / ESC]'}</span>
         </button>
       </div>
 
       {/* Center focal title & Deathblow Resist readout */}
       <div className="relative z-20 flex max-w-2xl flex-col items-center px-6 text-center">
-        <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.28em] text-[#ff8878]">
+        <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-[0.22em] text-[#ff9384]">
           <Skull className="h-4 w-4 text-[#ff4c44]" />
           <span>
             {lang === 'pl'
@@ -167,35 +167,35 @@ export function DeathsDoorCinematic({
           {lang === 'pl' ? 'WROTA ŚMIERCI' : "DEATH'S DOOR"}
         </h1>
 
-        <div className="my-3 flex w-56 items-center gap-2">
+        <div className="my-3.5 flex w-60 items-center gap-2">
           <div className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-[#e0483e]" />
-          <span className="h-2 w-2 rotate-45 border border-[#ff8878] bg-[#781216]" />
+          <span className="h-2.5 w-2.5 rotate-45 border border-[#ff8878] bg-[#781216]" />
           <div className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-[#e0483e]" />
         </div>
 
-        <p className="font-display max-w-xl text-base leading-relaxed italic text-[#f3e4d8] drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-xl">
+        <p className="font-display max-w-xl text-base leading-relaxed italic text-[#f6e8dc] drop-shadow-[0_2px_12px_rgba(0,0,0,0.95)] sm:text-xl">
           “{state.quote}”
         </p>
 
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs font-semibold tracking-[0.16em] text-[#ffd4c8] tabular-nums">
+        <div className="gothic-inset mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-xs sm:text-sm font-semibold tracking-[0.12em] text-[#ffe0d6] tabular-nums">
           <span>
             {lang === 'pl' ? 'Odporność na cios śmierci:' : 'Deathblow Resist:'}{' '}
-            <strong className="text-[#ff6f61]">{state.resistChance}%</strong>
+            <strong className="font-mono-num text-[#ff7365]">{state.resistChance}%</strong>
           </span>
-          <span aria-hidden="true" className="text-[#7c4d4a]">·</span>
-          <span className="text-[#e2cbbd]">{state.subQuote}</span>
+          <span aria-hidden="true" className="text-[#8a5754]">·</span>
+          <span className="text-[#e8d2c4]">{state.subQuote}</span>
         </div>
       </div>
 
       {/* Bottom letterbox bar + progress line */}
       <div className="relative z-20 flex w-full flex-col items-center justify-end bg-gradient-to-t from-black via-black/92 to-transparent pb-5 pt-10 sm:pb-7">
-        <div className="h-[2px] w-[min(460px,78vw)] overflow-hidden bg-[#2b1014]">
+        <div className="h-[3px] w-[min(480px,80vw)] overflow-hidden bg-[#2b1014]">
           <div
             className="h-full bg-gradient-to-r from-[#8f1820] via-[#e84a3c] to-[#ffd29d] transition-[width] duration-100 ease-linear"
             style={{ width: `${progressPct}%` }}
           />
         </div>
-        <div className="mt-2.5 text-[11px] tracking-[0.18em] text-[#b99b94]">
+        <div className="mt-2.5 text-xs tracking-[0.14em] text-[#cbb0a9]">
           {lang === 'pl'
             ? 'Naciśnij Space, Enter lub Esc, aby natychmiast wrócić do walki'
             : 'Press Space, Enter, or Esc to return immediately to combat'}

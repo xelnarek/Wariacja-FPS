@@ -76,8 +76,8 @@ function CharacterCard({
           ? `0 0 24px ${meta.accentHex}38, inset 0 0 20px ${meta.accentHex}16`
           : '0 8px 22px rgba(0,0,0,0.62)',
       }}
-      className={`group relative flex h-full flex-col border bg-[#0e0a13]/95 p-2.5 text-left transition-[transform,border-color,box-shadow] duration-150 ${
-        unlocked ? 'cursor-pointer hover:bg-[#17111f]' : 'opacity-88'
+      className={`gothic-card group relative flex h-full flex-col p-3 text-left transition-[transform,border-color,box-shadow] duration-150 ${
+        unlocked ? 'cursor-pointer hover:brightness-110' : 'opacity-88'
       }`}
     >
       <div
@@ -88,7 +88,7 @@ function CharacterCard({
       {/* Painterly oil-canvas portrait */}
       <div
         className="relative aspect-[4/3] w-full shrink-0 overflow-hidden border bg-[#09070c]"
-        style={{ borderColor: `${meta.accentHex}66` }}
+        style={{ borderColor: `${meta.accentHex}75` }}
       >
         {!imgFailed ? (
           <img
@@ -109,71 +109,71 @@ function CharacterCard({
           </div>
         )}
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-10"
-          style={{ background: 'linear-gradient(to top, rgba(14,10,19,0.92), transparent)' }}
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-14"
+          style={{ background: 'linear-gradient(to top, rgba(12,8,16,0.96), rgba(12,8,16,0.45) 55%, transparent)' }}
         />
         {selected && (
           <span
-            className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center border text-[#fff4e4]"
-            style={{ borderColor: meta.accentHex, backgroundColor: `${meta.accentHex}55` }}
+            className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center border text-[#fff4e4] shadow-md"
+            style={{ borderColor: meta.accentHex, backgroundColor: `${meta.accentHex}66` }}
           >
-            <Check className="h-3 w-3" />
+            <Check className="h-3.5 w-3.5" />
           </span>
         )}
         {!unlocked && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/58">
-            <Lock className="h-5 w-5 text-[#cbbca7]" />
+          <div className="absolute inset-0 flex items-center justify-center bg-black/62">
+            <Lock className="h-6 w-6 text-[#d6c6b0]" />
           </div>
         )}
-        <div className="pointer-events-none absolute inset-x-2 bottom-1">
-          <div className="font-display text-[12px] font-bold leading-tight tracking-wider text-[#f5ebd8]">
+        <div className="pointer-events-none absolute inset-x-2.5 bottom-1.5">
+          <div className="font-display text-sm font-bold leading-tight tracking-wider text-[#faf0de] drop-shadow">
             {info.name}
           </div>
-          <div className="text-[10px] font-semibold tracking-[0.08em]" style={{ color: meta.accentHex }}>
+          <div className="text-[11px] font-semibold tracking-[0.06em]" style={{ color: meta.accentHex }}>
             {info.title}
           </div>
         </div>
       </div>
 
       {/* Stat tiles */}
-      <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] font-semibold tabular-nums text-[#dfd3c0]">
-        <span className="border border-[#c9964e]/22 bg-[#16101d] px-1 py-0.5 text-center">
+      <div className="mt-2.5 grid grid-cols-3 gap-1.5 text-[11px] font-bold tabular-nums text-[#ebe0ce]">
+        <span className="gothic-inset px-1.5 py-1 text-center">
           +{meta.bonusHp} HP
         </span>
-        <span className="border border-[#c9964e]/22 bg-[#16101d] px-1 py-0.5 text-center">
+        <span className="gothic-inset px-1.5 py-1 text-center">
           SPD {Math.round(meta.speedMult * 100)}%
         </span>
-        <span className="border border-[#c9964e]/22 bg-[#16101d] px-1 py-0.5 text-center">
+        <span className="gothic-inset px-1.5 py-1 text-center">
           SAN {Math.round(meta.sanityResist * 100)}%
         </span>
       </div>
 
       {/* Full readable descriptions — zero ellipsis truncation */}
-      <div className="mt-2 flex-1 space-y-1.5 border-t border-[#c9964e]/18 pt-2 text-[11px] leading-snug">
-        <p className="italic text-[#c2b29d]">{info.quote}</p>
-        <div className="flex items-start gap-1 text-[#e8c68e]">
-          <Swords className="mt-0.5 h-3 w-3 shrink-0" style={{ color: meta.accentHex }} />
+      <div className="mt-2.5 flex-1 space-y-2 border-t border-[#c9964e]/24 pt-2.5 text-xs leading-snug">
+        <p className="italic text-[#cbbba6]">{info.quote}</p>
+        <div className="flex items-start gap-1.5 text-[#f0cf95]">
+          <Swords className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: meta.accentHex }} />
           <span className="font-semibold">{t.focusNames[meta.startForm]}</span>
         </div>
-        <div className="flex items-start gap-1 text-[#d5c8b6]">
-          <Shield className="mt-0.5 h-3 w-3 shrink-0 text-[#4b9e96]" />
+        <div className="flex items-start gap-1.5 text-[#dfd3c2]">
+          <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#52b8ae]" />
           <span>{info.passive}</span>
         </div>
-        <div className="flex items-start gap-1 text-[#dacbe9]">
-          <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-[#e07c2e]" />
+        <div className="flex items-start gap-1.5 text-[#e4d6f4]">
+          <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#e88838]" />
           <span>{info.skill}</span>
         </div>
       </div>
 
       {/* Footer / Unlock CTA */}
-      <div className="mt-2 pt-1">
+      <div className="mt-3 pt-1">
         {unlocked ? (
           <div
-            className="w-full border py-1 text-center font-display text-[10px] font-bold tracking-[0.14em]"
+            className="flex min-h-[38px] w-full items-center justify-center border py-1.5 text-center font-display text-xs font-bold tracking-[0.12em]"
             style={{
-              borderColor: selected ? meta.accentHex : 'rgba(201,150,78,0.28)',
-              backgroundColor: selected ? `${meta.accentHex}2a` : '#15101b',
-              color: selected ? '#fff4e4' : '#d2c5b2',
+              borderColor: selected ? meta.accentHex : 'rgba(201,150,78,0.34)',
+              backgroundColor: selected ? `${meta.accentHex}30` : 'rgba(18,13,24,0.9)',
+              color: selected ? '#fff6e6' : '#dcd0be',
             }}
           >
             {selected ? t.equipped : lang === 'pl' ? 'WYBIERZ ŁOWCĘ' : 'SELECT HUNTER'}
@@ -186,9 +186,9 @@ function CharacterCard({
               e.stopPropagation();
               onUnlock();
             }}
-            className="flex w-full cursor-pointer items-center justify-center gap-1.5 border border-[#ff8b4a]/70 bg-[#2a150e] py-1 text-[10px] font-bold tracking-[0.14em] text-[#ffe1a8] transition-colors hover:bg-[#3f1e14] disabled:cursor-not-allowed disabled:border-[#5b4d42]/40 disabled:bg-[#141016] disabled:text-[#7f7066]"
+            className="flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 border border-[#ff8b4a]/75 bg-[#2d160e] py-1.5 text-xs font-bold tracking-[0.1em] text-[#ffe5b4] transition-colors hover:bg-[#422014] disabled:cursor-not-allowed disabled:border-[#5b4d42]/40 disabled:bg-[#141016] disabled:text-[#8c7c72]"
           >
-            <Flame className="h-3 w-3 text-[#ff8b4a]" />
+            <Flame className="h-3.5 w-3.5 text-[#ff8b4a]" />
             <span>
               {t.unlockFor} {meta.essenceCost} {t.essence}
             </span>
@@ -209,7 +209,7 @@ export function CharacterCards({
   const lang = save.settings.lang;
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+    <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {HERO_ORDER.map((id) => {
         const unlocked = isHeroUnlocked(id, save);
         const canAfford = save.essence >= HERO_META[id].essenceCost;

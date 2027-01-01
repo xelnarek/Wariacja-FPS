@@ -114,6 +114,7 @@ interface CopyDict {
   critShake: string;
   combatFeedback: string;
   quality: string;
+  autoDpr: string;
   invertY: string;
   reduceMotion: string;
   autoFire: string;
@@ -362,6 +363,7 @@ export const COPY: Record<Lang, CopyDict> = {
     critShake: 'Wstrząsy trafień krytycznych',
     combatFeedback: 'Wrażenia z walki',
     quality: 'Jakość grafiki',
+    autoDpr: 'Auto-skalowanie ostrości',
     invertY: 'Odwróć oś Y',
     reduceMotion: 'Ogranicz wstrząsy',
     autoFire: 'Auto-ogień',
@@ -1020,6 +1022,7 @@ export const COPY: Record<Lang, CopyDict> = {
     critShake: 'Critical Hit Shake',
     combatFeedback: 'Combat Feedback',
     quality: 'Graphics Quality',
+    autoDpr: 'Auto Sharpness Scaling',
     invertY: 'Invert Y Axis',
     reduceMotion: 'Reduce Shake',
     autoFire: 'Auto-Fire Assist',

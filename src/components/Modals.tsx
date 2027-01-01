@@ -68,13 +68,19 @@ export function GameModal({
   const click = () => onUiClick?.();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/78 p-3 safe-top safe-bottom safe-x sm:p-4">
-      <div className="flex max-h-[90dvh] w-[min(720px,96vw)] flex-col border border-[#c9964e]/55 bg-[#0e0a12] shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 p-3 safe-top safe-bottom safe-x sm:p-5">
+      <div className="gothic-panel relative flex max-h-[90dvh] w-[min(900px,96vw)] flex-col">
+        {/* Brass corner filigree */}
+        <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#f0c478]/85" />
+
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#c9964e]/30 px-4 py-3 sm:px-5 sm:py-3.5">
-          <div className="flex items-center gap-2.5">
-            <Icon className="h-4 w-4 text-[#e3a858]" />
-            <h2 className="font-display text-base font-bold tracking-[0.18em] text-[#f5ebd8] sm:text-lg">
+        <div className="flex items-center justify-between border-b border-[#c9964e]/35 px-5 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex items-center gap-3">
+            <Icon className="h-5 w-5 text-[#e8b464]" />
+            <h2 className="font-display text-xl font-bold tracking-[0.16em] text-[#f8eedb] sm:text-2xl">
               {title}
             </h2>
           </div>
@@ -85,16 +91,16 @@ export function GameModal({
               onClose();
             }}
             aria-label={t.close}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#c9964e]/35 text-[#cbbca7] transition-colors hover:border-[#e3a858] hover:text-white"
+            className="gothic-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#dfd0bc] transition-colors hover:text-white"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="ember-scroll flex-1 overflow-y-auto px-4 py-3.5 sm:px-5 sm:py-4">
+        <div className="ember-scroll flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
           {tab === 'bestiary' && (
-            <div className="grid gap-2.5 sm:grid-cols-2">
+            <div className="grid gap-3.5 sm:grid-cols-2">
               {BESTIARY_ORDER.map((kind) => {
                 const kills = save.bestiaryKills[kind] ?? 0;
                 const info = t.enemies[kind];
@@ -102,31 +108,31 @@ export function GameModal({
                 const next = bestiaryNext(kind, kills);
                 const pct = Math.min(100, (kills / next) * 100);
                 return (
-                  <div key={kind} className="border border-[#c9964e]/25 bg-[#15101b] p-3">
+                  <div key={kind} className="gothic-card p-4">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-display text-sm font-bold tracking-wider text-[#f3e5cd]">
+                      <span className="font-display text-base font-bold tracking-wider text-[#f7ebd4]">
                         {info.name}
                       </span>
-                      <span className="text-[10px] font-semibold tracking-[0.14em] text-[#e3a858]">
+                      <span className="text-xs font-semibold tracking-[0.12em] text-[#e8b464]">
                         {kills <= 0 ? t.undiscovered : t.mastery[rank]}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-[10px] font-semibold tracking-[0.12em] text-[#9b8a7d]">
+                    <div className="mt-1 text-xs font-semibold tracking-[0.1em] text-[#b5a492]">
                       {info.threat}
                     </div>
-                    <p className="mt-2 text-xs leading-relaxed text-[#d2c6b6]">{info.desc}</p>
-                    <div className="mt-2 text-[11px] text-[#e8b878]">
-                      <span className="text-[#9b8a7d]">{t.weakPoint}: </span>
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#dfd3c2]">{info.desc}</p>
+                    <div className="mt-2.5 text-xs sm:text-[13px] text-[#f0c584]">
+                      <span className="text-[#b5a492]">{t.weakPoint}: </span>
                       {info.weak}
                     </div>
-                    <div className="mt-2.5 flex items-center justify-between text-[10px] text-[#a99a8a] tabular-nums">
+                    <div className="mt-3 flex items-center justify-between text-xs text-[#bfb09e] tabular-nums">
                       <span>{t.killsLabel}</span>
-                      <span>
+                      <span className="font-semibold text-[#f3e5cd]">
                         {kills} / {next}
                       </span>
                     </div>
-                    <div className="mt-1 h-1 w-full bg-[#241c2c]">
-                      <div className="h-full bg-[#c9964e]" style={{ width: `${pct}%` }} />
+                    <div className="mt-1.5 h-1.5 w-full bg-[#241c2c]">
+                      <div className="h-full bg-[#d49a4e]" style={{ width: `${pct}%` }} />
                     </div>
                   </div>
                 );
@@ -136,11 +142,11 @@ export function GameModal({
 
           {tab === 'hall' && (
             <div>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#b8a998]">
+              <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2 text-sm text-[#cbbca8]">
                 <span>
                   {t.modes[mode].label} · {t.difficulties[difficulty]}
                 </span>
-                <div className="flex items-center gap-3 tabular-nums text-[#e8b878]">
+                <div className="flex items-center gap-4 tabular-nums text-[#f0c584]">
                   <span>
                     {t.best}: {formatTime(save.bestTime)}
                   </span>
@@ -150,46 +156,43 @@ export function GameModal({
                 </div>
               </div>
               {hallEntries.length === 0 ? (
-                <div className="border border-[#c9964e]/20 bg-[#15101b] py-10 text-center text-sm text-[#a69887]">
+                <div className="gothic-card py-12 text-center text-base text-[#bfb09e]">
                   {t.noRecords}
                 </div>
               ) : (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {hallEntries.map((entry, idx) => {
                     const heroId = entry.hero && HERO_META[entry.hero] ? entry.hero : 'hunter';
                     const heroColor = HERO_META[heroId].accentHex;
                     return (
                       <div
                         key={`${entry.date}-${idx}`}
-                        className="flex items-center justify-between border border-[#c9964e]/25 bg-[#15101b] px-4 py-2.5 text-sm tabular-nums"
+                        className="gothic-card flex items-center justify-between px-4 py-3 text-sm sm:text-base tabular-nums"
                       >
-                        <div className="flex items-center gap-3">
-                          <span className="font-display w-5 text-base font-bold text-[#e3a858]">
+                        <div className="flex items-center gap-3.5">
+                          <span className="font-display w-6 text-lg font-bold text-[#e8b464]">
                             {idx + 1}
                           </span>
                           <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold text-[#f5ebd8]">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <span className="font-bold text-[#f8eedb]">
                                 {formatTime(entry.time)}
                               </span>
                               <span
-                                className="border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]"
-                                style={{
-                                  borderColor: `${heroColor}66`,
-                                  color: heroColor,
-                                }}
+                                className="text-xs font-semibold uppercase tracking-[0.12em]"
+                                style={{ color: heroColor }}
                               >
-                                {t.heroes[heroId].name}
+                                · {t.heroes[heroId].name}
                               </span>
                             </div>
-                            <div className="text-[11px] text-[#a69887]">
+                            <div className="mt-0.5 text-xs text-[#bfb09e]">
                               {t.wave} {entry.wave} · {entry.date}
                             </div>
                           </div>
                         </div>
                         <div className="text-right">
-                          <div className="font-semibold text-[#e8b86d]">{entry.score}</div>
-                          <div className="text-[11px] text-[#a69887]">
+                          <div className="font-bold text-[#f0c578]">{entry.score}</div>
+                          <div className="text-xs text-[#bfb09e]">
                             {t.kills}: {entry.kills}
                           </div>
                         </div>
@@ -204,12 +207,12 @@ export function GameModal({
           {tab === 'options' && (
             <div className="space-y-4">
               {/* Language & Arena style */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                  <div className="mb-2 text-[10px] font-semibold tracking-[0.16em] text-[#c9964e]">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <div className="gothic-card p-4">
+                  <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                     {t.language}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-2.5">
                     {(['pl', 'en'] as Lang[]).map((code) => (
                       <button
                         key={code}
@@ -218,10 +221,10 @@ export function GameModal({
                           click();
                           onUpdateSettings({ lang: code });
                         }}
-                        className={`flex-1 cursor-pointer border py-1.5 text-xs font-semibold uppercase tracking-wider transition-colors ${
+                        className={`min-h-[42px] flex-1 cursor-pointer border px-3 py-2 text-sm font-semibold uppercase tracking-wider transition-colors ${
                           save.settings.lang === code
-                            ? 'border-[#e3a858] bg-[#2a1d14] text-[#f5e7ce]'
-                            : 'border-[#c9964e]/25 text-[#a99a8a] hover:text-white'
+                            ? 'gothic-card-active text-[#fff3de]'
+                            : 'gothic-inset text-[#cbbca7] hover:border-[#e3a858]/60 hover:text-white'
                         }`}
                       >
                         {code === 'pl' ? 'Polski' : 'English'}
@@ -230,11 +233,11 @@ export function GameModal({
                   </div>
                 </div>
 
-                <div className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                  <div className="mb-2 text-[10px] font-semibold tracking-[0.16em] text-[#c9964e]">
+                <div className="gothic-card p-4">
+                  <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                     {t.arena}
                   </div>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 gap-2">
                     {(['hub', 'cathedral', 'corridors', 'port', 'crypt', 'city'] as ArenaStyle[]).map((style) => (
                       <button
                         key={style}
@@ -244,10 +247,10 @@ export function GameModal({
                           click();
                           onUpdateSettings({ arenaStyle: style });
                         }}
-                        className={`cursor-pointer border px-2 py-1 text-[11px] font-medium transition-colors ${
+                        className={`min-h-[40px] cursor-pointer border px-2.5 py-2 text-xs sm:text-[13px] font-semibold transition-colors ${
                           save.settings.arenaStyle === style
-                            ? 'border-[#e3a858] bg-[#2a1d14] text-[#f5e7ce]'
-                            : 'border-[#c9964e]/20 text-[#a99a8a] hover:text-white'
+                            ? 'gothic-card-active text-[#fff3de]'
+                            : 'gothic-inset text-[#cbbca7] hover:border-[#e3a858]/60 hover:text-white'
                         }`}
                       >
                         {t.arenas[style].label}
@@ -258,11 +261,11 @@ export function GameModal({
               </div>
 
               {/* Graphics Quality */}
-              <div className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                <div className="mb-2 text-[10px] font-semibold tracking-[0.16em] text-[#c9964e]">
+              <div className="gothic-card p-4">
+                <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                   {t.quality}
                 </div>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {(['low', 'medium', 'high', 'ultra'] as GraphicsQuality[]).map((q) => (
                     <button
                       key={q}
@@ -271,10 +274,10 @@ export function GameModal({
                         click();
                         onUpdateSettings({ quality: q });
                       }}
-                      className={`cursor-pointer border py-1.5 text-xs font-semibold tracking-wider transition-colors ${
+                      className={`min-h-[42px] cursor-pointer border px-3 py-2 text-xs sm:text-sm font-semibold tracking-wider transition-colors ${
                         save.settings.quality === q
-                          ? 'border-[#e3a858] bg-[#2a1d14] text-[#f5e7ce]'
-                          : 'border-[#c9964e]/20 text-[#a99a8a] hover:text-white'
+                          ? 'gothic-card-active text-[#fff3de]'
+                          : 'gothic-inset text-[#cbbca7] hover:border-[#e3a858]/60 hover:text-white'
                       }`}
                     >
                       {t.qualities[q]}
@@ -284,11 +287,11 @@ export function GameModal({
               </div>
 
               {/* Control Mode (PC / Telefon / Auto) */}
-              <div className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                <div className="mb-2 text-[10px] font-semibold tracking-[0.16em] text-[#c9964e]">
+              <div className="gothic-card p-4">
+                <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                   {lang === 'pl' ? 'STEROWANIE (PC / TELEFON)' : 'CONTROLS (PC / TOUCH)'}
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2.5">
                   {(
                     [
                       { id: 'auto', label: lang === 'pl' ? 'Auto' : 'Auto' },
@@ -303,10 +306,10 @@ export function GameModal({
                         click();
                         onUpdateSettings({ controlMode: opt.id });
                       }}
-                      className={`cursor-pointer border py-1.5 text-xs font-semibold tracking-wider transition-colors ${
+                      className={`min-h-[42px] cursor-pointer border px-3 py-2 text-xs sm:text-sm font-semibold tracking-wider transition-colors ${
                         save.settings.controlMode === opt.id
-                          ? 'border-[#e3a858] bg-[#2a1d14] text-[#f5e7ce]'
-                          : 'border-[#c9964e]/20 text-[#a99a8a] hover:text-white'
+                          ? 'gothic-card-active text-[#fff3de]'
+                          : 'gothic-inset text-[#cbbca7] hover:border-[#e3a858]/60 hover:text-white'
                       }`}
                     >
                       {opt.label}
@@ -316,11 +319,13 @@ export function GameModal({
               </div>
 
               {/* Sliders */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                  <div className="mb-2 flex justify-between text-xs text-[#e0d4c2] tabular-nums">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <label className="gothic-card p-4">
+                  <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{lang === 'pl' ? 'Tło / Ambient' : 'Ambient'}</span>
-                    <span>{Math.round(save.settings.volume * 100)}%</span>
+                    <span className="font-mono-num text-[#f0c578]">
+                      {Math.round(save.settings.volume * 100)}%
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -333,10 +338,12 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                  <div className="mb-2 flex justify-between text-xs text-[#e0d4c2] tabular-nums">
+                <label className="gothic-card p-4">
+                  <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.sfxVolume}</span>
-                    <span>{Math.round(save.settings.sfxVolume * 100)}%</span>
+                    <span className="font-mono-num text-[#f0c578]">
+                      {Math.round(save.settings.sfxVolume * 100)}%
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -349,10 +356,12 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                  <div className="mb-2 flex justify-between text-xs text-[#e0d4c2] tabular-nums">
+                <label className="gothic-card p-4">
+                  <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.sensitivity}</span>
-                    <span>{save.settings.sensitivity.toFixed(1)}x</span>
+                    <span className="font-mono-num text-[#f0c578]">
+                      {save.settings.sensitivity.toFixed(1)}x
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -365,10 +374,10 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                  <div className="mb-2 flex justify-between text-xs text-[#e0d4c2] tabular-nums">
+                <label className="gothic-card p-4">
+                  <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.fov}</span>
-                    <span>{save.settings.fov}°</span>
+                    <span className="font-mono-num text-[#f0c578]">{save.settings.fov}°</span>
                   </div>
                   <input
                     type="range"
@@ -381,10 +390,12 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                  <div className="mb-2 flex justify-between text-xs text-[#e0d4c2] tabular-nums">
+                <label className="gothic-card p-4">
+                  <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.screenShake}</span>
-                    <span>{Math.round(save.settings.screenShake * 100)}%</span>
+                    <span className="font-mono-num text-[#f0c578]">
+                      {Math.round(save.settings.screenShake * 100)}%
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -397,10 +408,12 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="border border-[#c9964e]/25 bg-[#15101b] p-3">
-                  <div className="mb-2 flex justify-between text-xs text-[#e0d4c2] tabular-nums">
+                <label className="gothic-card p-4">
+                  <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.critShake}</span>
-                    <span>{Math.round(save.settings.critShake * 100)}%</span>
+                    <span className="font-mono-num text-[#f0c578]">
+                      {Math.round(save.settings.critShake * 100)}%
+                    </span>
                   </div>
                   <input
                     type="range"
@@ -415,7 +428,7 @@ export function GameModal({
               </div>
 
               {/* Toggles */}
-              <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {[
                   { key: 'autoFire' as const, label: t.autoFire, val: save.settings.autoFire },
                   {
@@ -436,6 +449,11 @@ export function GameModal({
                     val: save.settings.reduceMotion,
                   },
                   {
+                    key: 'autoDpr' as const,
+                    label: t.autoDpr,
+                    val: save.settings.autoDpr,
+                  },
+                  {
                     key: 'narratorMuted' as const,
                     label: t.narratorLabel,
                     val: !save.settings.narratorMuted,
@@ -450,10 +468,14 @@ export function GameModal({
                         [item.key]: item.key === 'narratorMuted' ? item.val : !item.val,
                       });
                     }}
-                    className="flex cursor-pointer items-center justify-between border border-[#c9964e]/25 bg-[#15101b] px-3 py-2 text-xs text-[#e0d4c2] hover:border-[#e3a858]"
+                    className="gothic-card flex min-h-[44px] cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left text-xs sm:text-sm font-medium text-[#efe4d2] transition-colors hover:border-[#e3a858]"
                   >
                     <span>{item.label}</span>
-                    <span className={item.val ? 'font-bold text-[#6ef6ff]' : 'text-[#8e8074]'}>
+                    <span
+                      className={`shrink-0 font-bold tracking-wider ${
+                        item.val ? 'text-[#6ef6ff]' : 'text-[#a39386]'
+                      }`}
+                    >
                       {item.val ? t.on : t.off}
                     </span>
                   </button>
@@ -461,26 +483,26 @@ export function GameModal({
               </div>
 
               {/* Unlocked gauntlet skins quick summary */}
-              <div className="border border-[#c9964e]/25 bg-[#15101b] p-3 text-xs text-[#cbbca7]">
-                <div className="text-[10px] font-semibold tracking-[0.16em] text-[#c9964e]">
+              <div className="gothic-card p-4 text-sm text-[#d6c6b2]">
+                <div className="text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                   {t.palette}
                 </div>
-                <div className="mt-1 flex items-center justify-between">
-                  <span className="font-semibold text-[#f3e5cd]">
+                <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-[#f8eedb]">
                     {t.skins[save.armory.skin]?.name} · {t.chromas[save.armory.chroma]?.name}
                   </span>
-                  <span className="text-[11px] text-[#a99a8a]">{t.armory}</span>
+                  <span className="text-xs text-[#b5a492]">{t.armory}</span>
                 </div>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex justify-end pt-1">
                 <button
                   type="button"
                   onClick={() => {
                     click();
                     onResetData();
                   }}
-                  className="cursor-pointer border border-[#c94a38]/50 px-3 py-1.5 text-xs text-[#ff9480] transition-colors hover:bg-[#2a1210]"
+                  className="min-h-[42px] cursor-pointer border border-[#c94a38]/60 bg-[#230e0d] px-4 py-2 text-xs sm:text-sm font-semibold text-[#ffa08e] transition-colors hover:bg-[#381613]"
                 >
                   {t.resetScores}
                 </button>
@@ -489,19 +511,19 @@ export function GameModal({
           )}
 
           {tab === 'guide' && (
-            <div className="space-y-3">
-              <div className="grid gap-1.5 sm:grid-cols-2">
+            <div className="space-y-4">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {t.controls.map(([k, desc]) => (
                   <div
                     key={k}
-                    className="flex items-center justify-between gap-3 border border-[#c9964e]/20 bg-[#15101b] px-3 py-2 text-xs"
+                    className="gothic-card flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs sm:text-sm"
                   >
-                    <span className="font-semibold text-[#e8b86d]">{k}</span>
-                    <span className="text-right text-[#d2c6b6]">{desc}</span>
+                    <span className="font-bold text-[#f0c074]">{k}</span>
+                    <span className="text-right text-[#e2d6c5]">{desc}</span>
                   </div>
                 ))}
               </div>
-              <div className="border border-[#c9964e]/25 bg-[#15101b] p-3 text-xs leading-relaxed text-[#cfc3b2]">
+              <div className="gothic-card p-4 text-sm leading-relaxed text-[#dfd3c2]">
                 {lang === 'pl'
                   ? '8 unikalnych broni (klawisze 1–8): Sztylety, Lanca, Kosa, Gwiazda Żaru, Kula Burzy, Halabarda Kościana, Pistolety Rtęciowe i Dzwon Zarazy. Każda broń posiada Tryb 1 (LPM), alternatywny Tryb 2 (PPM), magazynek oraz przeładowanie [R]. Na mapie odnajdziesz losowe upuszczone bronie z rzadkościami (Pradawna, Przeklęta) i afiksami (Wampiryczna, Krwawiąca, Solona, Cienia, Żaru) zbierane klawiszem [T]. Pasowa latarnia naftowa [L] rozświetla ciemność i chroni Poczytalność. Perfekcyjny Unik [Shift] w chwili ataku daje spowolnienie czasu i styl; Egzekucja [F] leczy PŻ. Klawisz [F3] pokazuje diagnostykę silnika (domyślny WebGPU z fallbackiem WebGL2 na ustawieniach Ultra).'
                   : '8 unique horror weapons (keys 1–8): Daggers, Lance, Scythe, Ember Star, Storm Orb, Bone Halberd, Mercury Pistols, and Plague Bell. Each features Mode 1 (LMB), Mode 2 (RMB), ammo & Reload [R]. Pick up randomized world weapon drops with Rarities (Ancient, Cursed) and Affixes (Vampiric, Bleeding, Salt, Shadow, Ember) via [T]. The belt lantern [L] pierces the dark and maintains Sanity. Perfect Dodge [Shift] grants slow-mo and style; Execute [F] restores HP. Press [F3] for engine diagnostics (default WebGPU with WebGL2 fallback on Ultra quality).'}

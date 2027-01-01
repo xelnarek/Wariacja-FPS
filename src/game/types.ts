@@ -968,6 +968,7 @@ export interface GameSettings {
   showRadar: boolean;
   showDamageNumbers: boolean;
   quality: GraphicsQuality;
+  autoDpr: boolean;
   arenaStyle: ArenaStyle;
   lang: Lang;
   muted: boolean;
@@ -989,6 +990,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showRadar: true,
   showDamageNumbers: true,
   quality: 'ultra',
+  autoDpr: true,
   arenaStyle: 'cathedral',
   lang: 'pl',
   muted: false,
@@ -1059,6 +1061,7 @@ export interface HudSnapshot {
   damageFlash: number;
   hitFlash: number;
   critFlash: number;
+  headshotFlash: number;
   pickupFlash: number;
   enemyCount: number;
   activeBoss: {

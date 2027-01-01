@@ -16,6 +16,12 @@ export interface ProceduralTextures {
   chitinNormal: THREE.CanvasTexture;
   woodMap: THREE.CanvasTexture;
   oozeMap: THREE.CanvasTexture;
+  cobbleMap: THREE.CanvasTexture;
+  cobbleNormal: THREE.CanvasTexture;
+  marbleMap: THREE.CanvasTexture;
+  marbleNormal: THREE.CanvasTexture;
+  crystalMap: THREE.CanvasTexture;
+  crystalNormal: THREE.CanvasTexture;
   contactShadow: THREE.CanvasTexture;
   emberSprite: THREE.CanvasTexture;
   runeDisc: THREE.CanvasTexture;
@@ -399,42 +405,42 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
   }
   const brNrm = heightToNormalCanvas(brHgt, 2.4);
 
-  // 3. 512px Weathered Dark Gothic Masonry & Carved Pillars
+  // 3. 512px Weathered Dark Gothic Masonry & Carved Pillars (matte weathered granite without stripe glare)
   const [stAlb, stAlbCtx] = createCanvas(512);
   const [stHgt, stHgtCtx] = createCanvas(512);
   const [stRgh, stRghCtx] = createCanvas(512);
-  stAlbCtx.fillStyle = '#2c2633';
+  stAlbCtx.fillStyle = '#25202b';
   stAlbCtx.fillRect(0, 0, 512, 512);
-  stHgtCtx.fillStyle = '#707070';
+  stHgtCtx.fillStyle = '#6c6c6c';
   stHgtCtx.fillRect(0, 0, 512, 512);
-  stRghCtx.fillStyle = '#c4c4c4';
+  stRghCtx.fillStyle = '#e0e0e0';
   stRghCtx.fillRect(0, 0, 512, 512);
   for (let row = 0; row < 10; row++) {
     const y = row * 51.2;
     const shift = row % 2 === 0 ? 0 : 42;
     for (let col = -1; col < 8; col++) {
       const x = col * 84 + shift;
-      const v = 56 + Math.floor(hash2d(col + 5, row, 41) * 30);
-      const sg = stAlbCtx.createLinearGradient(x, y, x, y + 48);
-      sg.addColorStop(0, `rgb(${v + 16},${v + 12},${v + 20})`);
-      sg.addColorStop(0.85, `rgb(${v + 2},${v},${v + 6})`);
-      sg.addColorStop(1, `rgb(${Math.max(18, v - 18)},${Math.max(16, v - 18)},${Math.max(22, v - 14)})`);
+      const v = 50 + Math.floor(hash2d(col + 5, row, 41) * 22);
+      const sg = stAlbCtx.createLinearGradient(x, y, x + 78, y + 48);
+      sg.addColorStop(0, `rgb(${v + 6},${v + 4},${v + 9})`);
+      sg.addColorStop(0.55, `rgb(${v},${v - 1},${v + 4})`);
+      sg.addColorStop(1, `rgb(${Math.max(18, v - 8)},${Math.max(16, v - 9)},${Math.max(22, v - 5)})`);
       stAlbCtx.fillStyle = sg;
-      stAlbCtx.fillRect(x + 3, y + 3, 78, 45);
+      stAlbCtx.fillRect(x + 2, y + 2, 80, 47);
       stAlbCtx.strokeStyle = '#141019';
-      stAlbCtx.lineWidth = 3.2;
+      stAlbCtx.lineWidth = 2.6;
       stAlbCtx.strokeRect(x + 1.5, y + 1.5, 81, 48);
 
-      const bv = 128 + Math.floor(hash2d(col + 5, row, 53) * 58);
+      const bv = 128 + Math.floor(hash2d(col + 5, row, 53) * 34);
       stHgtCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
-      stHgtCtx.fillRect(x + 4, y + 4, 76, 43);
-      stHgtCtx.strokeStyle = '#181818';
-      stHgtCtx.lineWidth = 4;
+      stHgtCtx.fillRect(x + 3, y + 3, 78, 45);
+      stHgtCtx.strokeStyle = '#282828';
+      stHgtCtx.lineWidth = 3;
       stHgtCtx.strokeRect(x + 1.5, y + 1.5, 81, 48);
 
-      const rv = 150 + Math.floor(hash2d(col + 9, row, 89) * 65);
+      const rv = 204 + Math.floor(hash2d(col + 9, row, 89) * 44);
       stRghCtx.fillStyle = `rgb(${rv},${rv},${rv})`;
-      stRghCtx.fillRect(x + 3, y + 3, 78, 45);
+      stRghCtx.fillRect(x + 2, y + 2, 80, 47);
     }
   }
   for (let i = 0; i < 36; i++) {
@@ -448,14 +454,14 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
     stAlbCtx.fillStyle = grad;
     stAlbCtx.fillRect(x, 0, w, 512);
   }
-  for (let i = 0; i < 2800; i++) {
+  for (let i = 0; i < 3400; i++) {
     const x = hash2d(i, 1, 88) * 512;
     const y = hash2d(i, 2, 88) * 512;
     const sz = 1 + hash2d(i, 3, 88) * 2.5;
-    stHgtCtx.fillStyle = hash2d(i, 4, 88) > 0.5 ? 'rgba(220,220,220,0.16)' : 'rgba(20,20,20,0.24)';
+    stHgtCtx.fillStyle = hash2d(i, 4, 88) > 0.5 ? 'rgba(220,220,220,0.18)' : 'rgba(20,20,20,0.26)';
     stHgtCtx.fillRect(x, y, sz, sz);
   }
-  const stNrm = heightToNormalCanvas(stHgt, 2.9);
+  const stNrm = heightToNormalCanvas(stHgt, 2.0);
 
   // 4. 512px Necrotic Sinewy Flesh & Scarred Skin (for Horror Enemies)
   const [flAlb, flAlbCtx] = createCanvas(512);
@@ -747,6 +753,118 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
   const woodMap = configureTexture(wdCanvas, true, maxAniso, 3);
   const oozeMap = configureTexture(ozCanvas, true, maxAniso, 2);
 
+  // 10b. Moss-cracked courtyard cobble (Obóz / Korytarze)
+  const [cbAlb, cbAlbCtx] = createCanvas(512);
+  const [cbHgt, cbHgtCtx] = createCanvas(512);
+  cbAlbCtx.fillStyle = '#252028';
+  cbAlbCtx.fillRect(0, 0, 512, 512);
+  cbHgtCtx.fillStyle = '#383838';
+  cbHgtCtx.fillRect(0, 0, 512, 512);
+  for (let row = 0; row < 8; row++) {
+    const off = (row % 2) * 32;
+    for (let col = -1; col < 9; col++) {
+      const r = hash2d(col + 10, row, 701);
+      const sx = col * 64 + off + (r - 0.5) * 4;
+      const sy = row * 64 + (hash2d(col + 10, row, 709) - 0.5) * 4;
+      const sw = 54 + (r - 0.5) * 6;
+      const sh = 54;
+      const v = 58 + Math.floor(r * 28);
+      cbAlbCtx.fillStyle = `rgb(${v + 4}, ${v}, ${v + 8})`;
+      cbAlbCtx.fillRect(sx, sy, sw, sh);
+      cbAlbCtx.strokeStyle = r > 0.72 ? 'rgba(42, 74, 52, 0.55)' : 'rgba(15, 12, 18, 0.8)';
+      cbAlbCtx.lineWidth = 4;
+      cbAlbCtx.strokeRect(sx, sy, sw, sh);
+      const hv = 135 + Math.floor(r * 75);
+      cbHgtCtx.fillStyle = `rgb(${hv}, ${hv}, ${hv})`;
+      cbHgtCtx.fillRect(sx + 2, sy + 2, sw - 4, sh - 4);
+    }
+  }
+  const cbNrm = heightToNormalCanvas(cbHgt, 2.4);
+  const cobbleMap = configureTexture(cbAlb, true, maxAniso, 6);
+  const cobbleNormal = configureTexture(cbNrm, false, maxAniso, 6);
+
+  // 10c. Cracked Bone-Ivory & Obsidian Ossuary Marble (Krypta)
+  const [mbAlb, mbAlbCtx] = createCanvas(512);
+  const [mbHgt, mbHgtCtx] = createCanvas(512);
+  mbAlbCtx.fillStyle = '#2d242a';
+  mbAlbCtx.fillRect(0, 0, 512, 512);
+  mbHgtCtx.fillStyle = '#626262';
+  mbHgtCtx.fillRect(0, 0, 512, 512);
+  for (let ty = 0; ty < 4; ty++) {
+    for (let tx = 0; tx < 4; tx++) {
+      const r = hash2d(tx, ty, 811);
+      const v = 64 + Math.floor(r * 28);
+      mbAlbCtx.fillStyle = `rgb(${v + 12}, ${v + 6}, ${v})`;
+      mbAlbCtx.fillRect(tx * 128 + 3, ty * 128 + 3, 122, 122);
+      mbAlbCtx.strokeStyle = 'rgba(148, 114, 72, 0.35)';
+      mbAlbCtx.lineWidth = 2;
+      mbAlbCtx.strokeRect(tx * 128 + 3, ty * 128 + 3, 122, 122);
+      mbHgtCtx.fillStyle = `rgb(${155 + Math.floor(r * 45)}, ${155 + Math.floor(r * 45)}, ${155 + Math.floor(r * 45)})`;
+      mbHgtCtx.fillRect(tx * 128 + 4, ty * 128 + 4, 120, 120);
+    }
+  }
+  for (let i = 0; i < 24; i++) {
+    const cx = hash2d(i, 1, 823) * 512;
+    const cy = hash2d(i, 2, 823) * 512;
+    mbAlbCtx.strokeStyle = 'rgba(20, 14, 18, 0.65)';
+    mbAlbCtx.lineWidth = 1.6;
+    mbAlbCtx.beginPath();
+    mbAlbCtx.moveTo(cx, cy);
+    mbAlbCtx.lineTo(cx + (hash2d(i, 3, 823) - 0.5) * 85, cy + (hash2d(i, 4, 823) - 0.5) * 85);
+    mbAlbCtx.stroke();
+  }
+  const mbNrm = heightToNormalCanvas(mbHgt, 2.2);
+  const marbleMap = configureTexture(mbAlb, true, maxAniso, 5);
+  const marbleNormal = configureTexture(mbNrm, false, maxAniso, 5);
+
+  // 10d. Non-Euclidean Basalt & Jade-Vein Geometric Slabs (Miasto Pradawnych)
+  const [crAlb, crAlbCtx] = createCanvas(512);
+  const [crHgt, crHgtCtx] = createCanvas(512);
+  crAlbCtx.fillStyle = '#1b1628';
+  crAlbCtx.fillRect(0, 0, 512, 512);
+  crHgtCtx.fillStyle = '#505050';
+  crHgtCtx.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 36; i++) {
+    const cx = hash2d(i, 1, 937) * 512;
+    const cy = hash2d(i, 2, 937) * 512;
+    const r = 34 + hash2d(i, 3, 937) * 44;
+    const shade = 38 + Math.floor(hash2d(i, 4, 937) * 26);
+    crAlbCtx.save();
+    crAlbCtx.translate(cx, cy);
+    crAlbCtx.rotate(hash2d(i, 5, 937) * Math.PI);
+    crAlbCtx.fillStyle = `rgb(${shade}, ${shade + 4}, ${shade + 18})`;
+    crAlbCtx.beginPath();
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2;
+      if (s === 0) crAlbCtx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else crAlbCtx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    crAlbCtx.closePath();
+    crAlbCtx.fill();
+    crAlbCtx.strokeStyle = i % 3 === 0 ? 'rgba(62, 176, 154, 0.42)' : 'rgba(130, 82, 190, 0.28)';
+    crAlbCtx.lineWidth = 2;
+    crAlbCtx.stroke();
+    crAlbCtx.restore();
+
+    crHgtCtx.save();
+    crHgtCtx.translate(cx, cy);
+    crHgtCtx.rotate(hash2d(i, 5, 937) * Math.PI);
+    const hv = 130 + Math.floor(hash2d(i, 4, 937) * 70);
+    crHgtCtx.fillStyle = `rgb(${hv},${hv},${hv})`;
+    crHgtCtx.beginPath();
+    for (let s = 0; s < 6; s++) {
+      const a = (s / 6) * Math.PI * 2;
+      if (s === 0) crHgtCtx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else crHgtCtx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    crHgtCtx.closePath();
+    crHgtCtx.fill();
+    crHgtCtx.restore();
+  }
+  const crNrm = heightToNormalCanvas(crHgt, 2.6);
+  const crystalMap = configureTexture(crAlb, true, maxAniso, 5);
+  const crystalNormal = configureTexture(crNrm, false, maxAniso, 5);
+
   const contactShadow = new THREE.CanvasTexture(csCanvas);
   contactShadow.colorSpace = THREE.SRGBColorSpace;
 
@@ -886,6 +1004,12 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
     chitinNormal,
     woodMap,
     oozeMap,
+    cobbleMap,
+    cobbleNormal,
+    marbleMap,
+    marbleNormal,
+    crystalMap,
+    crystalNormal,
     contactShadow,
     emberSprite,
     runeDisc,
@@ -913,6 +1037,12 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
       chitinNormal.dispose();
       woodMap.dispose();
       oozeMap.dispose();
+      cobbleMap.dispose();
+      cobbleNormal.dispose();
+      marbleMap.dispose();
+      marbleNormal.dispose();
+      crystalMap.dispose();
+      crystalNormal.dispose();
       contactShadow.dispose();
       emberSprite.dispose();
       runeDisc.dispose();

@@ -49,22 +49,28 @@ export function SkillTreeModal({
   const click = () => onUiClick?.();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/80 p-3 sm:p-4">
-      <div className="flex max-h-[90vh] w-[min(920px,96vw)] flex-col border border-[#c9964e]/60 bg-[#0d0911] shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 p-3 safe-top safe-bottom safe-x sm:p-5">
+      <div className="gothic-panel relative flex max-h-[90dvh] w-[min(940px,96vw)] flex-col">
+        {/* Brass corner filigree */}
+        <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#f0c478]/85" />
+
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9964e]/30 px-4 py-3 sm:px-5 sm:py-3.5">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="h-4 w-4 text-[#ffd268]" />
-            <h2 className="font-display text-base font-bold tracking-[0.18em] text-[#f5ebd8] sm:text-lg">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c9964e]/35 px-5 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex items-center gap-3">
+            <Sparkles className="h-5 w-5 text-[#ffd268]" />
+            <h2 className="font-display text-xl font-bold tracking-[0.16em] text-[#f8eedb] sm:text-2xl">
               {t.altar}
             </h2>
-            <span className="border border-[#c9964e]/30 bg-[#17111e] px-2 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-[#cbbca7] tabular-nums">
-              {ranks}/27
+            <span className="text-xs sm:text-sm font-semibold tracking-[0.12em] text-[#cbbca7] tabular-nums">
+              · {ranks}/27
             </span>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="border border-[#ffd268]/50 bg-[#23180c] px-3 py-1 text-xs font-bold tracking-[0.14em] text-[#ffe196] tabular-nums">
+            <div className="gothic-inset px-3.5 py-1.5 text-xs sm:text-sm font-bold tracking-[0.12em] text-[#ffe196] tabular-nums">
               {t.essence}: {save.essence.toLocaleString()}
             </div>
             {spent > 0 && (
@@ -75,9 +81,9 @@ export function SkillTreeModal({
                   onResetTree();
                 }}
                 title={t.respec}
-                className="flex cursor-pointer items-center gap-1.5 border border-[#c9964e]/35 bg-[#15101b] px-2.5 py-1 text-[10px] font-semibold tracking-[0.12em] text-[#e6d6bc] transition-colors hover:border-[#ffd268] hover:text-white"
+                className="gothic-btn flex min-h-[40px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold tracking-[0.1em] text-[#efe4d2] transition-colors hover:text-white"
               >
-                <RotateCcw className="h-3 w-3" />
+                <RotateCcw className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{t.respec}</span>
               </button>
             )}
@@ -87,15 +93,16 @@ export function SkillTreeModal({
                 click();
                 onClose();
               }}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#c9964e]/35 text-[#cbbca7] transition-colors hover:border-[#e3a858] hover:text-white"
+              aria-label={t.close}
+              className="gothic-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#dfd0bc] transition-colors hover:text-white"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
         {/* 3-Branch Skill Tree Grid */}
-        <div className="ember-scroll flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+        <div className="ember-scroll flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
           <div className="grid gap-4 md:grid-cols-3">
             {SKILL_BRANCH_ORDER.map((branch) => {
               const Icon = BRANCH_ICONS[branch];
@@ -104,24 +111,23 @@ export function SkillTreeModal({
               const nodes = SKILL_BRANCH_NODES[branch];
 
               return (
-                <div
-                  key={branch}
-                  className="flex flex-col border border-[#c9964e]/25 bg-[#130e19] p-3.5"
-                >
-                  <div className="border-b border-[#c9964e]/20 pb-2.5">
+                <div key={branch} className="gothic-card flex flex-col p-4">
+                  <div className="border-b border-[#c9964e]/25 pb-3">
                     <div className="flex items-center gap-2">
                       <Icon className="h-4 w-4" style={{ color: accent }} />
                       <h3
-                        className="font-display text-xs font-bold tracking-[0.16em]"
+                        className="font-display text-sm font-bold tracking-[0.14em]"
                         style={{ color: accent }}
                       >
                         {bCopy.name}
                       </h3>
                     </div>
-                    <p className="mt-1 text-[11px] leading-snug text-[#a99a8a]">{bCopy.desc}</p>
+                    <p className="mt-1.5 text-xs sm:text-[13px] leading-snug text-[#bfb09e]">
+                      {bCopy.desc}
+                    </p>
                   </div>
 
-                  <div className="mt-3 flex flex-col">
+                  <div className="mt-3.5 flex flex-col">
                     {nodes.map((nodeId, idx) => {
                       const meta = SKILL_NODES[nodeId];
                       const copy = t.skillNodes[nodeId];
@@ -134,7 +140,12 @@ export function SkillTreeModal({
                       return (
                         <div key={nodeId} className="flex flex-col">
                           {idx > 0 && (
-                            <div className="mx-auto h-4 w-0.5" style={{ backgroundColor: prereqMet ? `${accent}aa` : 'rgba(201,150,78,0.18)' }} />
+                            <div
+                              className="mx-auto h-4 w-0.5"
+                              style={{
+                                backgroundColor: prereqMet ? `${accent}aa` : 'rgba(201,150,78,0.22)',
+                              }}
+                            />
                           )}
                           <button
                             type="button"
@@ -143,25 +154,26 @@ export function SkillTreeModal({
                               click();
                               onUpgradeNode(nodeId);
                             }}
-                            className={`flex flex-col items-start border p-3 text-left transition-colors ${
+                            className={`flex min-h-[44px] flex-col items-start border p-3.5 text-left transition-colors ${
                               isMax
-                                ? 'cursor-default border-[#ffd268]/65 bg-[#241a10]'
+                                ? 'gothic-card-active cursor-default'
                                 : canBuy
-                                  ? 'cursor-pointer border-[#c9964e]/55 bg-[#1a1322] hover:border-[#ffd268] hover:bg-[#251a2e]'
-                                  : 'cursor-not-allowed border-[#c9964e]/16 bg-[#0f0b14] opacity-65'
+                                  ? 'gothic-card cursor-pointer hover:border-[#ffd268]'
+                                  : 'gothic-inset cursor-not-allowed opacity-65'
                             }`}
                           >
                             <div className="flex w-full items-center justify-between gap-2">
-                              <span className="font-display text-xs font-bold tracking-wider text-[#f3e5cd]">
+                              <span className="font-display text-sm font-bold tracking-wider text-[#f8eedb]">
                                 {copy.name}
                               </span>
-                              <div className="flex items-center gap-1">
+                              <div className="flex items-center gap-1.5">
                                 {Array.from({ length: meta.maxRank }).map((_, rIdx) => (
                                   <span
                                     key={rIdx}
-                                    className="h-2 w-2 rotate-45 border"
+                                    className="h-2.5 w-2.5 rotate-45 border"
                                     style={{
-                                      borderColor: rIdx < currentRank ? accent : 'rgba(201,150,78,0.35)',
+                                      borderColor:
+                                        rIdx < currentRank ? accent : 'rgba(201,150,78,0.38)',
                                       backgroundColor: rIdx < currentRank ? accent : 'transparent',
                                     }}
                                   />
@@ -169,20 +181,20 @@ export function SkillTreeModal({
                               </div>
                             </div>
 
-                            <p className="mt-1 text-[10.5px] leading-snug text-[#c4b6a4]">
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#d6c8b6]">
                               {copy.desc}
                             </p>
 
-                            <div className="mt-2 flex w-full items-center justify-between gap-2 text-[10px] font-semibold">
+                            <div className="mt-2.5 flex w-full items-center justify-between gap-2 text-xs font-semibold">
                               <span style={{ color: accent }}>{copy.stat}</span>
                               {isMax ? (
                                 <span className="text-[#ffd268]">MAX</span>
                               ) : !prereqMet ? (
-                                <span className="text-[#8d7e73]">{t.requiresPrev}</span>
+                                <span className="text-[#9e8e80]">{t.requiresPrev}</span>
                               ) : (
                                 <span
-                                  className={`tabular-nums ${
-                                    save.essence >= cost ? 'text-[#ffe196]' : 'text-[#a97066]'
+                                  className={`font-mono-num tabular-nums ${
+                                    save.essence >= cost ? 'text-[#ffe196]' : 'text-[#c27b70]'
                                   }`}
                                 >
                                   {cost} {t.essence}

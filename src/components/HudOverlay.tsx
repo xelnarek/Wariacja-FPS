@@ -277,48 +277,48 @@ export function HudOverlay({
       )}
 
       {/* Top-left compact run counters */}
-      <div className="fixed left-3 top-3 flex max-w-[500px] flex-col gap-1.5 sm:left-4 sm:top-4">
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
-          <div className="border border-[#c9964e]/40 bg-[#0c0910]/88 px-3 py-1.5 sm:px-3.5 sm:py-2">
-            <div className="font-display text-base font-bold tracking-wider text-[#f5ebd8] tabular-nums sm:text-lg">
+      <div className="fixed left-3 top-3 flex max-w-[540px] flex-col gap-2 sm:left-4 sm:top-4">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+          <div className="gothic-hud-bar px-3.5 py-2 sm:px-4">
+            <div className="font-display text-lg font-bold tracking-wider text-[#faf0de] tabular-nums sm:text-xl">
               {formatTime(hud.elapsed)}
             </div>
-            <div className="text-[9.5px] font-semibold tracking-[0.16em] text-[#c9964e]">
+            <div className="text-[11px] font-bold tracking-[0.14em] text-[#e6b162]">
               {t.wave} {hud.wave} · {t.arenas[hud.locationId].label}
             </div>
           </div>
-          <div className="border border-[#c9964e]/28 bg-[#0c0910]/84 px-2.5 py-1.5 text-xs tabular-nums sm:px-3 sm:py-2">
-            <div className="flex items-center gap-2 text-[#efe7db]">
-              <span className="text-[10px] uppercase tracking-[0.14em] text-[#a99a8a]">
+          <div className="gothic-hud-bar px-3 py-2 text-xs sm:text-[13px] tabular-nums">
+            <div className="flex items-center gap-2 text-[#f3eadc]">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#bfb09e]">
                 {t.kills}
               </span>
-              <span className="font-semibold">{hud.kills}</span>
+              <span className="font-bold">{hud.kills}</span>
             </div>
-            <div className="flex items-center gap-2 text-[#e8b86d]">
-              <span className="text-[10px] uppercase tracking-[0.14em] text-[#a99a8a]">
+            <div className="flex items-center gap-2 text-[#f0c578]">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#bfb09e]">
                 {t.score}
               </span>
-              <span className="font-semibold">{hud.score}</span>
+              <span className="font-bold">{hud.score}</span>
             </div>
           </div>
           {hud.combo >= 3 && (
             <div
-              className="border px-3 py-1.5 text-center"
+              className="gothic-hud-bar px-3.5 py-2 text-center"
               style={{
-                borderColor: hud.overdrive ? '#ffd166' : 'rgba(212,122,40,0.6)',
-                backgroundColor: hud.overdrive ? 'rgba(42,22,8,0.94)' : 'rgba(27,11,8,0.9)',
+                borderColor: hud.overdrive ? '#ffd166' : 'rgba(212,122,40,0.75)',
+                backgroundColor: hud.overdrive ? 'rgba(42,22,8,0.94)' : 'rgba(27,11,8,0.92)',
               }}
             >
               <div
-                className="font-display text-base font-bold tabular-nums"
+                className="font-display text-lg font-bold tabular-nums"
                 style={{ color: hud.overdrive ? '#ffe074' : '#ff9d57' }}
               >
                 {hud.combo}x
               </div>
-              <div className="text-[9px] tracking-[0.16em] text-[#f0c79c]">
+              <div className="text-[10px] font-bold tracking-[0.14em] text-[#f5d0a8]">
                 {hud.overdrive ? t.overdrive : t.combo}
               </div>
-              <div className="mt-1 h-0.5 w-full bg-[#2e1612]">
+              <div className="mt-1 h-1 w-full bg-[#2e1612]">
                 <div
                   className="h-full"
                   style={{
@@ -331,7 +331,7 @@ export function HudOverlay({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold tracking-[0.14em]">
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold tracking-[0.1em]">
           <span
             className="border bg-[#0c0910]/82 px-2 py-0.5 text-[#efe7db]"
             style={{ borderColor: `${heroMeta.accentHex}70` }}
@@ -432,28 +432,28 @@ export function HudOverlay({
             onClick={onToggleLantern}
             aria-label={t.flashlightLabel}
             title={`${t.flashlightLabel} (L)`}
-            className={`pointer-events-auto inline-flex cursor-pointer items-center gap-1 border px-2 py-0.5 text-[10px] font-bold tracking-[0.14em] transition-colors ${
+            className={`pointer-events-auto inline-flex cursor-pointer items-center gap-1 border px-2.5 py-0.5 text-[11px] font-bold tracking-[0.1em] transition-colors ${
               hud.flashlightOn
                 ? 'border-[#ffd166] bg-[#2d1c08]/95 text-[#ffe594] shadow-[0_0_10px_rgba(255,209,102,0.35)]'
-                : 'border-[#c9964e]/35 bg-[#0c0910]/88 text-[#8e8074] hover:border-[#c9964e]/70 hover:text-[#d6c7b2]'
+                : 'border-[#c9964e]/40 bg-[#0c0910]/90 text-[#a8988a] hover:border-[#c9964e]/75 hover:text-[#e6d6bc]'
             }`}
           >
-            <Sun className={`h-3 w-3 ${hud.flashlightOn ? 'text-[#ffd166]' : 'text-[#8e8074]'}`} />
+            <Sun className={`h-3.5 w-3.5 ${hud.flashlightOn ? 'text-[#ffd166]' : 'text-[#a8988a]'}`} />
             <span>{t.flashlightLabel}</span>
           </button>
           <span
-            className="font-display inline-flex items-center gap-1.5 border bg-[#0c0910]/88 px-2 py-0.5 tabular-nums"
+            className="font-display inline-flex items-center gap-1.5 border bg-[#0c0910]/90 px-2.5 py-0.5 tabular-nums"
             style={{
               borderColor: isHighStyle
                 ? '#ffd166'
                 : hud.styleRank === 'A'
                   ? '#d47a28'
-                  : 'rgba(201,150,78,0.35)',
-              color: isHighStyle ? '#ffe074' : hud.styleRank === 'A' ? '#ffae66' : '#e0d4c2',
+                  : 'rgba(201,150,78,0.4)',
+              color: isHighStyle ? '#ffe074' : hud.styleRank === 'A' ? '#ffae66' : '#ebe0ce',
             }}
           >
             {t.style} {hud.styleRank}
-            <span className="inline-block h-1 w-8 bg-[#251b2c]">
+            <span className="inline-block h-1.5 w-9 bg-[#251b2c]">
               <span
                 className="block h-full"
                 style={{
@@ -470,7 +470,7 @@ export function HudOverlay({
       <div className="fixed right-3 top-3 flex flex-col items-end gap-2 sm:right-4 sm:top-4 sm:gap-2.5">
         <div className="pointer-events-auto flex items-center gap-2">
           {hud.weather.phase !== 'clear' && hud.weather.kind !== 'none' && (
-            <div className="pointer-events-none border border-[#c9964e]/40 bg-[#0c0910]/88 px-2.5 py-1.5 text-[10px] font-semibold tracking-[0.16em] text-[#e0d4c2]">
+            <div className="gothic-hud-bar pointer-events-none px-3 py-1.5 text-[11px] font-bold tracking-[0.14em] text-[#efe2ce]">
               {t.weather[hud.weather.kind]}
             </div>
           )}
@@ -478,7 +478,7 @@ export function HudOverlay({
             type="button"
             onClick={onToggleMute}
             aria-label={muted ? 'Włącz dźwięk' : 'Wycisz dźwięk'}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center border border-[#c9964e]/40 bg-[#0c0910]/88 text-[#e6d6bc] transition-colors hover:border-[#e3a858] hover:text-white"
+            className="gothic-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#efe0c8] transition-colors hover:text-white"
             title="Audio"
           >
             {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
@@ -487,7 +487,7 @@ export function HudOverlay({
             type="button"
             onClick={onPause}
             aria-label={t.paused}
-            className="flex h-9 w-9 cursor-pointer items-center justify-center border border-[#c9964e]/40 bg-[#0c0910]/88 text-[#e6d6bc] transition-colors hover:border-[#e3a858] hover:text-white"
+            className="gothic-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#efe0c8] transition-colors hover:text-white"
             title={t.paused}
           >
             <Pause className="h-4 w-4" />
@@ -495,7 +495,7 @@ export function HudOverlay({
         </div>
 
         {showRadar && (
-          <div className="relative h-20 w-20 rounded-full border border-[#c9964e]/45 bg-[#09070c]/88 shadow-[0_6px_22px_rgba(0,0,0,0.65)] sm:h-28 sm:w-28">
+          <div className="relative h-20 w-20 rounded-full border border-[#c9964e]/55 bg-[#09070c]/90 shadow-[0_8px_24px_rgba(0,0,0,0.72)] sm:h-28 sm:w-28">
             <svg viewBox="0 0 100 100" className="h-full w-full">
               <defs>
                 <clipPath id="radarClip">
@@ -518,17 +518,17 @@ export function HudOverlay({
 
       {/* Boss bar top-center */}
       {boss && (
-        <div className="fixed inset-x-0 top-4 mx-auto w-[min(430px,58vw)]">
-          <div className="border border-[#c9964e]/50 bg-[#0b080e]/92 px-3.5 py-2">
-            <div className="mb-1 flex items-center justify-between text-[11px] font-semibold tracking-[0.16em]">
-              <span className="font-display text-[#f3e3c9]">
+        <div className="fixed inset-x-0 top-4 mx-auto w-[min(460px,62vw)]">
+          <div className="gothic-hud-bar px-4 py-2.5">
+            <div className="mb-1.5 flex items-center justify-between text-xs font-bold tracking-[0.14em]">
+              <span className="font-display text-[#faf0de]">
                 {t.bossNames[boss.kind as 'veilboss' | 'oracleboss']}
               </span>
               <span className={boss.windingUp || boss.enraged ? 'text-[#ff7854]' : 'text-[#89d6e8]'}>
                 {boss.phaseLabel}
               </span>
             </div>
-            <div className="h-2 w-full bg-[#241920]">
+            <div className="h-2.5 w-full bg-[#241920]">
               <div
                 className="h-full transition-all duration-100"
                 style={{
@@ -548,11 +548,11 @@ export function HudOverlay({
       {/* Location Lore Intro Toast */}
       {hud.locationIntroBanner && (
         <div className="pointer-events-none fixed inset-x-0 top-20 z-20 flex justify-center px-4">
-          <div className="max-w-lg border border-[#c9964e]/55 bg-[#09060e]/95 px-5 py-2 text-center shadow-[0_8px_30px_rgba(0,0,0,0.85)]">
-            <div className="font-display text-sm font-bold tracking-[0.22em] text-[#f5ebd8]">
+          <div className="gothic-hud-bar max-w-lg px-5 py-2.5 text-center">
+            <div className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#faf0de]">
               {t.arenas[hud.locationIntroBanner.locationId].label}
             </div>
-            <div className="mt-0.5 text-[11px] italic text-[#c9baa6]">
+            <div className="mt-1 text-xs italic text-[#d8cab6]">
               “{t.arenas[hud.locationIntroBanner.locationId].lore}”
             </div>
           </div>
@@ -563,24 +563,24 @@ export function HudOverlay({
       {hud.banner && (
         <div className="fixed inset-x-0 top-24 flex flex-col items-center">
           <div
-            className="border-y px-6 py-1.5 text-center"
+            className="border-y px-6 py-2 text-center shadow-lg"
             style={{
-              backgroundColor: 'rgba(10, 7, 12, 0.9)',
+              backgroundColor: 'rgba(10, 7, 12, 0.92)',
               borderColor:
                 hud.banner.tone === 'crimson'
-                  ? 'rgba(204, 27, 36, 0.75)'
+                  ? 'rgba(204, 27, 36, 0.8)'
                   : hud.banner.tone === 'cyan'
-                    ? 'rgba(46, 143, 123, 0.75)'
+                    ? 'rgba(46, 143, 123, 0.8)'
                     : hud.banner.tone === 'emerald'
-                      ? 'rgba(46, 143, 123, 0.75)'
-                      : 'rgba(212, 122, 40, 0.75)',
+                      ? 'rgba(46, 143, 123, 0.8)'
+                      : 'rgba(212, 122, 40, 0.8)',
             }}
           >
-            <div className="font-display text-sm font-bold tracking-[0.22em] text-[#f5e7ce]">
+            <div className="font-display text-sm sm:text-base font-bold tracking-[0.2em] text-[#faf0de]">
               {hud.banner.text}
             </div>
             {hud.banner.subtext && (
-              <div className="mt-0.5 text-[10px] tracking-[0.18em] text-[#c8bba8]">
+              <div className="mt-0.5 text-xs tracking-[0.14em] text-[#d6c8b6]">
                 {hud.banner.subtext}
               </div>
             )}
@@ -611,23 +611,43 @@ export function HudOverlay({
           />
         )}
 
+        {hud.headshotFlash > 0.04 && (
+          <div
+            className="pointer-events-none absolute left-1/2 top-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rotate-45 border-2"
+            style={{
+              borderColor: `rgba(255, 92, 68, ${Math.min(1, hud.headshotFlash)})`,
+              boxShadow: `0 0 22px rgba(255, 56, 38, ${hud.headshotFlash * 0.85}), inset 0 0 10px rgba(255, 232, 198, ${hud.headshotFlash * 0.45})`,
+              transform: `translate(-50%, -50%) rotate(45deg) scale(${0.8 + (1 - hud.headshotFlash) * 1.45})`,
+            }}
+          />
+        )}
+
         <div
           className="h-3 w-3 rotate-45 border transition-transform duration-75"
           style={{
             borderColor:
-              hud.critFlash > 0.15
-                ? '#ffdf68'
-                : hud.hitFlash > 0.15
-                  ? '#ff6430'
-                  : hud.evolved
-                    ? '#ffd66b'
-                    : fMeta.hex,
-            transform: `scale(${1 + hud.hitFlash * 0.45 + hud.critFlash * 0.35})`,
+              hud.headshotFlash > 0.15
+                ? '#ff5240'
+                : hud.critFlash > 0.15
+                  ? '#ffdf68'
+                  : hud.hitFlash > 0.15
+                    ? '#ff6430'
+                    : hud.evolved
+                      ? '#ffd66b'
+                      : fMeta.hex,
+            transform: `scale(${1 + hud.hitFlash * 0.45 + hud.critFlash * 0.35 + hud.headshotFlash * 0.4})`,
           }}
         />
         <div
           className="absolute left-1/2 top-1/2 h-1 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ backgroundColor: hud.critFlash > 0.15 ? '#ffdf68' : '#efe7db' }}
+          style={{
+            backgroundColor:
+              hud.headshotFlash > 0.15
+                ? '#ff6c5c'
+                : hud.critFlash > 0.15
+                  ? '#ffdf68'
+                  : '#efe7db',
+          }}
         />
 
         {hud.canExecute && (
@@ -635,9 +655,9 @@ export function HudOverlay({
             type="button"
             onClick={onTriggerExecute}
             aria-label={t.execute}
-            className="pointer-events-auto absolute left-1/2 top-10 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-[#ffd166]/85 bg-[#2a1a08]/94 px-2.5 py-1 text-[10px] font-bold tracking-[0.18em] text-[#ffe48f] shadow-lg transition-colors hover:bg-[#3f260c]"
+            className="pointer-events-auto absolute left-1/2 top-10 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-[#ffd166]/90 bg-[#2a1a08]/95 px-3 py-1.5 text-xs font-bold tracking-[0.14em] text-[#ffe48f] shadow-lg transition-colors hover:bg-[#3f260c]"
           >
-            <Skull className="h-3 w-3 text-[#ffd166]" />
+            <Skull className="h-3.5 w-3.5 text-[#ffd166]" />
             <span>{hud.effectiveTouch ? t.execute : `[F] ${t.execute}`}</span>
           </button>
         )}
@@ -647,15 +667,15 @@ export function HudOverlay({
             type="button"
             onClick={onEnterPortal}
             aria-label={t.portalPrompt}
-            className="pointer-events-auto absolute left-1/2 top-16 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-[#2e8f7b]/85 bg-[#08221d]/94 px-3 py-1 text-[10px] font-bold tracking-[0.16em] text-[#8ef7de] shadow-lg hover:bg-[#0e342d]"
+            className="pointer-events-auto absolute left-1/2 top-16 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-[#2e8f7b]/90 bg-[#08221d]/95 px-3.5 py-1.5 text-xs font-bold tracking-[0.12em] text-[#8ef7de] shadow-lg hover:bg-[#0e342d]"
           >
-            <Compass className="h-3 w-3 text-[#2e8f7b]" />
+            <Compass className="h-3.5 w-3.5 text-[#2e8f7b]" />
             <span>{t.portalPrompt}</span>
           </button>
         )}
 
         {hud.nearSecret && !hud.secretFound && (
-          <div className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 whitespace-nowrap border border-[#d47a28]/70 bg-[#1a0f08]/92 px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.14em] text-[#ffd498]">
+          <div className="pointer-events-none absolute left-1/2 top-24 -translate-x-1/2 whitespace-nowrap border border-[#d47a28]/75 bg-[#1a0f08]/94 px-3 py-1 text-xs font-semibold tracking-[0.12em] text-[#ffd498]">
             {t.secretPrompt}
           </div>
         )}
@@ -664,16 +684,16 @@ export function HudOverlay({
           <button
             type="button"
             onClick={onPickupWeaponDrop}
-            className="pointer-events-auto absolute left-1/2 top-28 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border px-3 py-1 text-[10px] font-bold tracking-[0.16em] shadow-xl transition-all hover:scale-105"
+            className="pointer-events-auto absolute left-1/2 top-28 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border px-3.5 py-1.5 text-xs font-bold tracking-[0.12em] shadow-xl transition-all hover:scale-105"
             style={{
               borderColor: RARITY_HEX[hud.nearWeaponDrop.rarity],
-              backgroundColor: 'rgba(14, 10, 18, 0.95)',
+              backgroundColor: 'rgba(14, 10, 18, 0.96)',
               color: RARITY_HEX[hud.nearWeaponDrop.rarity],
-              boxShadow: `0 0 16px ${RARITY_HEX[hud.nearWeaponDrop.rarity]}44`,
+              boxShadow: `0 0 18px ${RARITY_HEX[hud.nearWeaponDrop.rarity]}48`,
             }}
             aria-label={`Podnieś ${t.focusNames[hud.nearWeaponDrop.weapon]}`}
           >
-            <Sparkles className="h-3 w-3" />
+            <Sparkles className="h-3.5 w-3.5" />
             <span>
               {!hud.effectiveTouch ? '[T] ' : ''}
               {t.rarities[hud.nearWeaponDrop.rarity]} {t.focusNames[hud.nearWeaponDrop.weapon]} (
@@ -716,7 +736,7 @@ export function HudOverlay({
       {/* Bottom HUD bar: slim touch layout vs full desktop layout */}
       {hud.effectiveTouch ? (
         <div
-          className="fixed inset-x-0 mx-auto flex w-[min(360px,94vw)] flex-col gap-1"
+          className="fixed inset-x-0 mx-auto flex w-[min(390px,94vw)] flex-col gap-1.5"
           style={{ bottom: 'max(0.45rem, env(safe-area-inset-bottom))' }}
         >
           {(hud.bloodfuryRemaining > 0 ||
@@ -724,52 +744,52 @@ export function HudOverlay({
             hud.hasteRemaining > 0 ||
             hud.gravityRemaining > 0 ||
             hud.evolved) && (
-            <div className="flex flex-wrap items-center justify-center gap-1 text-[9px] font-semibold tracking-[0.1em]">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold tracking-[0.08em]">
               {hud.evolved && (
-                <span className="border border-[#ffd166]/70 bg-[#261b08]/92 px-1.5 py-0.5 text-[#ffe18c]">
+                <span className="border border-[#ffd166]/70 bg-[#261b08]/94 px-2 py-0.5 text-[#ffe18c]">
                   {t.evolved}
                 </span>
               )}
               {hud.bloodfuryRemaining > 0 && (
-                <span className="flex items-center gap-1 border border-[#cc1b24]/65 bg-[#260b0b]/92 px-1.5 py-0.5 text-[#ff9888] tabular-nums">
-                  <Flame className="h-2.5 w-2.5" /> {Math.ceil(hud.bloodfuryRemaining)}s
+                <span className="flex items-center gap-1 border border-[#cc1b24]/65 bg-[#260b0b]/94 px-2 py-0.5 text-[#ff9888] tabular-nums">
+                  <Flame className="h-3 w-3" /> {Math.ceil(hud.bloodfuryRemaining)}s
                 </span>
               )}
               {hud.chronoRemaining > 0 && (
-                <span className="flex items-center gap-1 border border-[#2e8f7b]/65 bg-[#072020]/92 px-1.5 py-0.5 text-[#84fff4] tabular-nums">
-                  <Clock className="h-2.5 w-2.5" /> {Math.ceil(hud.chronoRemaining)}s
+                <span className="flex items-center gap-1 border border-[#2e8f7b]/65 bg-[#072020]/94 px-2 py-0.5 text-[#84fff4] tabular-nums">
+                  <Clock className="h-3 w-3" /> {Math.ceil(hud.chronoRemaining)}s
                 </span>
               )}
               {hud.hasteRemaining > 0 && (
-                <span className="flex items-center gap-1 border border-[#ffbf38]/60 bg-[#201607]/92 px-1.5 py-0.5 text-[#ffd570] tabular-nums">
-                  <Wind className="h-2.5 w-2.5" /> {Math.ceil(hud.hasteRemaining)}s
+                <span className="flex items-center gap-1 border border-[#ffbf38]/60 bg-[#201607]/94 px-2 py-0.5 text-[#ffd570] tabular-nums">
+                  <Wind className="h-3 w-3" /> {Math.ceil(hud.hasteRemaining)}s
                 </span>
               )}
               {hud.gravityRemaining > 0 && (
-                <span className="flex items-center gap-1 border border-[#8d45bf]/60 bg-[#190c24]/92 px-1.5 py-0.5 text-[#d7adff] tabular-nums">
-                  <Sparkles className="h-2.5 w-2.5" /> {Math.ceil(hud.gravityRemaining)}s
+                <span className="flex items-center gap-1 border border-[#8d45bf]/60 bg-[#190c24]/94 px-2 py-0.5 text-[#d7adff] tabular-nums">
+                  <Sparkles className="h-3 w-3" /> {Math.ceil(hud.gravityRemaining)}s
                 </span>
               )}
             </div>
           )}
 
-          <div className="pointer-events-auto flex flex-col gap-1 border border-[#c9964e]/45 bg-[#0b080e]/92 px-2.5 py-1.5">
+          <div className="gothic-hud-bar pointer-events-auto flex flex-col gap-1.5 px-3 py-2">
             {/* Compact HP + Killstreak charge row */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2.5">
               <div className="flex-1">
-                <div className="mb-0.5 flex items-center justify-between text-[9px] font-semibold tracking-[0.12em] tabular-nums">
-                  <span className={hud.deathsDoor ? 'text-[#ff6a5f]' : 'text-[#e8a898]'}>
+                <div className="mb-0.5 flex items-center justify-between text-[11px] font-bold tracking-[0.1em] tabular-nums">
+                  <span className={hud.deathsDoor ? 'text-[#ff6a5f]' : 'text-[#f0b4a2]'}>
                     {hud.deathsDoor
                       ? lang === 'pl'
                         ? `WROTA (${hud.deathblowResist}%)`
                         : `DOOR (${hud.deathblowResist}%)`
                       : 'HP'}
                   </span>
-                  <span className={hud.deathsDoor ? 'text-[#ffb4a8]' : 'text-[#f5ebd8]'}>
+                  <span className={hud.deathsDoor ? 'text-[#ffb4a8]' : 'text-[#faf0de]'}>
                     {hud.hp}/{hud.maxHp}
                   </span>
                 </div>
-                <div className={`h-1.5 w-full ${hud.deathsDoor ? 'bg-[#3d0a0e]' : 'bg-[#241214]'}`}>
+                <div className={`h-2 w-full ${hud.deathsDoor ? 'bg-[#3d0a0e]' : 'bg-[#241214]'}`}>
                   <div
                     className={`h-full transition-all duration-100 ${hud.deathsDoor ? 'animate-pulse' : ''}`}
                     style={{
@@ -784,15 +804,15 @@ export function HudOverlay({
                 type="button"
                 onClick={onTriggerNova}
                 disabled={!hud.killstreakReady}
-                className="flex shrink-0 items-center gap-1 border px-2 py-0.5 text-[9px] font-bold tracking-[0.1em] tabular-nums transition-colors disabled:opacity-80"
+                className="flex min-h-[34px] shrink-0 items-center gap-1 border px-2.5 py-1 text-[11px] font-bold tracking-[0.08em] tabular-nums transition-colors disabled:opacity-85"
                 style={{
-                  borderColor: hud.killstreakReady ? '#ffd166' : 'rgba(201,150,78,0.35)',
-                  backgroundColor: hud.killstreakReady ? 'rgba(54,22,10,0.95)' : 'rgba(14,11,18,0.9)',
-                  color: hud.killstreakReady ? '#ffe48f' : '#d6c5ae',
+                  borderColor: hud.killstreakReady ? '#ffd166' : 'rgba(201,150,78,0.4)',
+                  backgroundColor: hud.killstreakReady ? 'rgba(54,22,10,0.95)' : 'rgba(14,11,18,0.92)',
+                  color: hud.killstreakReady ? '#ffe48f' : '#e0d0ba',
                 }}
                 aria-label={t.nova}
               >
-                <Flame className={`h-3 w-3 ${hud.killstreakReady ? 'text-[#ffae42]' : 'text-[#8e8074]'}`} />
+                <Flame className={`h-3.5 w-3.5 ${hud.killstreakReady ? 'text-[#ffae42]' : 'text-[#9e8e80]'}`} />
                 <span>
                   {hud.killstreak}/{hud.killstreakTarget}
                 </span>
@@ -800,32 +820,32 @@ export function HudOverlay({
             </div>
 
             {/* Tappable Weapon & Ammo badge (cycles weapons) + Reload button */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onCycleWeapon}
-                className="flex min-w-0 flex-1 items-center gap-2 border border-[#c9964e]/35 bg-[#120e18]/92 px-2 py-1 text-left active:scale-[0.99]"
+                className="gothic-inset flex min-h-[38px] min-w-0 flex-1 items-center gap-2 px-2.5 py-1 text-left active:scale-[0.99]"
                 aria-label={lang === 'pl' ? 'Zmień broń' : 'Switch weapon'}
               >
                 <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  className="h-3 w-3 shrink-0 rounded-full"
                   style={{ backgroundColor: hud.evolved ? '#ffd66b' : fMeta.hex }}
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1 text-[9.5px] font-bold tracking-[0.1em] tabular-nums">
+                  <div className="flex items-center justify-between gap-1 text-[11px] font-bold tracking-[0.06em] tabular-nums">
                     <span
                       className="truncate"
                       style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}
                     >
                       {weaponLabel}
                     </span>
-                    <span className="shrink-0 text-[#f2e2c8]">
+                    <span className="shrink-0 text-[#f5e7cf]">
                       {hud.reloading
                         ? `${Math.round(hud.reloadProgress * 100)}%`
                         : `${hud.weaponAmmo}/${hud.weaponMagSize}`}
                     </span>
                   </div>
-                  <div className="mt-0.5 h-1 w-full bg-[#1a1622]">
+                  <div className="mt-1 h-1.5 w-full bg-[#1a1622]">
                     <div
                       className="h-full transition-all duration-100"
                       style={{
@@ -842,17 +862,17 @@ export function HudOverlay({
                     />
                   </div>
                 </div>
-                <Repeat className="h-3.5 w-3.5 shrink-0 text-[#c9964e]" />
+                <Repeat className="h-4 w-4 shrink-0 text-[#e0aa5c]" />
               </button>
 
               <button
                 type="button"
                 onClick={onReload}
                 aria-label={lang === 'pl' ? 'Przeładuj' : 'Reload'}
-                className="flex h-8 w-8 shrink-0 items-center justify-center border border-[#c9964e]/45 bg-[#120e18] text-[#e6d6bc] active:scale-95"
+                className="gothic-btn flex h-10 w-10 shrink-0 items-center justify-center text-[#efe0c8] active:scale-95"
               >
                 <RotateCw
-                  className={`h-3.5 w-3.5 ${hud.reloading ? 'animate-spin text-[#ffd166]' : ''}`}
+                  className={`h-4 w-4 ${hud.reloading ? 'animate-spin text-[#ffd166]' : ''}`}
                 />
               </button>
             </div>
@@ -860,7 +880,7 @@ export function HudOverlay({
         </div>
       ) : (
         <div
-          className="fixed inset-x-0 mx-auto flex w-[min(860px,96vw)] flex-col gap-1"
+          className="fixed inset-x-0 mx-auto flex w-[min(920px,96vw)] flex-col gap-1.5"
           style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
         >
           {/* Amulets & Relic status row */}
@@ -874,10 +894,10 @@ export function HudOverlay({
             hud.chronoRemaining > 0 ||
             hud.autoFire ||
             hud.evolved) && (
-            <div className="flex flex-wrap items-center justify-center gap-1 text-[9.5px] font-semibold tracking-[0.12em] sm:gap-1.5">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold tracking-[0.08em]">
               {hud.activeWeaponDrop && (
                 <span
-                  className="inline-flex items-center gap-1 border bg-[#0f0b16]/92 px-2 py-0.5 text-[9.5px] font-bold tracking-[0.12em]"
+                  className="inline-flex items-center gap-1 border bg-[#0f0b16]/94 px-2.5 py-0.5 text-[11px] font-bold tracking-[0.08em]"
                   style={{
                     borderColor: RARITY_HEX[hud.activeWeaponDrop.rarity],
                     color: RARITY_HEX[hud.activeWeaponDrop.rarity],
@@ -885,7 +905,7 @@ export function HudOverlay({
                   }}
                   title={`${t.rarities[hud.activeWeaponDrop.rarity]} · ${t.affixes[hud.activeWeaponDrop.affix].name}: ${t.affixes[hud.activeWeaponDrop.affix].desc}`}
                 >
-                  <Sparkles className="h-2.5 w-2.5" />
+                  <Sparkles className="h-3 w-3" />
                   {t.rarities[hud.activeWeaponDrop.rarity].toUpperCase()}:{' '}
                   {t.affixes[hud.activeWeaponDrop.affix].name}
                 </span>
@@ -897,7 +917,7 @@ export function HudOverlay({
                   <span
                     key={amId}
                     title={`${def.name[lang]} — ${def.desc[lang]}${isSyn ? ` (${def.synergyDesc[lang]})` : ''}`}
-                    className="border bg-[#0d0a14]/92 px-1.5 py-0.5 text-[#f0e5d2]"
+                    className="border bg-[#0d0a14]/92 px-2 py-0.5 text-[#f4e8d4]"
                     style={{
                       borderColor: isSyn ? '#ffd166' : `${def.accentHex}88`,
                       boxShadow: isSyn ? `0 0 8px ${def.accentHex}66` : 'none',
@@ -952,7 +972,7 @@ export function HudOverlay({
                 hud.supplies.salt > 0 ||
                 hud.supplies.key > 0 ||
                 hud.supplies.bandage > 0) && (
-                <span className="text-[10px] tracking-[0.08em] text-[#cbbca8] tabular-nums">
+                <span className="text-[11px] tracking-[0.06em] text-[#d6c7b2] tabular-nums">
                   {lang === 'pl' ? 'Zapasy:' : 'Supplies:'}{' '}
                   {hud.supplies.holyWater > 0 && `W${hud.supplies.holyWater} `}
                   {hud.supplies.salt > 0 && `S${hud.supplies.salt} `}
@@ -961,7 +981,7 @@ export function HudOverlay({
                 </span>
               )}
               {(hud.campBuffs.critBonus > 0 || hud.campBuffs.reloadMult > 1.01) && (
-                <span className="text-[10px] tracking-[0.08em] text-[#ffd894] tabular-nums">
+                <span className="text-[11px] tracking-[0.06em] text-[#ffd894] tabular-nums">
                   {hud.campBuffs.critBonus > 0 && `+${Math.round(hud.campBuffs.critBonus * 100)}% CRIT `}
                   {hud.campBuffs.reloadMult > 1.01 &&
                     `+${Math.round((hud.campBuffs.reloadMult - 1) * 100)}% ${lang === 'pl' ? 'Przeł.' : 'Reload'}`}
@@ -970,22 +990,22 @@ export function HudOverlay({
             </div>
           )}
 
-          <div className="grid grid-cols-1 items-center gap-2 border border-[#c9964e]/45 bg-[#0b080e]/92 px-3 py-1.5 sm:grid-cols-[1fr_auto_1fr] sm:gap-3 sm:px-3.5 sm:py-2">
+          <div className="gothic-hud-bar grid grid-cols-1 items-center gap-2.5 px-4 py-2 sm:grid-cols-[1fr_auto_1fr] sm:gap-4 sm:py-2.5">
             {/* Health & Dash */}
             <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between text-[10px] font-semibold tracking-[0.14em] tabular-nums">
-                <span className={hud.deathsDoor ? 'text-[#ff6a5f]' : 'text-[#e8a898]'}>
+              <div className="flex items-center justify-between text-xs font-bold tracking-[0.12em] tabular-nums">
+                <span className={hud.deathsDoor ? 'text-[#ff6a5f]' : 'text-[#f0b4a2]'}>
                   {hud.deathsDoor
                     ? lang === 'pl'
                       ? `WROTA ŚMIERCI (${hud.deathblowResist}%)`
                       : `DEATH'S DOOR (${hud.deathblowResist}%)`
                     : 'HP'}
                 </span>
-                <span className={hud.deathsDoor ? 'text-[#ffb4a8]' : 'text-[#f5ebd8]'}>
+                <span className={hud.deathsDoor ? 'text-[#ffb4a8]' : 'text-[#faf0de]'}>
                   {hud.hp}/{hud.maxHp}
                 </span>
               </div>
-              <div className={`h-2 w-full ${hud.deathsDoor ? 'bg-[#3d0a0e]' : 'bg-[#241214]'}`}>
+              <div className={`h-2.5 w-full ${hud.deathsDoor ? 'bg-[#3d0a0e]' : 'bg-[#241214]'}`}>
                 <div
                   className={`h-full transition-all duration-100 ${hud.deathsDoor ? 'animate-pulse' : ''}`}
                   style={{
@@ -998,15 +1018,15 @@ export function HudOverlay({
                   }}
                 />
               </div>
-              <div className="flex items-center gap-2 text-[9px] tracking-[0.14em] text-[#a99a8a]">
+              <div className="flex items-center gap-2 text-[11px] font-medium tracking-[0.1em] text-[#bfb09e]">
                 <span>{t.dash}</span>
-                <div className="h-1 flex-1 bg-[#1e1a24]">
+                <div className="h-1.5 flex-1 bg-[#1e1a24]">
                   <div
                     className="h-full bg-[#d47a28]"
                     style={{ width: `${hud.dashReady * 100}%` }}
                   />
                 </div>
-                <span className={hud.dashReady >= 0.99 ? 'text-[#e8c37c]' : ''}>
+                <span className={hud.dashReady >= 0.99 ? 'font-bold text-[#f0cb84]' : ''}>
                   {hud.dashReady >= 0.99 ? 'Shift' : '…'}
                 </span>
               </div>
@@ -1026,15 +1046,15 @@ export function HudOverlay({
                     onClick={() => onSelectWeapon(mode)}
                     aria-label={`${t.focusNames[mode]} (${idx + 1})`}
                     title={`${t.focusNames[mode]} (${idx + 1})`}
-                    className="flex h-8 w-6 cursor-pointer flex-col items-center justify-center border text-[10px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-30 sm:w-7"
+                    className="flex h-9 w-7 cursor-pointer flex-col items-center justify-center border text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-30 sm:w-8"
                     style={{
                       borderColor: active
                         ? hud.evolved
                           ? '#ffd166'
                           : meta.hex
-                        : 'rgba(201, 150, 78, 0.28)',
-                      backgroundColor: active ? 'rgba(32, 22, 30, 0.96)' : 'rgba(12, 9, 16, 0.78)',
-                      color: active ? (hud.evolved ? '#ffe082' : meta.hex) : '#c8bba8',
+                        : 'rgba(201, 150, 78, 0.34)',
+                      backgroundColor: active ? 'rgba(38, 25, 34, 0.98)' : 'rgba(12, 9, 16, 0.85)',
+                      color: active ? (hud.evolved ? '#ffe082' : meta.hex) : '#d8cab8',
                     }}
                   >
                     {idx + 1}
@@ -1049,15 +1069,15 @@ export function HudOverlay({
                 onClick={onTriggerMode2}
                 aria-label={`${t.weaponModes[hud.focusMode].mode2} (PPM)`}
                 title={`${t.weaponModes[hud.focusMode].mode2} (RMB)`}
-                className="relative ml-0.5 flex h-8 min-w-[40px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[9px] font-bold tracking-[0.08em] transition-colors disabled:cursor-not-allowed"
+                className="relative ml-0.5 flex h-9 min-w-[46px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[10px] font-bold tracking-[0.06em] transition-colors disabled:cursor-not-allowed"
                 style={{
-                  borderColor: hud.mode2Ready >= 0.99 ? '#d47a28' : 'rgba(201,150,78,0.28)',
+                  borderColor: hud.mode2Ready >= 0.99 ? '#d47a28' : 'rgba(201,150,78,0.32)',
                   backgroundColor: hud.mode2Ready >= 0.99 ? '#26140b' : '#0c0910',
-                  color: hud.mode2Ready >= 0.99 ? '#ffd9a8' : '#8e8074',
+                  color: hud.mode2Ready >= 0.99 ? '#ffd9a8' : '#a8988a',
                 }}
               >
                 <span className="leading-none">PPM</span>
-                <span className="mt-0.5 text-[8px] tabular-nums leading-none">
+                <span className="mt-0.5 text-[10px] tabular-nums leading-none">
                   {hud.mode2Ready >= 0.99 ? 'M2' : `${Math.floor(hud.mode2Ready * 100)}%`}
                 </span>
                 <span
@@ -1075,10 +1095,10 @@ export function HudOverlay({
                 onClick={onReload}
                 aria-label="Przeładuj broń (R)"
                 title="Reload (R)"
-                className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#c9964e]/35 bg-[#120e18] text-[#dfd1bc] hover:border-[#e3a858]"
+                className="gothic-btn flex h-9 w-9 cursor-pointer items-center justify-center text-[#efe0c8]"
               >
                 <RotateCw
-                  className={`h-3.5 w-3.5 ${hud.reloading ? 'animate-spin text-[#ffd166]' : ''}`}
+                  className={`h-4 w-4 ${hud.reloading ? 'animate-spin text-[#ffd166]' : ''}`}
                 />
               </button>
 
@@ -1088,20 +1108,20 @@ export function HudOverlay({
                 disabled={!hud.killstreakReady}
                 onClick={onTriggerNova}
                 title={`${t.nova} (Q / V) — ${hud.killstreak}/${hud.killstreakTarget}`}
-                className="relative flex h-8 min-w-[46px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[9px] font-bold tracking-[0.1em] transition-colors disabled:cursor-not-allowed"
+                className="relative flex h-9 min-w-[50px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[10px] font-bold tracking-[0.08em] transition-colors disabled:cursor-not-allowed"
                 style={{
-                  borderColor: hud.killstreakReady ? '#ffd166' : 'rgba(201, 150, 78, 0.32)',
+                  borderColor: hud.killstreakReady ? '#ffd166' : 'rgba(201, 150, 78, 0.36)',
                   backgroundColor: hud.killstreakReady
                     ? 'rgba(54, 22, 10, 0.96)'
-                    : 'rgba(12, 9, 16, 0.85)',
-                  color: hud.killstreakReady ? '#ffe48f' : '#a99a8a',
+                    : 'rgba(12, 9, 16, 0.88)',
+                  color: hud.killstreakReady ? '#ffe48f' : '#bfb09e',
                 }}
               >
                 <span className="relative z-10 flex items-center gap-0.5 leading-none">
-                  <Flame className={`h-2.5 w-2.5 ${hud.killstreakReady ? 'text-[#ffae42]' : ''}`} />
+                  <Flame className={`h-3 w-3 ${hud.killstreakReady ? 'text-[#ffae42]' : ''}`} />
                   Q
                 </span>
-                <span className="relative z-10 mt-0.5 text-[8px] tabular-nums leading-none">
+                <span className="relative z-10 mt-0.5 text-[10px] tabular-nums leading-none">
                   {hud.killstreakReady ? 'MAX' : `${hud.killstreak}/${hud.killstreakTarget}`}
                 </span>
                 <span
@@ -1116,17 +1136,17 @@ export function HudOverlay({
 
             {/* Weapon Ammo / Tier / Mode description */}
             <div className="flex flex-col gap-1">
-              <div className="flex items-center justify-between gap-2 text-[10px] font-semibold tracking-[0.12em] tabular-nums">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold tracking-[0.08em] tabular-nums">
                 <span className="truncate" style={{ color: hud.evolved ? '#ffd66b' : fMeta.hex }}>
                   {t.tier} {hud.level} · {weaponLabel}
                 </span>
-                <span className="shrink-0 text-[#f2e2c8]">
+                <span className="shrink-0 text-[#f5e7cf]">
                   {hud.reloading
                     ? `${t.reloadingLabel}...`
                     : `${hud.weaponAmmo}/${hud.weaponMagSize}`}
                 </span>
               </div>
-              <div className="h-2 w-full bg-[#1a1622]">
+              <div className="h-2.5 w-full bg-[#1a1622]">
                 <div
                   className="h-full transition-all duration-100"
                   style={{
@@ -1139,10 +1159,10 @@ export function HudOverlay({
                   }}
                 />
               </div>
-              <div className="flex items-center justify-between text-[9px] tracking-[0.1em] text-[#a99a8a]">
+              <div className="flex items-center justify-between text-[11px] font-medium tracking-[0.06em] text-[#bfb09e]">
                 <span className="truncate pr-2">{t.weaponModes[hud.focusMode].mode1}</span>
-                <span className="flex shrink-0 items-center gap-1 tabular-nums text-[#6ef6ff]">
-                  <Zap className="h-2.5 w-2.5" /> {hud.charges} · {hud.gems}/{hud.nextTierTarget}
+                <span className="flex shrink-0 items-center gap-1 font-semibold tabular-nums text-[#72f6ff]">
+                  <Zap className="h-3 w-3" /> {hud.charges} · {hud.gems}/{hud.nextTierTarget}
                 </span>
               </div>
             </div>

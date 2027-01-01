@@ -72,7 +72,7 @@ import {
 import { COPY } from './i18n';
 import { ProceduralAudio } from './audio';
 import { createProceduralTextures, type ProceduralTextures } from './textures';
-import { buildArenaEnvironment, type ArenaSceneRig } from './arenaBuilder';
+import { buildArenaEnvironment, type ArenaCollider, type ArenaSceneRig } from './arenaBuilder';
 import {
   buildEnemyModel,
   buildGauntletRig,
@@ -145,6 +145,267 @@ const _whiteHot = new THREE.Color(0xfff4d6);
 const _flameHot = new THREE.Color(0xfff0b8);
 const _emberDeep = new THREE.Color(0x7c140e);
 
+function getEnemyVerticalBounds(kind: EnemyKind, baseY: number, height: number): [number, number] {
+  if (kind === 'oracleboss') return [baseY - 2.35, baseY + 2.35];
+  if (kind === 'veilboss') return [baseY - 1.9, baseY + 3.25];
+  if (kind === 'squid') return [baseY - 1.45, baseY + 1.75];
+  if (kind === 'prophet') return [baseY - 0.9, baseY + 2.05];
+  if (kind === 'wraith') return [baseY - 0.65, baseY + 2.05];
+  if (kind === 'gargoyle') return [baseY + 0.55, baseY + 2.35];
+  return [baseY + Math.min(0.22, height * 0.12), baseY + height * 1.05];
+}
+
+function segmentVsPointDistSq(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  px: number,
+  py: number,
+  pz: number
+): number {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const abz = bz - az;
+  const lenSq = abx * abx + aby * aby + abz * abz;
+  let t = 0;
+  if (lenSq > 1e-8) {
+    t = ((px - ax) * abx + (py - ay) * aby + (pz - az) * abz) / lenSq;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+  }
+  const qx = ax + abx * t - px;
+  const qy = ay + aby * t - py;
+  const qz = az + abz * t - pz;
+  return qx * qx + qy * qy + qz * qz;
+}
+
+function segmentVsVerticalCapsuleDistSq(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  cx: number,
+  cy0: number,
+  cy1: number,
+  cz: number
+): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const dz = bz - az;
+  const evalAt = (s: number): number => {
+    const px = ax + dx * s - cx;
+    const pz = az + dz * s - cz;
+    const py = ay + dy * s;
+    const dySeg = py < cy0 ? cy0 - py : py > cy1 ? py - cy1 : 0;
+    return px * px + pz * pz + dySeg * dySeg;
+  };
+  let best = Math.min(evalAt(0), evalAt(1));
+  const horizLenSq = dx * dx + dz * dz;
+  if (horizLenSq > 1e-8) {
+    const sH = -((ax - cx) * dx + (az - cz) * dz) / horizLenSq;
+    if (sH > 0 && sH < 1) {
+      const d = evalAt(sH);
+      if (d < best) best = d;
+    }
+  }
+  const lenSq = horizLenSq + dy * dy;
+  if (lenSq > 1e-8) {
+    const s0 = -((ax - cx) * dx + (ay - cy0) * dy + (az - cz) * dz) / lenSq;
+    if (s0 > 0 && s0 < 1) {
+      const d = evalAt(s0);
+      if (d < best) best = d;
+    }
+    const s1 = -((ax - cx) * dx + (ay - cy1) * dy + (az - cz) * dz) / lenSq;
+    if (s1 > 0 && s1 < 1) {
+      const d = evalAt(s1);
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
+
+const _colHit = { hit: false, nx: 0, nz: 0, pushX: 0, pushZ: 0 };
+const _segHit = { hit: false, x: 0, y: 0, z: 0 };
+
+function resolveCircleVsArenaCollider(
+  px: number,
+  pz: number,
+  py: number,
+  pHeight: number,
+  pRadius: number,
+  col: ArenaCollider
+): boolean {
+  if (py >= col.height - 0.05 || py + pHeight < col.baseY) {
+    _colHit.hit = false;
+    return false;
+  }
+  if (col.kind === 'box' && col.halfW !== undefined && col.halfD !== undefined) {
+    const rotY = col.rotY ?? 0;
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    const dx = px - col.x;
+    const dz = pz - col.z;
+    const lx = dx * cosR - dz * sinR;
+    const lz = dx * sinR + dz * cosR;
+    const hw = col.halfW;
+    const hd = col.halfD;
+    const cx = Math.max(-hw, Math.min(hw, lx));
+    const cz = Math.max(-hd, Math.min(hd, lz));
+    const rx = lx - cx;
+    const rz = lz - cz;
+    let lnx = 0;
+    let lnz = 0;
+    let pushDist = 0;
+    if (rx !== 0 || rz !== 0) {
+      const dSq = rx * rx + rz * rz;
+      if (dSq >= pRadius * pRadius) {
+        _colHit.hit = false;
+        return false;
+      }
+      const d = Math.sqrt(dSq) || 0.001;
+      lnx = rx / d;
+      lnz = rz / d;
+      pushDist = pRadius - d;
+    } else {
+      const penX = hw - Math.abs(lx);
+      const penZ = hd - Math.abs(lz);
+      if (penX < penZ) {
+        lnx = lx >= 0 ? 1 : -1;
+        lnz = 0;
+        pushDist = penX + pRadius;
+      } else {
+        lnx = 0;
+        lnz = lz >= 0 ? 1 : -1;
+        pushDist = penZ + pRadius;
+      }
+    }
+    const nx = lnx * cosR + lnz * sinR;
+    const nz = -lnx * sinR + lnz * cosR;
+    _colHit.hit = true;
+    _colHit.nx = nx;
+    _colHit.nz = nz;
+    _colHit.pushX = nx * pushDist;
+    _colHit.pushZ = nz * pushDist;
+    return true;
+  }
+
+  const cdx = px - col.x;
+  const cdz = pz - col.z;
+  const minD = col.r + pRadius;
+  const dSq = cdx * cdx + cdz * cdz;
+  if (dSq >= minD * minD) {
+    _colHit.hit = false;
+    return false;
+  }
+  const d = Math.sqrt(dSq) || 0.001;
+  const nx = cdx / d;
+  const nz = cdz / d;
+  const push = minD - d;
+  _colHit.hit = true;
+  _colHit.nx = nx;
+  _colHit.nz = nz;
+  _colHit.pushX = nx * push;
+  _colHit.pushZ = nz * push;
+  return true;
+}
+
+function segmentVsArenaCollider(
+  ax: number,
+  ay: number,
+  az: number,
+  bx: number,
+  by: number,
+  bz: number,
+  pRadius: number,
+  col: ArenaCollider
+): boolean {
+  const rPad = pRadius * 0.78;
+  const yMin = col.baseY - 0.06;
+  const yMax = col.height + rPad;
+  if (Math.min(ay, by) > yMax || Math.max(ay, by) < yMin) {
+    _segHit.hit = false;
+    return false;
+  }
+
+  const segDx = bx - ax;
+  const segDy = by - ay;
+  const segDz = bz - az;
+
+  if (col.kind === 'box' && col.halfW !== undefined && col.halfD !== undefined) {
+    const rotY = col.rotY ?? 0;
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    const dax = ax - col.x;
+    const daz = az - col.z;
+    const dbx = bx - col.x;
+    const dbz = bz - col.z;
+    const lax = dax * cosR - daz * sinR;
+    const laz = dax * sinR + daz * cosR;
+    const lbx = dbx * cosR - dbz * sinR;
+    const lbz = dbx * sinR + dbz * cosR;
+    const ldx = lbx - lax;
+    const ldz = lbz - laz;
+    const hw = col.halfW + rPad;
+    const hd = col.halfD + rPad;
+
+    let t0 = 0;
+    let t1 = 1;
+    const clip = (o: number, d: number, minB: number, maxB: number): boolean => {
+      if (Math.abs(d) < 1e-8) return o >= minB && o <= maxB;
+      const inv = 1 / d;
+      let n0 = (minB - o) * inv;
+      let n1 = (maxB - o) * inv;
+      if (n0 > n1) {
+        const tmp = n0;
+        n0 = n1;
+        n1 = tmp;
+      }
+      if (n0 > t0) t0 = n0;
+      if (n1 < t1) t1 = n1;
+      return t0 <= t1;
+    };
+    if (!clip(lax, ldx, -hw, hw) || !clip(ay, segDy, yMin, yMax) || !clip(laz, ldz, -hd, hd)) {
+      _segHit.hit = false;
+      return false;
+    }
+    _segHit.hit = true;
+    _segHit.x = ax + segDx * t0;
+    _segHit.y = ay + segDy * t0;
+    _segHit.z = az + segDz * t0;
+    return true;
+  }
+
+  const segXzLenSq = segDx * segDx + segDz * segDz;
+  let t = 0;
+  if (segXzLenSq > 1e-8) {
+    t = ((col.x - ax) * segDx + (col.z - az) * segDz) / segXzLenSq;
+    if (t < 0) t = 0;
+    else if (t > 1) t = 1;
+  }
+  const hitY = ay + segDy * t;
+  if (hitY > yMax || hitY < yMin) {
+    _segHit.hit = false;
+    return false;
+  }
+  const cdx = ax + segDx * t - col.x;
+  const cdz = az + segDz * t - col.z;
+  const hitR = col.r + rPad;
+  if (cdx * cdx + cdz * cdz <= hitR * hitR) {
+    _segHit.hit = true;
+    _segHit.x = ax + segDx * t;
+    _segHit.y = hitY;
+    _segHit.z = az + segDz * t;
+    return true;
+  }
+  _segHit.hit = false;
+  return false;
+}
+
 interface EnemyEntity {
   id: number;
   kind: EnemyKind;
@@ -155,6 +416,9 @@ interface EnemyEntity {
   speed: number;
   radius: number;
   hitFlash: number;
+  staggerTimer: number;
+  staggerDirX: number;
+  staggerDirZ: number;
   slowTimer: number;
   burnTimer: number;
   burnDps: number;
@@ -362,7 +626,9 @@ export class EmberEngine {
   private resizeObserver: ResizeObserver | null = null;
   private contextLost = false;
   private dynamicDpr = 1.5;
+  private maxDynamicDpr = 1.5;
   private lowFpsAccum = 0;
+  private highFpsAccum = 0;
   private bellCooldown = 0;
   private slashRibbonTimer = 0;
   private lastBobStepSign = 1;
@@ -449,6 +715,8 @@ export class EmberEngine {
   private hitStopTimer = 0;
   private bobPhase = 0;
   private recoil = 0;
+  private recoilPitch = 0;
+  private recoilRoll = 0;
   private muzzleFlash = 0;
 
   // Combat / progression state
@@ -629,6 +897,7 @@ export class EmberEngine {
   private damageFlash = 0;
   private hitFlash = 0;
   private critFlash = 0;
+  private headshotFlash = 0;
   private pickupFlash = 0;
   private banner: HudSnapshot['banner'] = null;
   private bannerTimer = 0;
@@ -861,12 +1130,12 @@ export class EmberEngine {
     // Title showcase Avatar of the Sunken Eye & Hero Duel Diorama
     this.showcaseBoss = buildEnemyModel('oracleboss', this.tex);
     this.showcaseBoss.group.position.set(0, 5.4, -3.4);
-    this.showcaseBoss.shadow.position.set(0, groundHeightAt(0, -3.4, this.arenaRadius) + 0.04, -3.4);
+    this.showcaseBoss.shadow.position.set(0, groundHeightAt(0, -3.4, this.arenaRadius, this.settings.arenaStyle) + 0.04, -3.4);
     this.scene.add(this.showcaseBoss.group, this.showcaseBoss.shadow);
 
     this.showcaseHeroId = initialRunConfig.hero;
     this.showcaseHero = buildHeroShowcaseModel(this.showcaseHeroId, this.tex);
-    this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius), 4.6);
+    this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius, this.settings.arenaStyle), 4.6);
     this.showcaseHero.group.rotation.y = Math.PI;
     this.scene.add(this.showcaseHero.group);
 
@@ -889,7 +1158,8 @@ export class EmberEngine {
       this.armory.skin,
       this.focusMode,
       this.armory.chroma,
-      this.tex.muzzleStar
+      this.tex.muzzleStar,
+      this.tex
     );
     this.gauntlet.slashRibbonMat.map = this.tex.slashRibbon;
     this.gauntlet.slashRibbonMat.needsUpdate = true;
@@ -1099,13 +1369,17 @@ export class EmberEngine {
 
   private applyQualityPixelRatio(q: GraphicsQuality): void {
     if (this.isSoftwareGl) {
+      this.maxDynamicDpr = 1;
       this.dynamicDpr = 1;
       this.renderer.setPixelRatio(1);
       return;
     }
-    const mobileCap = this.effectiveTouch ? 1.5 : 2.0;
-    const cap = Math.min(mobileCap, q === 'low' ? 1 : q === 'medium' ? 1.35 : q === 'high' ? 1.75 : 2.0);
-    this.dynamicDpr = Math.min(window.devicePixelRatio || 1, cap);
+    const mobileCap = this.effectiveTouch ? 2.0 : 2.5;
+    const cap = Math.min(mobileCap, q === 'low' ? 1.15 : q === 'medium' ? 1.65 : q === 'high' ? 2.0 : 2.5);
+    this.maxDynamicDpr = Math.min(window.devicePixelRatio || 1, cap);
+    this.dynamicDpr = this.maxDynamicDpr;
+    this.lowFpsAccum = 0;
+    this.highFpsAccum = 0;
     this.renderer.setPixelRatio(this.dynamicDpr);
   }
 
@@ -1466,6 +1740,7 @@ export class EmberEngine {
     const styleChanged = next.arenaStyle !== this.settings.arenaStyle;
     const fovChanged = next.fov !== this.settings.fov;
     const qualChanged = next.quality !== this.settings.quality;
+    const autoDprChanged = next.autoDpr !== this.settings.autoDpr;
     this.settings = { ...next };
     this.paletteId = paletteId;
     this.audio.setVolumes(next.volume, next.sfxVolume, next.muted);
@@ -1474,8 +1749,10 @@ export class EmberEngine {
       this.camera.fov = next.fov;
       this.camera.updateProjectionMatrix();
     }
-    if (qualChanged) {
+    if (qualChanged || (autoDprChanged && !next.autoDpr)) {
       this.applyQualityPixelRatio(next.quality);
+    }
+    if (qualChanged) {
       this.renderer.shadowMap.enabled = !this.isSoftwareGl && next.quality !== 'low';
       this.bloomStrength = updateBloomStrength(this.bloomNode, next.quality);
       if (!this.postProcessing && next.quality !== 'low' && !this.isSoftwareGl) {
@@ -1493,6 +1770,8 @@ export class EmberEngine {
       this.arena.rebuildLayout(next.arenaStyle, this.runConfig.arenaSize);
       this.arena.applyTheme(next.arenaStyle, this.scene, this.keyLight, this.hemiLight, this.rimLight);
       (this.emberPoints.material as THREE.PointsMaterial).color.setHex(this.ambientEmberHex(next.arenaStyle));
+      this.showcaseBoss.shadow.position.set(0, groundHeightAt(0, -3.4, this.arenaRadius, next.arenaStyle) + 0.04, -3.4);
+      this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius, next.arenaStyle), 4.6);
     }
     this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
   }
@@ -1709,6 +1988,8 @@ export class EmberEngine {
     }
     this.arena.applyTheme(style, this.scene, this.keyLight, this.hemiLight, this.rimLight);
     (this.emberPoints.material as THREE.PointsMaterial).color.setHex(this.ambientEmberHex(style));
+    this.showcaseBoss.shadow.position.set(0, groundHeightAt(0, -3.4, this.arenaRadius, style) + 0.04, -3.4);
+    this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius, style), 4.6);
   }
 
   previewHero(heroId: HeroId): void {
@@ -1717,7 +1998,7 @@ export class EmberEngine {
     this.scene.remove(this.showcaseHero.group);
     this.showcaseHero.dispose();
     this.showcaseHero = buildHeroShowcaseModel(heroId, this.tex);
-    this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius), 4.6);
+    this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius, this.settings.arenaStyle), 4.6);
     this.showcaseHero.group.rotation.y = Math.PI;
     this.showcaseHero.group.visible = this.phase === 'title';
     this.scene.add(this.showcaseHero.group);
@@ -1915,10 +2196,12 @@ export class EmberEngine {
     const dmg = meta.damage * this.bonusDmgMult * dropBonus * (evolved ? 1.28 : 1.0);
     const color = this.getActiveWeaponColor();
 
-    this.recoil = Math.min(0.32, this.recoil + 0.24);
+    this.recoil = Math.min(0.36, this.recoil + 0.28);
+    this.recoilPitch = Math.min(0.095, this.recoilPitch + 0.055);
+    this.recoilRoll += (Math.random() - 0.5) * 0.032;
     this.muzzleFlash = 1;
-    this.shake = Math.max(this.shake, 0.26);
-    this.critFovKick = Math.max(this.critFovKick, 1.5);
+    this.shake = Math.max(this.shake, 0.28);
+    this.critFovKick = Math.max(this.critFovKick, 1.8);
     this.audio.playShot(mode, true, evolved);
     this.spawnSmokeBurst(muzzleWorld, color, 4, 0.82);
     this.spawnSparks(muzzleWorld, color, 12, 1.2, baseDir);
@@ -2134,7 +2417,7 @@ export class EmberEngine {
     }
     this.enemies = [];
     const spawnZ = Math.min(11, this.arenaRadius * 0.4);
-    this.playerPos.set(0, groundHeightAt(0, spawnZ, this.arenaRadius), spawnZ);
+    this.playerPos.set(0, groundHeightAt(0, spawnZ, this.arenaRadius, loc), spawnZ);
     this.playerVel.set(0, 0, 0);
     this.invulnTimer = 1.4;
     this.locationIntroBanner = { locationId: loc, life: 4.0 };
@@ -2771,7 +3054,7 @@ export class EmberEngine {
     this.resetWeaponAmmoAndStage();
     this.gauntlet.setFocusVisual(this.focusMode, true, this.armory.skin, this.armory.chroma);
 
-    this.playerPos.set(0, groundHeightAt(0, 7.5, this.arenaRadius), 7.5);
+    this.playerPos.set(0, groundHeightAt(0, 7.5, this.arenaRadius, this.settings.arenaStyle), 7.5);
     this.playerVel.set(0, 0, 0);
     this.yaw = 0;
     this.pitch = 0;
@@ -2884,10 +3167,13 @@ export class EmberEngine {
     this.gauntlet.setFocusVisual(this.focusMode, false, this.armory.skin, this.armory.chroma);
 
     const startZ = Math.min(12, this.arenaRadius * 0.42);
-    this.playerPos.set(0, groundHeightAt(0, startZ, this.arenaRadius), startZ);
+    this.playerPos.set(0, groundHeightAt(0, startZ, this.arenaRadius, this.settings.arenaStyle), startZ);
     this.playerVel.set(0, 0, 0);
     this.yaw = 0;
     this.pitch = 0;
+    this.recoil = 0;
+    this.recoilPitch = 0;
+    this.recoilRoll = 0;
     this.grounded = true;
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
@@ -2900,6 +3186,7 @@ export class EmberEngine {
     this.damageFlash = 0;
     this.hitFlash = 0;
     this.critFlash = 0;
+    this.headshotFlash = 0;
     this.pickupFlash = 0;
     this.shake = 0;
     this.shakeCrit = 0;
@@ -3037,10 +3324,14 @@ export class EmberEngine {
     this.gauntlet.setFocusVisual(this.focusMode, this.isWeaponEvolved(), this.armory.skin, this.armory.chroma);
 
     const startZ = Math.min(12, this.arenaRadius * 0.42);
-    this.playerPos.set(0, groundHeightAt(0, startZ, this.arenaRadius), startZ);
+    this.playerPos.set(0, groundHeightAt(0, startZ, this.arenaRadius, saved.arenaStyle), startZ);
     this.playerVel.set(0, 0, 0);
     this.yaw = 0;
     this.pitch = 0;
+    this.recoil = 0;
+    this.recoilPitch = 0;
+    this.recoilRoll = 0;
+    this.headshotFlash = 0;
     this.grounded = true;
     this.invulnTimer = 1.4;
     this.dashCooldown = 0;
@@ -3402,16 +3693,26 @@ export class EmberEngine {
         this.currentFps = Math.round(this.fpsSamples / this.fpsTimer);
         this.fpsSamples = 0;
         this.fpsTimer = 0;
-        if (!this.isSoftwareGl && this.phase === 'playing' && this.effectiveTouch) {
+        if (!this.isSoftwareGl && this.settings.autoDpr && this.phase === 'playing') {
           if (this.currentFps < 46 && this.dynamicDpr > 1.0) {
             this.lowFpsAccum += 0.5;
+            this.highFpsAccum = 0;
             if (this.lowFpsAccum >= 2.0) {
               this.dynamicDpr = Math.max(1.0, Math.round((this.dynamicDpr - 0.15) * 20) / 20);
               this.renderer.setPixelRatio(this.dynamicDpr);
               this.lowFpsAccum = 0;
             }
-          } else {
+          } else if (this.currentFps >= 57 && this.dynamicDpr < this.maxDynamicDpr) {
+            this.highFpsAccum += 0.5;
             this.lowFpsAccum = 0;
+            if (this.highFpsAccum >= 3.5) {
+              this.dynamicDpr = Math.min(this.maxDynamicDpr, Math.round((this.dynamicDpr + 0.1) * 20) / 20);
+              this.renderer.setPixelRatio(this.dynamicDpr);
+              this.highFpsAccum = 0;
+            }
+          } else {
+            this.lowFpsAccum = Math.max(0, this.lowFpsAccum - 0.25);
+            this.highFpsAccum = Math.max(0, this.highFpsAccum - 0.25);
           }
         }
       }
@@ -4025,10 +4326,13 @@ export class EmberEngine {
     this.damageFlash = Math.max(0, this.damageFlash - dt * 2.6);
     this.hitFlash = Math.max(0, this.hitFlash - dt * 4.5);
     this.critFlash = Math.max(0, this.critFlash - dt * 4.0);
+    this.headshotFlash = Math.max(0, this.headshotFlash - dt * 5.0);
     this.pickupFlash = Math.max(0, this.pickupFlash - dt * 3.4);
     this.shake = Math.max(0, this.shake - dt * 2.3);
     this.shakeCrit = Math.max(0, this.shakeCrit - dt * 3.1);
     this.critFovKick = Math.max(0, this.critFovKick - dt * 11);
+    this.recoilPitch = THREE.MathUtils.damp(this.recoilPitch, 0, 14, dt);
+    this.recoilRoll = THREE.MathUtils.damp(this.recoilRoll, 0, 16, dt);
 
     // Update floating damage popups projection
     for (let i = this.popups.length - 1; i >= 0; i--) {
@@ -4228,7 +4532,7 @@ export class EmberEngine {
     for (let i = this.weaponDrops.length - 1; i >= 0; i--) {
       const drop = this.weaponDrops[i];
       drop.age += dt;
-      drop.pos.y = groundHeightAt(drop.pos.x, drop.pos.z, this.arenaRadius);
+      drop.pos.y = groundHeightAt(drop.pos.x, drop.pos.z, this.arenaRadius, this.settings.arenaStyle);
       drop.group.position.copy(drop.pos);
       const weaponMesh = drop.group.userData.weaponMesh as THREE.Object3D | undefined;
       if (weaponMesh) {
@@ -4262,7 +4566,7 @@ export class EmberEngine {
       const r = this.rng.range(5, this.arenaRadius * 0.72);
       pos = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
     }
-    pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius);
+    pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
     const group = buildWeaponDropModel(spec, this.tex);
     group.position.copy(pos);
     this.scene.add(group);
@@ -4399,22 +4703,38 @@ export class EmberEngine {
       }
     }
 
-    // Resolve smooth cylindrical collision against ruins, pillars, obelisks, altars, trees & braziers
-    const pRadius = 0.62;
+    // Resolve smooth cylinder + oriented-box collisions against ruins, corridor walls, sarcophagi, statues, tombstones, altars & trees
+    const pRadius = 0.64;
     const cols = this.arena.colliders;
     for (let i = 0; i < cols.length; i++) {
-      const col = cols[i];
-      if (this.playerPos.y >= col.height) continue;
-      const cdx = this.playerPos.x - col.x;
-      const cdz = this.playerPos.z - col.z;
-      const minD = col.r + pRadius;
-      const dSq = cdx * cdx + cdz * cdz;
+      if (resolveCircleVsArenaCollider(this.playerPos.x, this.playerPos.z, this.playerPos.y, 1.75, pRadius, cols[i])) {
+        this.playerPos.x += _colHit.pushX;
+        this.playerPos.z += _colHit.pushZ;
+        const vn = this.playerVel.x * _colHit.nx + this.playerVel.z * _colHit.nz;
+        if (vn < 0) {
+          this.playerVel.x -= _colHit.nx * vn;
+          this.playerVel.z -= _colHit.nz * vn;
+        }
+      }
+    }
+
+    // Resolve cylindrical separation against all active enemies & bosses so player never clips inside them
+    const foes = this.enemies;
+    for (let i = 0; i < foes.length; i++) {
+      const e = foes[i];
+      const info = ENEMY_INFO[e.kind];
+      const [ey0, ey1] = getEnemyVerticalBounds(e.kind, e.pos.y, info.height);
+      if (this.playerPos.y + 1.85 < ey0 || this.playerPos.y > ey1) continue;
+      const edx = this.playerPos.x - e.pos.x;
+      const edz = this.playerPos.z - e.pos.z;
+      const minD = pRadius + e.radius * (info.isBoss ? 1.04 : 0.94);
+      const dSq = edx * edx + edz * edz;
       if (dSq < minD * minD) {
         const d = Math.sqrt(dSq) || 0.001;
-        const nx = cdx / d;
-        const nz = cdz / d;
-        this.playerPos.x = col.x + nx * minD;
-        this.playerPos.z = col.z + nz * minD;
+        const nx = edx / d;
+        const nz = edz / d;
+        this.playerPos.x = e.pos.x + nx * minD;
+        this.playerPos.z = e.pos.z + nz * minD;
         const vn = this.playerVel.x * nx + this.playerVel.z * nz;
         if (vn < 0) {
           this.playerVel.x -= nx * vn;
@@ -4423,7 +4743,15 @@ export class EmberEngine {
       }
     }
 
-    const floorY = groundHeightAt(this.playerPos.x, this.playerPos.z, this.arenaRadius);
+    // Re-verify parapet perimeter after enemy push-out
+    const postRSq = this.playerPos.x * this.playerPos.x + this.playerPos.z * this.playerPos.z;
+    if (postRSq > playerMaxR * playerMaxR) {
+      const rLen = Math.sqrt(postRSq) || 1;
+      this.playerPos.x = (this.playerPos.x / rLen) * playerMaxR;
+      this.playerPos.z = (this.playerPos.z / rLen) * playerMaxR;
+    }
+
+    const floorY = groundHeightAt(this.playerPos.x, this.playerPos.z, this.arenaRadius, this.settings.arenaStyle);
     if (this.playerPos.y <= floorY && this.playerVel.y <= 0) {
       this.playerPos.y = floorY;
       this.playerVel.y = 0;
@@ -4472,8 +4800,8 @@ export class EmberEngine {
     );
     this.camera.rotation.order = 'YXZ';
     this.camera.rotation.y = this.yaw;
-    this.camera.rotation.x = this.pitch;
-    this.camera.rotation.z = szRoll;
+    this.camera.rotation.x = THREE.MathUtils.clamp(this.pitch + this.recoilPitch * motionScale, -1.42, 1.42);
+    this.camera.rotation.z = szRoll + this.recoilRoll * motionScale;
 
     // Smooth dynamic FOV surge during dash, haste, Overdrive, and critical impact kick
     const fovBonus =
@@ -4521,16 +4849,36 @@ export class EmberEngine {
 
     const recoilKick =
       this.focusMode === 'emberstar'
-        ? 0.055
+        ? 0.065
         : this.focusMode === 'mercurypistol'
-          ? 0.12
-          : this.focusMode === 'lance' || this.focusMode === 'scythe' || this.focusMode === 'halberd'
-            ? 0.24
-            : 0.18;
-    this.recoil = Math.min(0.32, this.recoil + recoilKick);
+          ? 0.14
+          : this.focusMode === 'lance' || this.focusMode === 'halberd'
+            ? 0.30
+            : this.focusMode === 'scythe' || this.focusMode === 'daggers'
+              ? 0.24
+              : 0.18;
+    const camPitchKick =
+      this.focusMode === 'lance'
+        ? 0.068
+        : this.focusMode === 'halberd'
+          ? 0.055
+          : this.focusMode === 'scythe'
+            ? 0.048
+            : this.focusMode === 'daggers'
+              ? 0.042
+              : this.focusMode === 'plaguebell'
+                ? 0.036
+                : this.focusMode === 'mercurypistol'
+                  ? 0.028
+                  : this.focusMode === 'stormorb'
+                    ? 0.022
+                    : 0.011;
+    this.recoil = Math.min(0.38, this.recoil + recoilKick);
+    this.recoilPitch = Math.min(0.11, this.recoilPitch + camPitchKick);
+    this.recoilRoll += (this.shotParity % 2 === 0 ? 1 : -1) * camPitchKick * 0.42;
     if (this.focusMode !== 'emberstar') {
-      this.shake = Math.max(this.shake, this.focusMode === 'lance' || this.focusMode === 'scythe' ? 0.13 : 0.075);
-      this.critFovKick = Math.max(this.critFovKick, this.focusMode === 'lance' || this.focusMode === 'halberd' ? 1.35 : 0.65);
+      this.shake = Math.max(this.shake, this.focusMode === 'lance' || this.focusMode === 'halberd' ? 0.16 : 0.095);
+      this.critFovKick = Math.max(this.critFovKick, this.focusMode === 'lance' || this.focusMode === 'halberd' ? 1.55 : 0.8);
     }
     this.muzzleFlash = 1.0;
     this.muzzleSpin = Math.random() * Math.PI * 2;
@@ -4575,8 +4923,8 @@ export class EmberEngine {
     }
 
     const baseDir = new THREE.Vector3(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
-    const origin = this.camera.position.clone().addScaledVector(baseDir, 0.72);
-    origin.y -= 0.08;
+    const origin = this.camera.position.clone().addScaledVector(baseDir, 0.25);
+    origin.y -= 0.05;
     const muzzleWorld = _vecC;
     this.gauntlet.flare.getWorldPosition(muzzleWorld);
 
@@ -5246,6 +5594,13 @@ export class EmberEngine {
     let pos: THREE.Vector3;
     if (customPos) {
       pos = customPos.clone();
+      const ang = this.rng.range(0, Math.PI * 2);
+      const offset = 1.45 + info.radius;
+      pos.x += Math.cos(ang) * offset;
+      pos.z += Math.sin(ang) * offset;
+      if (!info.flying) {
+        pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
+      }
     } else {
       const minSafe = info.isBoss ? 14 : 10;
       let a = this.rng.range(0, Math.PI * 2);
@@ -5265,9 +5620,12 @@ export class EmberEngine {
         pos.x = Math.cos(a) * dist;
         pos.z = Math.sin(a) * dist;
       }
+      if (!info.flying) {
+        pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
+      }
     }
 
-    const gy = groundHeightAt(pos.x, pos.z, this.arenaRadius);
+    const gy = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
     bundle.group.position.copy(pos);
     bundle.shadow.position.set(pos.x, gy + 0.04, pos.z);
     this.scene.add(bundle.group, bundle.shadow);
@@ -5297,6 +5655,9 @@ export class EmberEngine {
       speed: info.speed * diffMod.enemySpeed * madnessSpd,
       radius: info.radius,
       hitFlash: 0,
+      staggerTimer: 0,
+      staggerDirX: 0,
+      staggerDirZ: 0,
       slowTimer: 0,
       burnTimer: 0,
       burnDps: 0,
@@ -5323,7 +5684,7 @@ export class EmberEngine {
     const a = this.rng.range(0, Math.PI * 2);
     const r = this.rng.range(4, this.arenaRadius * 0.65);
     const pos = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
-    pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius);
+    pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
     const group = buildRelicModel(kind, this.tex);
     group.position.copy(pos);
     this.scene.add(group);
@@ -5354,6 +5715,7 @@ export class EmberEngine {
       const info = ENEMY_INFO[e.kind];
       e.age += dt;
       e.hitFlash = Math.max(0, e.hitFlash - dt * 5.5);
+      e.staggerTimer = Math.max(0, e.staggerTimer - dt);
       e.slowTimer = Math.max(0, e.slowTimer - dt);
       e.actionTimer -= dt;
 
@@ -5386,7 +5748,8 @@ export class EmberEngine {
       }
 
       const chronoMult = this.chronoRemaining > 0 ? 0.55 : 1.0;
-      const slowFactor = (e.slowTimer > 0 ? 0.62 : 1.0) * chronoMult;
+      const staggerSlow = e.staggerTimer > 0 ? (info.isBoss ? 0.72 : 0.16) : 1.0;
+      const slowFactor = (e.slowTimer > 0 ? 0.62 : 1.0) * chronoMult * staggerSlow;
 
       e.bundle.bodyMat.emissive.setHex(
         e.hitFlash > 0
@@ -5582,7 +5945,7 @@ export class EmberEngine {
           e.pos.x += dx * e.speed * slowFactor * dt;
           e.pos.z += dz * e.speed * slowFactor * dt;
         }
-        const gy = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
+        const gy = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
         e.pos.y = gy + 1.8 + Math.sin(e.age * 3.4 + e.bobSeed) * 0.35;
       } else if (e.kind === 'brute') {
         e.phaseCycle = (e.phaseCycle + dt * slowFactor) % 4.6;
@@ -5595,13 +5958,13 @@ export class EmberEngine {
         }
         e.pos.x += dx * e.speed * slowFactor * dt;
         e.pos.z += dz * e.speed * slowFactor * dt;
-        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
+        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
       } else if (e.kind === 'arachnid') {
         e.orbitAngle += dt * 2.1 * slowFactor;
         const zig = Math.sin(e.orbitAngle) * 0.45;
         e.pos.x += (dx + -dz * zig) * e.speed * slowFactor * dt;
         e.pos.z += (dz + dx * zig) * e.speed * slowFactor * dt;
-        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
+        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
         if (e.actionTimer <= 0) {
           e.actionTimer = 3.2;
           const aim = this.playerPos.clone().add(new THREE.Vector3(0, 0.8, 0)).sub(e.pos).normalize();
@@ -5612,7 +5975,7 @@ export class EmberEngine {
         e.shielded = e.phaseCycle < 3.2;
         e.pos.x += dx * e.speed * (e.shielded ? 0.72 : 1.25) * slowFactor * dt;
         e.pos.z += dz * e.speed * (e.shielded ? 0.72 : 1.25) * slowFactor * dt;
-        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
+        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
         if (e.bundle.parts.shield) {
           e.bundle.parts.shield.position.z = e.shielded ? 0.65 : 0.35;
         }
@@ -5622,7 +5985,7 @@ export class EmberEngine {
         const burst = 1.0 + Math.max(0, Math.sin(e.age * 2.1)) * 0.55;
         e.pos.x += (dx - dz * Math.sin(e.orbitAngle) * 0.3) * e.speed * burst * slowFactor * dt;
         e.pos.z += (dz + dx * Math.sin(e.orbitAngle) * 0.3) * e.speed * burst * slowFactor * dt;
-        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
+        e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
         if (e.bundle.parts.bell) {
           e.bundle.parts.bell.rotation.x = Math.sin(e.age * 9.5) * 0.75;
           e.bundle.parts.bell.rotation.z = Math.cos(e.age * 6.0) * 0.4;
@@ -5686,7 +6049,7 @@ export class EmberEngine {
         if (info.flying) {
           e.pos.y = THREE.MathUtils.lerp(e.pos.y, this.playerPos.y + 1.35 + Math.sin(e.age * 3.2 + e.bobSeed) * 0.35, dt * 2.2);
         } else {
-          e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
+          e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
         }
       }
 
@@ -5708,25 +6071,40 @@ export class EmberEngine {
         e.pos.z *= inv;
       }
 
-      // Push enemies cleanly around arena ruins, pillars, trees & braziers
+      // Push enemies cleanly around ruins, corridor walls, sarcophagi & statues + tangent obstacle steering
       const cols = this.arena.colliders;
+      const mobRadius = e.radius * 0.72;
       for (let ci = 0; ci < cols.length; ci++) {
         const col = cols[ci];
         if (info.flying && (col.height < 4.0 || e.pos.y > col.height - 0.2)) continue;
-        const cdx = e.pos.x - col.x;
-        const cdz = e.pos.z - col.z;
-        const minD = col.r + e.radius * 0.72;
-        const dSq = cdx * cdx + cdz * cdz;
-        if (dSq < minD * minD) {
-          const d = Math.sqrt(dSq) || 0.001;
-          e.pos.x = col.x + (cdx / d) * minD;
-          e.pos.z = col.z + (cdz / d) * minD;
+        if (resolveCircleVsArenaCollider(e.pos.x, e.pos.z, e.pos.y, info.height, mobRadius, col)) {
+          e.pos.x += _colHit.pushX;
+          e.pos.z += _colHit.pushZ;
+          if (!info.flying && e.staggerTimer <= 0) {
+            let tx = -_colHit.nz;
+            let tz = _colHit.nx;
+            if (tx * dx + tz * dz < 0) {
+              tx = -tx;
+              tz = -tz;
+            }
+            const slideSpd = e.speed * 0.65 * slowFactor * dt;
+            e.pos.x += tx * slideSpd;
+            e.pos.z += tz * slideSpd;
+          }
         }
       }
 
-      const foeGroundY = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
+      const foeGroundY = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
+      if (!info.flying && e.kind !== 'hound') {
+        e.pos.y = foeGroundY;
+      }
       e.bundle.group.position.copy(e.pos);
       e.bundle.group.lookAt(this.playerPos.x, e.pos.y, this.playerPos.z);
+      if (e.staggerTimer > 0) {
+        const stagAmt = Math.min(0.42, e.staggerTimer * 1.15);
+        e.bundle.group.rotateX(-stagAmt);
+        e.bundle.group.rotateZ(Math.sin(e.staggerTimer * 36) * stagAmt * 0.35);
+      }
       e.bundle.shadow.position.set(e.pos.x, foeGroundY + 0.04, e.pos.z);
 
       if (e.bundle.parts.crown) e.bundle.parts.crown.rotation.y += dt * (e.enraged ? 2.8 : 1.1);
@@ -5751,8 +6129,54 @@ export class EmberEngine {
       if (e.bundle.parts.jaw) e.bundle.parts.jaw.rotation.x = Math.abs(Math.sin(e.age * 4.5)) * 0.35;
 
       const dy = Math.abs(e.pos.y - (this.playerPos.y + 1.0));
-      if (horizDist < e.radius + 0.88 && dy < (info.isBoss ? 3.8 : 1.65)) {
+      if (horizDist < e.radius + 0.92 && dy < (info.isBoss ? 3.8 : 1.75)) {
         this.damagePlayer(info.damage * diffMod.enemyDamage, COPY[this.settings.lang].enemies[e.kind].name);
+      }
+    }
+
+    // Enemy-to-enemy horizontal separation + final sync so mobs never merge into overlapping puppets
+    const foeCount = this.enemies.length;
+    for (let i = 0; i < foeCount; i++) {
+      const a = this.enemies[i];
+      const aInfo = ENEMY_INFO[a.kind];
+      const [ay0, ay1] = getEnemyVerticalBounds(a.kind, a.pos.y, aInfo.height);
+      for (let j = i + 1; j < foeCount; j++) {
+        const b = this.enemies[j];
+        const bInfo = ENEMY_INFO[b.kind];
+        const [by0, by1] = getEnemyVerticalBounds(b.kind, b.pos.y, bInfo.height);
+        if (ay1 < by0 || by1 < ay0) continue;
+        const dx = b.pos.x - a.pos.x;
+        const dz = b.pos.z - a.pos.z;
+        const minD = (a.radius + b.radius) * 0.92;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < minD * minD) {
+          const d = Math.sqrt(dSq);
+          const nx = d > 0.001 ? dx / d : Math.cos(i * 1.7 + j);
+          const nz = d > 0.001 ? dz / d : Math.sin(i * 1.7 + j);
+          const overlap = minD - d;
+          const aMass = aInfo.isBoss ? 10 : a.radius;
+          const bMass = bInfo.isBoss ? 10 : b.radius;
+          const invSum = 1 / (aMass + bMass);
+          const pushA = overlap * (bMass * invSum);
+          const pushB = overlap * (aMass * invSum);
+          a.pos.x -= nx * pushA;
+          a.pos.z -= nz * pushA;
+          b.pos.x += nx * pushB;
+          b.pos.z += nz * pushB;
+        }
+      }
+      const rSq = a.pos.x * a.pos.x + a.pos.z * a.pos.z;
+      const limit = this.arenaRadius - a.radius;
+      if (rSq > limit * limit) {
+        const inv = limit / Math.sqrt(rSq);
+        a.pos.x *= inv;
+        a.pos.z *= inv;
+      }
+      const gy = groundHeightAt(a.pos.x, a.pos.z, this.arenaRadius, this.settings.arenaStyle);
+      a.bundle.group.position.copy(a.pos);
+      a.bundle.shadow.position.set(a.pos.x, gy + 0.04, a.pos.z);
+      if (a.bundle.telegraphRing) {
+        a.bundle.telegraphRing.position.set(a.pos.x, gy + 0.06, a.pos.z);
       }
     }
 
@@ -6191,7 +6615,9 @@ export class EmberEngine {
           }
         }
         if (best) {
-          _vecA.subVectors(best.pos, p.pos).normalize();
+          const bInfo = ENEMY_INFO[best.kind];
+          const [by0, by1] = getEnemyVerticalBounds(best.kind, best.pos.y, bInfo.height);
+          _vecA.set(best.pos.x, (by0 + by1) * 0.5, best.pos.z).sub(p.pos).normalize();
           const speed = p.vel.length();
           p.vel.normalize().lerp(_vecA, Math.min(1, dt * 9.0)).normalize().multiplyScalar(speed);
         }
@@ -6242,22 +6668,19 @@ export class EmberEngine {
         }
       }
 
-      // Collide projectiles with solid ruined pillars, obelisks, altars, trees & braziers (tactical cover!)
+      // Swept segment-vs-cylinder/oriented-box collision against solid arena cover obstacles (zero frame tunneling)
       let hitCover = false;
       const cols = this.arena.colliders;
       for (let ci = 0; ci < cols.length; ci++) {
-        const col = cols[ci];
-        if (p.pos.y > col.height + 0.15 || p.pos.y < 0) continue;
-        const cdx = p.pos.x - col.x;
-        const cdz = p.pos.z - col.z;
-        const hitR = col.r + p.radius * 0.8;
-        if (cdx * cdx + cdz * cdz <= hitR * hitR) {
+        if (segmentVsArenaCollider(p.prevPos.x, p.prevPos.y, p.prevPos.z, p.pos.x, p.pos.y, p.pos.z, p.radius, cols[ci])) {
+          _vecA.set(_segHit.x, _segHit.y, _segHit.z);
           if (p.splashRadius > 0) {
-            this.spawnExplosionFX(p.pos, p.color, p.splashRadius, 1.05);
+            this.spawnExplosionFX(_vecA, p.color, p.splashRadius, 1.05);
           } else {
-            this.spawnSparks(p.pos, p.color, 8, 1.05);
-            this.spawnFireWisps(p.pos, p.color, 2, 0.4);
-            this.pulseImpactLight(p.pos, p.color, 3.8, 13, 28);
+            this.spawnSparks(_vecA, p.color, 9, 1.1);
+            this.spawnFireWisps(_vecA, p.color, 2, 0.42);
+            this.pulseImpactLight(_vecA, p.color, 3.8, 13, 28);
+            if (p.fromPlayer) this.audio.playRicochet(false);
           }
           hitCover = true;
           break;
@@ -6268,7 +6691,8 @@ export class EmberEngine {
         continue;
       }
 
-      if (p.pos.y <= 0.05 && p.pos.x * p.pos.x + p.pos.z * p.pos.z <= this.arenaRadius * this.arenaRadius) {
+      const projFloorY = groundHeightAt(p.pos.x, p.pos.z, this.arenaRadius, this.settings.arenaStyle);
+      if (p.pos.y <= projFloorY + 0.05 && p.pos.x * p.pos.x + p.pos.z * p.pos.z <= this.arenaRadius * this.arenaRadius) {
         if (p.splashRadius > 0) {
           this.spawnExplosionFX(p.pos, p.color, p.splashRadius, 1.05);
         } else {
@@ -6281,11 +6705,16 @@ export class EmberEngine {
       }
 
       if (p.fromPlayer) {
-        // Destructible secret wall check
+        // Destructible secret wall check (swept segment)
+        const sw = this.arena.secretWall.position;
         if (
           !this.arena.secretBroken &&
           this.arena.secretWall.visible &&
-          p.pos.distanceTo(this.arena.secretWall.position) <= 2.6 + p.radius
+          segmentVsPointDistSq(
+            p.prevPos.x, p.prevPos.y, p.prevPos.z,
+            p.pos.x, p.pos.y, p.pos.z,
+            sw.x, sw.y, sw.z
+          ) <= (2.6 + p.radius) * (2.6 + p.radius)
         ) {
           this.secretWallHp--;
           this.spawnSparks(p.pos, 0xd47a28, 16, 1.25);
@@ -6306,15 +6735,23 @@ export class EmberEngine {
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
           if (p.hitIds.has(e.id)) continue;
+          const eInfo = ENEMY_INFO[e.kind];
 
-          // Oracle Boss shootable orbiting eyes ring
+          // Oracle Boss shootable orbiting eyes ring (swept segment vs sphere)
           if (e.kind === 'oracleboss' && e.bundle.parts.orbitEyes && e.eyeState) {
             let hitEye = false;
+            const eyeHitR = 0.96 + p.radius;
             for (let ei = 0; ei < e.bundle.parts.orbitEyes.length; ei++) {
               if (!e.eyeState[ei]) continue;
               const eye = e.bundle.parts.orbitEyes[ei];
               eye.getWorldPosition(_vecC);
-              if (p.pos.distanceTo(_vecC) <= 0.88 + p.radius) {
+              if (
+                segmentVsPointDistSq(
+                  p.prevPos.x, p.prevPos.y, p.prevPos.z,
+                  p.pos.x, p.pos.y, p.pos.z,
+                  _vecC.x, _vecC.y, _vecC.z
+                ) <= eyeHitR * eyeHitR
+              ) {
                 e.eyeState[ei] = false;
                 eye.visible = false;
                 hitEye = true;
@@ -6323,7 +6760,7 @@ export class EmberEngine {
                 this.addStyle(22, 'eye');
                 p.hitIds.add(e.id);
                 _vecB.copy(p.vel).normalize();
-                this.damageEnemy(j, p.damage * 2.2, true, p.guided, false, _vecC, _vecB, p.knockback);
+                this.damageEnemy(j, p.damage * 2.2, true, p.guided, false, _vecC, _vecB, p.knockback, true);
                 break;
               }
             }
@@ -6338,13 +6775,33 @@ export class EmberEngine {
             }
           }
 
-          if (p.pos.distanceTo(e.pos) <= e.radius + p.radius) {
+          // Swept segment-vs-vertical-capsule hit detection covers feet, torso, and head reliably at any projectile speed
+          const [cy0, cy1] = getEnemyVerticalBounds(e.kind, e.pos.y, eInfo.height);
+          const bodyHitR = (eInfo.isBoss ? e.radius * 1.08 : Math.max(e.radius, 0.82)) + p.radius;
+          if (
+            segmentVsVerticalCapsuleDistSq(
+              p.prevPos.x, p.prevPos.y, p.prevPos.z,
+              p.pos.x, p.pos.y, p.pos.z,
+              e.pos.x, cy0, cy1, e.pos.z
+            ) <= bodyHitR * bodyHitR
+          ) {
             p.hitIds.add(e.id);
             if (e.kind === 'mimic') e.mimicRevealed = true;
+            let isHeadshot = false;
             let isCrit = false;
             if (e.bundle.weakPoint) {
               e.bundle.weakPoint.getWorldPosition(_vecC);
-              if (p.pos.distanceTo(_vecC) <= (ENEMY_INFO[e.kind].isBoss ? 1.55 : 0.85)) isCrit = true;
+              const critR = (eInfo.isBoss ? 1.65 : 0.96) + p.radius;
+              if (
+                segmentVsPointDistSq(
+                  p.prevPos.x, p.prevPos.y, p.prevPos.z,
+                  p.pos.x, p.pos.y, p.pos.z,
+                  _vecC.x, _vecC.y, _vecC.z
+                ) <= critR * critR
+              ) {
+                isHeadshot = true;
+                isCrit = true;
+              }
             }
             const pearlBonus = this.amulets.includes('blackPearl') ? 0.1 : 0;
             if (
@@ -6359,7 +6816,8 @@ export class EmberEngine {
             const bloodCrit = this.bloodfuryRemaining > 0 ? 1.25 : 1.0;
             const virtueCrit = this.mindState === 'virtue' ? 1.2 : 1.0;
             const treeCrit = 1 + (this.skillTree.cruelFocus ?? 0) * 0.12 + (this.amulets.includes('blackPearl') ? 0.18 : 0);
-            const critFactor = isCrit ? 1.65 * hero.critMult * p.critBonus * this.bonusCritBonus * bloodCrit * virtueCrit * treeCrit : 1.0;
+            const headshotMult = isHeadshot ? 1.22 : 1.0;
+            const critFactor = isCrit ? 1.65 * hero.critMult * p.critBonus * this.bonusCritBonus * bloodCrit * virtueCrit * treeCrit * headshotMult : 1.0;
             const execRank = this.skillTree.executioner ?? 0;
             const execMult =
               execRank > 0 && (e.hp / e.maxHp < 0.4 || ENEMY_INFO[e.kind].isBoss) ? 1 + execRank * 0.25 : 1.0;
@@ -6369,7 +6827,7 @@ export class EmberEngine {
             e.markStacks = Math.min(6, e.markStacks + 1);
             if (!p.guided) {
               const rhythmBonus = this.combo >= 8 && this.tryTriggerSynergy('endlessRhythm') ? 6 : 0;
-              this.altCharge = Math.min(100, this.altCharge + (isCrit ? 12 : 7) + rhythmBonus);
+              this.altCharge = Math.min(100, this.altCharge + (isHeadshot ? 16 : isCrit ? 12 : 7) + rhythmBonus);
             }
             if ((this.perks.anchor ?? 0) > 0 || p.chillOnHit) {
               e.slowTimer = Math.max(e.slowTimer, p.weaponKind === 'mercurypistol' ? 1.8 : 2.5);
@@ -6387,7 +6845,7 @@ export class EmberEngine {
               }
             }
             _vecB.copy(p.vel).normalize();
-            this.damageEnemy(j, dmg, isCrit, p.guided, protectedAura, p.pos, _vecB, p.knockback);
+            this.damageEnemy(j, dmg, isCrit, p.guided, protectedAura, p.pos, _vecB, p.knockback, isHeadshot);
 
             if (p.chainArc && this.enemies.length > 1) {
               for (let k = 0; k < this.enemies.length; k++) {
@@ -6501,7 +6959,8 @@ export class EmberEngine {
     armored = false,
     impactPos?: THREE.Vector3,
     hitDir?: THREE.Vector3,
-    knockback = 0
+    knockback = 0,
+    isHeadshot = false
   ): void {
     const e = this.enemies[index];
     if (!e) return;
@@ -6512,19 +6971,34 @@ export class EmberEngine {
     e.hp -= dmg;
     e.hitFlash = 1.0;
     if (knockback > 0 && hitDir && !info.isBoss) {
-      const kbPush = knockback * (e.kind === 'brute' || e.kind === 'paladin' ? 0.35 : 0.72);
+      const kbPush = knockback * (e.kind === 'brute' || e.kind === 'paladin' ? 0.38 : 0.78);
       e.pos.x += hitDir.x * kbPush;
       e.pos.z += hitDir.z * kbPush;
+    }
+    if (isHeadshot) {
+      this.headshotFlash = 1.0;
+      e.staggerTimer = Math.max(e.staggerTimer, info.isBoss ? 0.14 : 0.38);
+      if (!info.isBoss && e.chargeState === 1) e.chargeState = 0;
+    } else if (knockback >= 2.0) {
+      e.staggerTimer = Math.max(e.staggerTimer, info.isBoss ? 0.08 : 0.24);
+    }
+    if (hitDir) {
+      e.staggerDirX = hitDir.x;
+      e.staggerDirZ = hitDir.z;
     }
     this.hitFlash = 1.0;
     const shownDmg = Math.max(1, Math.round(dmg * 10));
     this.totalDamageDealt += shownDmg;
     this.dmgWindowEvents.push({ t: this.elapsed, dmg: shownDmg });
-    this.audio.playHit(isCrit, armored);
+    if (isHeadshot) {
+      this.audio.playHeadshot();
+    } else {
+      this.audio.playHit(isCrit, armored);
+    }
     if (armored) this.audio.playRicochet(true);
     else if (isCrit) this.audio.playBloodSplash();
-    this.spawnSparks(hitPoint, isCrit ? 0xffdf68 : armored ? 0xb490ff : 0xff8a30, isCrit ? 15 : armored ? 10 : 6, isCrit ? 1.35 : 0.95, hitDir);
-    this.spawnBloodSplatter(hitPoint, hitDir, bloodColor, isCrit ? 18 : armored ? 4 : 9, isCrit ? 1.45 : 1.0);
+    this.spawnSparks(hitPoint, isHeadshot ? 0xfff0a0 : isCrit ? 0xffdf68 : armored ? 0xb490ff : 0xff8a30, isHeadshot ? 18 : isCrit ? 15 : armored ? 10 : 6, isHeadshot ? 1.45 : isCrit ? 1.35 : 0.95, hitDir);
+    this.spawnBloodSplatter(hitPoint, hitDir, bloodColor, isHeadshot ? 22 : isCrit ? 18 : armored ? 4 : 9, isHeadshot ? 1.6 : isCrit ? 1.45 : 1.0);
     if (!armored && (isCrit || Math.random() < 0.65)) {
       this.spawnBloodMist(hitPoint, hitDir, bloodColor, isCrit ? 4 : 2, isCrit ? 1.3 : 0.85);
     }
@@ -6704,7 +7178,7 @@ export class EmberEngine {
 
   private spawnCataclysmDrop(origin: THREE.Vector3): void {
     const pos = origin.clone();
-    pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius);
+    pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
     const group = new THREE.Group();
     const core = new THREE.Mesh(
       new THREE.OctahedronGeometry(0.45, 0),
@@ -7090,7 +7564,7 @@ export class EmberEngine {
       s.mesh.position.addScaledVector(s.vel, dt);
 
       // Physical bounce off the stone/mud floor with tangential friction
-      const floorY = groundHeightAt(s.mesh.position.x, s.mesh.position.z, this.arenaRadius);
+      const floorY = groundHeightAt(s.mesh.position.x, s.mesh.position.z, this.arenaRadius, this.settings.arenaStyle);
       if (s.mesh.position.y <= floorY + 0.04) {
         s.mesh.position.y = floorY + 0.04;
         if (s.bounces < 2 && Math.abs(s.vel.y) > 1.2) {
@@ -7428,7 +7902,7 @@ export class EmberEngine {
       });
       mesh = new THREE.Mesh(this.splatterDecalGeo, mat);
     }
-    const decGroundY = groundHeightAt(origin.x, origin.z, this.arenaRadius);
+    const decGroundY = groundHeightAt(origin.x, origin.z, this.arenaRadius, this.settings.arenaStyle);
     mesh.position.set(origin.x, decGroundY + 0.024 + (this.bloodDecals.length % 10) * 0.002, origin.z);
     mesh.rotation.y = Math.random() * Math.PI * 2;
     mesh.scale.setScalar(radius * 1.25);
@@ -7465,7 +7939,7 @@ export class EmberEngine {
         b.mesh.scale.set(b.size * 0.68, b.size * stretch, b.size * 0.68);
       }
 
-      const dropGroundY = groundHeightAt(b.mesh.position.x, b.mesh.position.z, this.arenaRadius);
+      const dropGroundY = groundHeightAt(b.mesh.position.x, b.mesh.position.z, this.arenaRadius, this.settings.arenaStyle);
       if (b.mesh.position.y <= dropGroundY + 0.03) {
         if (Math.random() < 0.56) {
           this.spawnBloodDecal(b.mesh.position, b.color, 0.48 + b.size * 0.55);
@@ -7724,6 +8198,7 @@ export class EmberEngine {
       damageFlash: this.damageFlash,
       hitFlash: this.hitFlash,
       critFlash: this.critFlash,
+      headshotFlash: this.headshotFlash,
       pickupFlash: this.pickupFlash,
       enemyCount: this.enemies.length,
       activeBoss: boss,

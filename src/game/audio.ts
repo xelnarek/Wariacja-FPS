@@ -142,109 +142,143 @@ export class ProceduralAudio {
       hp.type = 'bandpass';
       hp.frequency.setValueAtTime(
         mode === 'stormorb'
-          ? 760
+          ? 840
           : mode === 'lance'
-            ? 2400
+            ? 2100
             : mode === 'scythe'
-              ? 1850
+              ? 1950
               : mode === 'emberstar'
-                ? 1100
-                : 2700,
+                ? 1180
+                : 2850,
         now
       );
-      hp.Q.value = mode === 'lance' ? 1.5 : 1.1;
+      hp.Q.value = mode === 'lance' ? 1.35 : 1.15;
       const sg = ctx.createGain();
       const snapAmt =
         mode === 'lance'
           ? secondaryMode
-            ? 0.22
-            : 0.16
+            ? 0.28
+            : 0.22
           : mode === 'stormorb'
-            ? 0.14
+            ? 0.16
             : mode === 'emberstar'
-              ? 0.11
-              : 0.095;
+              ? 0.12
+              : mode === 'daggers' || mode === 'scythe'
+                ? 0.15
+                : 0.11;
       sg.gain.setValueAtTime(snapAmt * this.sfxLevel, now);
-      sg.gain.exponentialRampToValueAtTime(0.001, now + (mode === 'emberstar' ? 0.18 : 0.065));
+      sg.gain.exponentialRampToValueAtTime(0.001, now + (mode === 'emberstar' ? 0.19 : mode === 'lance' ? 0.11 : 0.08));
       snap.connect(hp);
       hp.connect(sg);
       sg.connect(master);
       snap.start(now);
-      snap.stop(now + 0.2);
+      snap.stop(now + 0.22);
+
+      // Mechanical latch / hammer / bolt click for tactile weapon weight
+      if (mode === 'daggers' || mode === 'scythe' || mode === 'lance' || mode === 'mercurypistol') {
+        const mech = ctx.createOscillator();
+        const mg2 = ctx.createGain();
+        mech.type = 'square';
+        mech.frequency.setValueAtTime(mode === 'lance' ? 1350 : 2150 * jitter, now + 0.014);
+        mech.frequency.exponentialRampToValueAtTime(420, now + 0.048);
+        mg2.gain.setValueAtTime((secondaryMode ? 0.085 : 0.055) * this.sfxLevel, now + 0.014);
+        mg2.gain.exponentialRampToValueAtTime(0.001, now + 0.052);
+        mech.connect(mg2);
+        mg2.connect(master);
+        mech.start(now + 0.014);
+        mech.stop(now + 0.058);
+      }
     }
 
-    // Sub-bass kick
+    // Sub-bass kick — distinctly heavier on blunderbuss, halberd, crossbow, revolver
     const thump = ctx.createOscillator();
     const tg = ctx.createGain();
     thump.type = 'sine';
-    const thumpStart = mode === 'lance' ? 175 : mode === 'stormorb' ? 120 : 155;
-    const thumpEnd = mode === 'stormorb' ? 30 : 44;
-    const thumpDur = secondaryMode ? 0.22 : 0.11;
+    const thumpStart =
+      mode === 'lance'
+        ? 195
+        : mode === 'halberd'
+          ? 165
+          : mode === 'scythe'
+            ? 160
+            : mode === 'stormorb'
+              ? 125
+              : 158;
+    const thumpEnd = mode === 'stormorb' ? 28 : 38;
+    const thumpDur = secondaryMode ? 0.25 : mode === 'lance' || mode === 'halberd' ? 0.16 : 0.12;
+    const thumpAmp =
+      secondaryMode
+        ? 0.3
+        : mode === 'lance'
+          ? 0.24
+          : mode === 'daggers' || mode === 'scythe' || mode === 'halberd'
+            ? 0.19
+            : 0.12;
     thump.frequency.setValueAtTime(thumpStart * jitter, now);
     thump.frequency.exponentialRampToValueAtTime(thumpEnd, now + thumpDur);
-    tg.gain.setValueAtTime((secondaryMode ? 0.24 : 0.14) * this.sfxLevel, now);
-    tg.gain.exponentialRampToValueAtTime(0.001, now + thumpDur + 0.02);
+    tg.gain.setValueAtTime(thumpAmp * this.sfxLevel, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + thumpDur + 0.025);
     thump.connect(tg);
     tg.connect(master);
     thump.start(now);
-    thump.stop(now + thumpDur + 0.03);
+    thump.stop(now + thumpDur + 0.035);
 
     if (mode === 'daggers') {
       // Revolver z Kości i Srebra: Mode 1 crisp metallic gunshot / Mode 2 rapid heavy fan-hammer crack
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime((secondaryMode ? 680 : 520) * jitter, now);
-      osc.frequency.exponentialRampToValueAtTime(84, now + (secondaryMode ? 0.14 : 0.09));
+      osc.frequency.setValueAtTime((secondaryMode ? 720 : 560) * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(76, now + (secondaryMode ? 0.16 : 0.11));
       const metallic = ctx.createOscillator();
       metallic.type = 'triangle';
-      metallic.frequency.setValueAtTime((evolved ? 2250 : 1850) * jitter, now);
-      metallic.frequency.exponentialRampToValueAtTime(640, now + 0.06);
+      metallic.frequency.setValueAtTime((evolved ? 2350 : 1920) * jitter, now);
+      metallic.frequency.exponentialRampToValueAtTime(610, now + 0.07);
       const mg = ctx.createGain();
-      mg.gain.setValueAtTime(0.08 * this.sfxLevel, now);
-      mg.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-      g.gain.setValueAtTime((secondaryMode ? 0.19 : 0.13) * this.sfxLevel, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + (secondaryMode ? 0.15 : 0.1));
+      mg.gain.setValueAtTime(0.11 * this.sfxLevel, now);
+      mg.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+      g.gain.setValueAtTime((secondaryMode ? 0.22 : 0.16) * this.sfxLevel, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (secondaryMode ? 0.17 : 0.12));
       osc.connect(g);
       metallic.connect(mg);
       mg.connect(master);
       osc.start(now);
       metallic.start(now);
-      osc.stop(now + 0.16);
-      metallic.stop(now + 0.07);
+      osc.stop(now + 0.18);
+      metallic.stop(now + 0.08);
     } else if (mode === 'lance') {
       // Garłacz na Sól i Krew: heavy blunderbuss blast / cursed double salvo
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime((secondaryMode ? 480 : 380) * jitter, now);
-      osc.frequency.exponentialRampToValueAtTime(48, now + (secondaryMode ? 0.3 : 0.2));
+      osc.frequency.setValueAtTime((secondaryMode ? 480 : 390) * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + (secondaryMode ? 0.34 : 0.24));
       const bp = ctx.createBiquadFilter();
       bp.type = 'lowpass';
-      bp.frequency.setValueAtTime(secondaryMode ? 1850 : 1320, now);
-      bp.frequency.exponentialRampToValueAtTime(210, now + 0.24);
-      g.gain.setValueAtTime((secondaryMode ? 0.26 : 0.19) * this.sfxLevel, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + (secondaryMode ? 0.32 : 0.22));
+      bp.frequency.setValueAtTime(secondaryMode ? 2050 : 1480, now);
+      bp.frequency.exponentialRampToValueAtTime(190, now + 0.28);
+      g.gain.setValueAtTime((secondaryMode ? 0.31 : 0.23) * this.sfxLevel, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (secondaryMode ? 0.36 : 0.25));
       osc.connect(bp);
       bp.connect(g);
       osc.start(now);
-      osc.stop(now + 0.34);
+      osc.stop(now + 0.38);
     } else if (mode === 'scythe') {
       // Kusza z Kołowrotkiem: piercing bolt twang / explosive bleed shriek
       const osc = ctx.createOscillator();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime((secondaryMode ? 760 : 540) * jitter, now);
-      osc.frequency.exponentialRampToValueAtTime(145, now + 0.14);
+      osc.frequency.setValueAtTime((secondaryMode ? 780 : 560) * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(135, now + 0.16);
       const spring = ctx.createOscillator();
       spring.type = 'sine';
-      spring.frequency.setValueAtTime(secondaryMode ? 1680 : 1240, now);
-      spring.frequency.exponentialRampToValueAtTime(380, now + 0.16);
-      g.gain.setValueAtTime((secondaryMode ? 0.17 : 0.12) * this.sfxLevel, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      spring.frequency.setValueAtTime(secondaryMode ? 1760 : 1320, now);
+      spring.frequency.exponentialRampToValueAtTime(360, now + 0.18);
+      g.gain.setValueAtTime((secondaryMode ? 0.21 : 0.15) * this.sfxLevel, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
       osc.connect(g);
       spring.connect(g);
       osc.start(now);
       spring.start(now);
-      osc.stop(now + 0.19);
-      spring.stop(now + 0.19);
+      osc.stop(now + 0.21);
+      spring.stop(now + 0.21);
     } else if (mode === 'emberstar') {
       // Kadzielnica Płomienia: dark fire stream / heavy fireball roar
       if (this.noiseBuffer) {
@@ -255,7 +289,7 @@ export class ProceduralAudio {
         bp.frequency.setValueAtTime(secondaryMode ? 620 : 940, now);
         bp.frequency.exponentialRampToValueAtTime(220, now + (secondaryMode ? 0.38 : 0.16));
         bp.Q.value = 1.4;
-        g.gain.setValueAtTime((secondaryMode ? 0.24 : 0.12) * this.sfxLevel, now);
+        g.gain.setValueAtTime((secondaryMode ? 0.26 : 0.13) * this.sfxLevel, now);
         g.gain.exponentialRampToValueAtTime(0.001, now + (secondaryMode ? 0.4 : 0.18));
         src.connect(bp);
         bp.connect(g);
@@ -268,35 +302,35 @@ export class ProceduralAudio {
       const osc = ctx.createOscillator();
       osc.type = 'sawtooth';
       osc.frequency.setValueAtTime((secondaryMode ? 260 : 320) * jitter, now);
-      osc.frequency.exponentialRampToValueAtTime(52, now + (secondaryMode ? 0.28 : 0.16));
+      osc.frequency.exponentialRampToValueAtTime(48, now + (secondaryMode ? 0.3 : 0.18));
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(1400, now);
-      lp.frequency.exponentialRampToValueAtTime(220, now + 0.22);
-      g.gain.setValueAtTime((secondaryMode ? 0.24 : 0.16) * this.sfxLevel, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      lp.frequency.setValueAtTime(1550, now);
+      lp.frequency.exponentialRampToValueAtTime(210, now + 0.24);
+      g.gain.setValueAtTime((secondaryMode ? 0.27 : 0.19) * this.sfxLevel, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.27);
       osc.connect(lp);
       lp.connect(g);
       osc.start(now);
-      osc.stop(now + 0.26);
+      osc.stop(now + 0.28);
     } else if (mode === 'mercurypistol') {
       // Dwa Pistolety na Rtęć: sharp high-velocity double-snap
       const osc = ctx.createOscillator();
       osc.type = 'square';
-      osc.frequency.setValueAtTime((secondaryMode ? 940 : 780) * jitter, now);
-      osc.frequency.exponentialRampToValueAtTime(120, now + 0.08);
+      osc.frequency.setValueAtTime((secondaryMode ? 960 : 810) * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(115, now + 0.09);
       const hp = ctx.createBiquadFilter();
       hp.type = 'bandpass';
-      hp.frequency.value = 1650;
-      g.gain.setValueAtTime((secondaryMode ? 0.17 : 0.12) * this.sfxLevel, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      hp.frequency.value = 1750;
+      g.gain.setValueAtTime((secondaryMode ? 0.19 : 0.14) * this.sfxLevel, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
       osc.connect(hp);
       hp.connect(g);
       osc.start(now);
-      osc.stop(now + 0.1);
+      osc.stop(now + 0.11);
     } else if (mode === 'plaguebell') {
       // Dzwon Zarazy: hollow bronze toll + venomous hiss
-      this.playBell(secondaryMode ? 0.26 : 0.16, secondaryMode ? 146.8 : 196);
+      this.playBell(secondaryMode ? 0.28 : 0.18, secondaryMode ? 146.8 : 196);
     } else {
       // Księga / Różdżka Otchłani: homing void tendrils / black hole gravity collapse
       const osc = ctx.createOscillator();
@@ -310,7 +344,7 @@ export class ProceduralAudio {
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = secondaryMode ? 520 : 2400;
-      g.gain.setValueAtTime((secondaryMode ? 0.22 : 0.11) * this.sfxLevel, now);
+      g.gain.setValueAtTime((secondaryMode ? 0.24 : 0.13) * this.sfxLevel, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + (secondaryMode ? 0.5 : 0.18));
       osc.connect(lp);
       sub.connect(lp);
@@ -345,26 +379,77 @@ export class ProceduralAudio {
     const master = this.masterGain;
     if (!ctx || !master || this.sfxLevel <= 0.01) return;
     const now = ctx.currentTime;
-    if (now - this.lastHitAt < 0.032) return;
+    if (now - this.lastHitAt < 0.028) return;
     this.lastHitAt = now;
 
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = armored ? 'square' : crit ? 'sine' : 'triangle';
-    const fStart = armored ? 220 : crit ? 1160 : 310;
-    const fEnd = armored ? 135 : crit ? 1820 : 120;
+    const fStart = armored ? 260 : crit ? 1280 : 340;
+    const fEnd = armored ? 140 : crit ? 1960 : 125;
     osc.frequency.setValueAtTime(fStart, now);
-    osc.frequency.exponentialRampToValueAtTime(fEnd, now + (crit ? 0.11 : 0.055));
-    g.gain.setValueAtTime((crit ? 0.14 : 0.068) * this.sfxLevel, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + (crit ? 0.12 : 0.06));
+    osc.frequency.exponentialRampToValueAtTime(fEnd, now + (crit ? 0.12 : 0.06));
+    g.gain.setValueAtTime((crit ? 0.17 : 0.09) * this.sfxLevel, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + (crit ? 0.13 : 0.065));
     osc.connect(g);
     g.connect(master);
     osc.start(now);
-    osc.stop(now + 0.13);
+    osc.stop(now + 0.14);
 
     if (crit) {
       this.playCritCrunch();
     }
+  }
+
+  playHeadshot(): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || this.sfxLevel <= 0.01) return;
+    const now = ctx.currentTime;
+
+    // Sharp skull/crystal snap harmonic
+    const snap = ctx.createOscillator();
+    const sg = ctx.createGain();
+    snap.type = 'triangle';
+    snap.frequency.setValueAtTime(1920, now);
+    snap.frequency.exponentialRampToValueAtTime(3420, now + 0.055);
+    sg.gain.setValueAtTime(0.22 * this.sfxLevel, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    snap.connect(sg);
+    sg.connect(master);
+    snap.start(now);
+    snap.stop(now + 0.15);
+
+    // Visceral crunch burst
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(2450, now);
+      bp.Q.value = 1.9;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.21 * this.sfxLevel, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(master);
+      src.start(now);
+      src.stop(now + 0.12);
+    }
+
+    // Heavy low impact punch
+    const thud = ctx.createOscillator();
+    const tg = ctx.createGain();
+    thud.type = 'sine';
+    thud.frequency.setValueAtTime(240, now);
+    thud.frequency.exponentialRampToValueAtTime(44, now + 0.14);
+    tg.gain.setValueAtTime(0.19 * this.sfxLevel, now);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    thud.connect(tg);
+    tg.connect(master);
+    thud.start(now);
+    thud.stop(now + 0.16);
   }
 
   playCritCrunch(): void {
@@ -377,28 +462,28 @@ export class ProceduralAudio {
       src.buffer = this.noiseBuffer;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1650, now);
+      bp.frequency.setValueAtTime(1750, now);
       bp.Q.value = 1.6;
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.14 * this.sfxLevel, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      g.gain.setValueAtTime(0.17 * this.sfxLevel, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
       src.connect(bp);
       bp.connect(g);
       g.connect(master);
       src.start(now);
-      src.stop(now + 0.1);
+      src.stop(now + 0.105);
     }
     const sub = ctx.createOscillator();
     const sg = ctx.createGain();
     sub.type = 'sine';
-    sub.frequency.setValueAtTime(210, now);
-    sub.frequency.exponentialRampToValueAtTime(48, now + 0.13);
-    sg.gain.setValueAtTime(0.13 * this.sfxLevel, now);
-    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    sub.frequency.setValueAtTime(230, now);
+    sub.frequency.exponentialRampToValueAtTime(46, now + 0.14);
+    sg.gain.setValueAtTime(0.16 * this.sfxLevel, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
     sub.connect(sg);
     sg.connect(master);
     sub.start(now);
-    sub.stop(now + 0.15);
+    sub.stop(now + 0.16);
   }
 
   playExplosion(big = false): void {

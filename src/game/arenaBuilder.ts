@@ -45,28 +45,33 @@ export interface FirePlumeEntity {
 }
 
 export interface ArenaCollider {
+  kind: 'cylinder' | 'box';
   x: number;
   z: number;
   r: number;
+  halfW?: number;
+  halfD?: number;
+  rotY?: number;
+  baseY: number;
   height: number;
 }
 
 export interface ArenaSceneRig {
   group: THREE.Group;
-  floatingMonoliths: THREE.Object3D[];
-  astrolabes: THREE.Object3D[];
-  giantTentacles: THREE.Object3D[];
-  crows: CrowEntity[];
-  chains: ChainEntity[];
-  swayingBells: THREE.Object3D[];
-  firePlumes: FirePlumeEntity[];
-  colliders: ArenaCollider[];
-  trackingEye: THREE.Object3D | null;
+  readonly floatingMonoliths: THREE.Object3D[];
+  readonly astrolabes: THREE.Object3D[];
+  readonly giantTentacles: THREE.Object3D[];
+  readonly crows: CrowEntity[];
+  readonly chains: ChainEntity[];
+  readonly swayingBells: THREE.Object3D[];
+  readonly firePlumes: FirePlumeEntity[];
+  readonly colliders: ArenaCollider[];
+  readonly trackingEye: THREE.Object3D | null;
   portalGroup: THREE.Group;
   portalCore: THREE.Mesh;
   secretWall: THREE.Mesh;
   secretShrine: THREE.Group;
-  secretBroken: boolean;
+  readonly secretBroken: boolean;
   setSecretBroken: (broken: boolean) => void;
   setPortalActive: (active: boolean) => void;
   floorUniforms: {
@@ -90,12 +95,45 @@ export interface ArenaSceneRig {
   ) => void;
 }
 
-function makeDisplacedDiscFloor(radius: number, reliefScale = 1.0): THREE.BufferGeometry {
-  const rings = 72;
-  const segs = 96;
+function makeDisplacedDiscFloor(radius: number, style: ArenaStyle): THREE.BufferGeometry {
+  const rings = 88;
+  const segs = 112;
   const positions: number[] = [];
   const uvs: number[] = [];
+  const colors: number[] = [];
   const indices: number[] = [];
+
+  const cLow = new THREE.Color();
+  const cMid = new THREE.Color();
+  const cHigh = new THREE.Color();
+  const cTmp = new THREE.Color();
+
+  if (style === 'port') {
+    cLow.setHex(0x3a4844);   // wet tidal mudflats
+    cMid.setHex(0x7c746a);   // damp shoreline slate
+    cHigh.setHex(0xa88f74);  // weathered dock timber
+  } else if (style === 'crypt') {
+    cLow.setHex(0x52454a);   // sunken ash trench
+    cMid.setHex(0x88797c);   // cracked ossuary marble
+    cHigh.setHex(0xafa09a);  // bone-dusted elevated tiers
+  } else if (style === 'city') {
+    cLow.setHex(0x463c66);   // void fissure seam
+    cMid.setHex(0x736c94);   // basalt plane
+    cHigh.setHex(0x6fa89c);  // elder jade monolith ridge
+  } else if (style === 'corridors') {
+    cLow.setHex(0x4c4844);   // mossy sunken trough
+    cMid.setHex(0x82788e);   // hall stone
+    cHigh.setHex(0xa49aa8);  // raised gallery walkway
+  } else if (style === 'hub') {
+    cLow.setHex(0x5c4f46);   // packed earth courtyard
+    cMid.setHex(0x8a7e88);   // courtyard cobble
+    cHigh.setHex(0xa89b94);  // elevated terrace
+  } else {
+    // cathedral
+    cLow.setHex(0x4a455c);   // damp sunken nave
+    cMid.setHex(0x827794);   // chiseled flagstones
+    cHigh.setHex(0xa599b2);  // side-aisle & choir dais
+  }
 
   for (let r = 0; r <= rings; r++) {
     const t = r / rings;
@@ -104,9 +142,17 @@ function makeDisplacedDiscFloor(radius: number, reliefScale = 1.0): THREE.Buffer
       const a = (s / segs) * Math.PI * 2;
       const x = Math.cos(a) * rad;
       const z = Math.sin(a) * rad;
-      const y = groundHeightAt(x, z, radius) * reliefScale;
+      const y = groundHeightAt(x, z, radius, style);
       positions.push(x, y, z);
       uvs.push(x / 6.0 + 0.5, z / 6.0 + 0.5);
+
+      const hNorm = Math.max(-1, Math.min(1, y / 0.85));
+      if (hNorm < 0) {
+        cTmp.copy(cMid).lerp(cLow, -hNorm);
+      } else {
+        cTmp.copy(cMid).lerp(cHigh, hNorm);
+      }
+      colors.push(cTmp.r, cTmp.g, cTmp.b);
     }
   }
 
@@ -125,6 +171,7 @@ function makeDisplacedDiscFloor(radius: number, reliefScale = 1.0): THREE.Buffer
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -169,7 +216,14 @@ export function buildArenaEnvironment(
     accentColor: uSkyAccent as unknown as { value: THREE.Color },
   };
 
-  // High-resolution mud, broken cobble & dark puddle floor (no persistent glow wash)
+  // Multi-biome PBR floor materials with vertex colors & TSL combat pulse
+  const xzLen = length(positionWorld.xz);
+  const pulseDiff = abs(xzLen.sub(uPulse.mul(68.0))).mul(0.55);
+  const pulseWave = exp(pulseDiff.mul(pulseDiff).negate())
+    .mul(step(0.01, uPulse))
+    .mul(float(1.0).sub(uPulse));
+  const floorPulseEmissive = uAccent.mul(pulseWave.mul(0.95));
+
   const floorMat = new THREE.MeshStandardNodeMaterial({
     map: tex.basaltMap,
     normalMap: tex.basaltNormal,
@@ -177,20 +231,59 @@ export function buildArenaEnvironment(
     roughnessMap: tex.basaltRough,
     roughness: 0.78,
     metalness: 0.16,
-    color: 0x72657e,
+    color: 0x867a94,
+    vertexColors: true,
   });
+  floorMat.emissiveNode = floorPulseEmissive;
 
-  const xzLen = length(positionWorld.xz);
-  const pulseDiff = abs(xzLen.sub(uPulse.mul(68.0))).mul(0.55);
-  const pulseWave = exp(pulseDiff.mul(pulseDiff).negate())
-    .mul(step(0.01, uPulse))
-    .mul(float(1.0).sub(uPulse));
-  floorMat.emissiveNode = uAccent.mul(pulseWave.mul(0.95));
+  const cobbleFloorMat = new THREE.MeshStandardNodeMaterial({
+    map: tex.cobbleMap,
+    normalMap: tex.cobbleNormal,
+    normalScale: new THREE.Vector2(1.35, 1.35),
+    roughness: 0.88,
+    metalness: 0.08,
+    color: 0x8f8498,
+    vertexColors: true,
+  });
+  cobbleFloorMat.emissiveNode = floorPulseEmissive;
+
+  const cryptFloorMat = new THREE.MeshStandardNodeMaterial({
+    map: tex.marbleMap,
+    normalMap: tex.marbleNormal,
+    normalScale: new THREE.Vector2(1.3, 1.3),
+    roughness: 0.74,
+    metalness: 0.12,
+    color: 0x948488,
+    vertexColors: true,
+  });
+  cryptFloorMat.emissiveNode = floorPulseEmissive;
+
+  const cityFloorMat = new THREE.MeshStandardNodeMaterial({
+    map: tex.crystalMap,
+    normalMap: tex.crystalNormal,
+    normalScale: new THREE.Vector2(1.5, 1.5),
+    roughness: 0.62,
+    metalness: 0.24,
+    color: 0x847ea6,
+    vertexColors: true,
+  });
+  cityFloorMat.emissiveNode = floorPulseEmissive;
+
+  const portFloorMat = new THREE.MeshStandardNodeMaterial({
+    map: tex.woodMap,
+    normalMap: tex.basaltNormal,
+    normalScale: new THREE.Vector2(1.1, 1.1),
+    roughness: 0.72,
+    metalness: 0.12,
+    color: 0x8a7e72,
+    vertexColors: true,
+  });
+  portFloorMat.emissiveNode = floorPulseEmissive;
 
   const runeMat = new THREE.MeshBasicMaterial({
     map: tex.runeDisc,
     transparent: true,
-    opacity: 0.3,
+    opacity: 0.26,
     depthWrite: false,
     polygonOffset: true,
     polygonOffsetFactor: -1,
@@ -207,11 +300,11 @@ export function buildArenaEnvironment(
   const stoneMat = new THREE.MeshStandardMaterial({
     map: tex.stoneMap,
     normalMap: tex.stoneNormal,
-    normalScale: new THREE.Vector2(1.25, 1.25),
+    normalScale: new THREE.Vector2(0.85, 0.85),
     roughnessMap: tex.stoneRough,
-    roughness: 0.86,
-    metalness: 0.1,
-    color: 0x7c6f8a,
+    roughness: 0.94,
+    metalness: 0.02,
+    color: 0x766982,
   });
 
   const mudMat = new THREE.MeshStandardMaterial({
@@ -504,8 +597,8 @@ export function buildArenaEnvironment(
     dynamicRoot.add(g);
   };
 
-  const addDeadTree = (x: number, z: number, radius: number, scale = 1.0, rotY = 0) => {
-    const y = groundHeightAt(x, z, radius);
+  const addDeadTree = (x: number, z: number, radius: number, style: ArenaStyle, scale = 1.0, rotY = 0) => {
+    const y = groundHeightAt(x, z, radius, style);
     const tree = new THREE.Group();
     tree.position.set(x, y - 0.1, z);
     tree.rotation.y = rotY;
@@ -518,6 +611,7 @@ export function buildArenaEnvironment(
       new THREE.Vector3(0.18, 5.9, 0.1),
     ]);
     const trunk = new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 12, 0.24, 7, false), woodMat);
+    trunk.castShadow = true;
     tree.add(trunk);
 
     const branches = [
@@ -532,7 +626,7 @@ export function buildArenaEnvironment(
       tree.add(bMesh);
     }
     dynamicRoot.add(tree);
-    colliders.push({ x, z, r: 0.46 * scale, height: 6.0 * scale });
+    colliders.push({ kind: 'cylinder', x, z, r: 0.46 * scale, baseY: y - 0.2, height: 6.2 * scale });
   };
 
   const addOverheadBell = (x: number, y: number, z: number, scale = 1.0) => {
@@ -569,99 +663,50 @@ export function buildArenaEnvironment(
     swayingBells.push(pivot);
   };
 
-  const addFireBrazier = (x: number, z: number, radius: number, scale = 1.0, tint = 0xff7a28) => {
-    const y = groundHeightAt(x, z, radius);
+  const addStoneStatueMonument = (x: number, z: number, radius: number, style: ArenaStyle, rotY: number, scale = 1.0) => {
+    const y = groundHeightAt(x, z, radius, style);
     const g = new THREE.Group();
-    g.position.set(x, y, z);
+    g.position.set(x, y - 0.12, z);
+    g.rotation.y = rotY;
     g.scale.setScalar(scale);
 
-    // Sculpted bronze & iron brazier pedestal (LatheGeometry, high segs)
-    const standProfile = [
-      new THREE.Vector2(0.58, 0),
-      new THREE.Vector2(0.52, 0.16),
-      new THREE.Vector2(0.22, 0.45),
-      new THREE.Vector2(0.18, 0.95),
-      new THREE.Vector2(0.56, 1.18),
-      new THREE.Vector2(0.68, 1.48),
-      new THREE.Vector2(0.56, 1.54),
-      new THREE.Vector2(0.45, 1.24),
-    ];
-    const stand = new THREE.Mesh(new THREE.LatheGeometry(standProfile, 24), bronzeMat);
-    stand.castShadow = true;
-    g.add(stand);
-
-    for (let k = 0; k < 4; k++) {
-      const a = (k / 4) * Math.PI * 2;
-      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.055, 1.1, 8), ironMat);
-      rib.position.set(Math.cos(a) * 0.42, 0.72, Math.sin(a) * 0.42);
-      rib.rotation.z = Math.cos(a) * 0.16;
-      rib.rotation.x = -Math.sin(a) * 0.16;
-      g.add(rib);
-    }
-
-    const coals = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.44, 0.34, 0.18, 18),
-      new THREE.MeshStandardMaterial({
-        color: 0x3b1208,
-        emissive: tint,
-        emissiveIntensity: 1.15,
-        roughness: 0.9,
-      })
-    );
-    coals.position.y = 1.28;
-    g.add(coals);
-
-    const flameOuterMat = new THREE.MeshBasicMaterial({
-      color: tint,
-      transparent: true,
-      opacity: 0.78,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const flameOuter = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.38, 14, 2, true), flameOuterMat);
-    flameOuter.position.y = 1.98;
-    g.add(flameOuter);
-
-    const flameInnerMat = new THREE.MeshBasicMaterial({
-      color: 0xffd78c,
-      transparent: true,
-      opacity: 0.9,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const flameInner = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.88, 12, 1), flameInnerMat);
-    flameInner.position.y = 1.76;
-    g.add(flameInner);
-
-    const glowSprite = new THREE.Sprite(
-      new THREE.SpriteMaterial({
-        map: tex.emberSprite,
-        color: tint,
-        transparent: true,
-        opacity: 0.42,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      })
-    );
-    glowSprite.position.y = 1.95;
-    glowSprite.scale.setScalar(2.6);
-    g.add(glowSprite);
-
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.35, 2.1), stoneMat);
+    plinth.position.y = 0.65;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.86, 2.7, 12), stoneMat);
+    robe.position.y = 2.6;
+    robe.castShadow = true;
+    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.48, 1.15, 10), bronzeMat);
+    chest.position.y = 4.1;
+    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.54, 1.05, 8), stoneMat);
+    hood.position.set(0, 4.95, 0.08);
+    hood.rotation.x = 0.24;
+    const wingL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.18), stoneMat);
+    wingL.position.set(-1.05, 4.15, -0.25);
+    wingL.rotation.z = 0.42;
+    const wingR = wingL.clone();
+    wingR.position.x = 1.05;
+    wingR.rotation.z = -0.42;
+    const sword = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.8, 0.08), ironMat);
+    sword.position.set(0, 2.55, 0.62);
+    g.add(plinth, robe, chest, hood, wingL, wingR, sword);
     dynamicRoot.add(g);
-    firePlumes.push({
-      group: g,
-      flameOuter,
-      flameInner,
-      glowSprite,
-      phase: (x * 0.37 + z * 0.53) % (Math.PI * 2),
-      baseScale: scale,
+    colliders.push({
+      kind: 'box',
+      x,
+      z,
+      r: 1.55 * scale,
+      halfW: 1.12 * scale,
+      halfD: 1.12 * scale,
+      rotY,
+      baseY: y - 0.15,
+      height: 5.5 * scale,
     });
-    colliders.push({ x, z, r: 0.68 * scale, height: 1.65 * scale });
   };
 
-  const addRuinedArch = (x: number, z: number, radius: number, rotY: number, scale = 1.0) => {
-    const y = groundHeightAt(x, z, radius);
+  const addRuinedArch = (x: number, z: number, radius: number, style: ArenaStyle, rotY: number, scale = 1.0) => {
+    const y = groundHeightAt(x, z, radius, style);
     const g = new THREE.Group();
     g.position.set(x, y - 0.15, z);
     g.rotation.y = rotY;
@@ -674,6 +719,7 @@ export function buildArenaEnvironment(
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, colH, 14), stoneMat);
       shaft.position.set(sx, 0.8 + colH * 0.5, 0);
       shaft.castShadow = true;
+      shaft.receiveShadow = true;
       const cap = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.46, 1.08), bronzeMat);
       cap.position.set(sx, 0.8 + colH, 0);
       g.add(base, shaft, cap);
@@ -684,6 +730,7 @@ export function buildArenaEnvironment(
     );
     archSpan.position.set(0, 5.4, 0);
     archSpan.rotation.z = 0.28;
+    archSpan.castShadow = true;
     g.add(archSpan);
     const rubble = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 1), stoneMat);
     rubble.scale.set(1.5, 0.45, 1.2);
@@ -696,16 +743,18 @@ export function buildArenaEnvironment(
       const wx = x + sx * scale * cosR;
       const wz = z - sx * scale * sinR;
       colliders.push({
+        kind: 'cylinder',
         x: wx,
         z: wz,
-        r: 0.62 * scale,
-        height: (sx < 0 ? 6.4 : 5.0) * scale,
+        r: 0.65 * scale,
+        baseY: y - 0.15,
+        height: (sx < 0 ? 6.5 : 5.1) * scale,
       });
     }
   };
 
-  const addBrokenObelisk = (x: number, z: number, radius: number, rotY: number, scale = 1.0) => {
-    const y = groundHeightAt(x, z, radius);
+  const addBrokenObelisk = (x: number, z: number, radius: number, style: ArenaStyle, rotY: number, scale = 1.0) => {
+    const y = groundHeightAt(x, z, radius, style);
     const g = new THREE.Group();
     g.position.set(x, y - 0.1, z);
     g.rotation.y = rotY;
@@ -713,8 +762,9 @@ export function buildArenaEnvironment(
 
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.18, 0.75, 10), stoneMat);
     plinth.position.y = 0.35;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 4.4, 6), stoneMat);
-    shaft.position.set(0.1, 2.7, 0);
+    plinth.receiveShadow = true;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.62, 4.6, 6), stoneMat);
+    shaft.position.set(0.1, 2.8, 0);
     shaft.rotation.z = -0.11;
     shaft.castShadow = true;
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.06, 8, 18), bronzeMat);
@@ -725,17 +775,18 @@ export function buildArenaEnvironment(
     shard.rotation.z = -1.25;
     g.add(plinth, shaft, band, shard);
     dynamicRoot.add(g);
-    colliders.push({ x, z, r: 0.96 * scale, height: 4.5 * scale });
+    colliders.push({ kind: 'cylinder', x, z, r: 0.96 * scale, baseY: y - 0.15, height: 4.8 * scale });
   };
 
-  const addBoneAltar = (x: number, z: number, radius: number, rotY: number) => {
-    const y = groundHeightAt(x, z, radius);
+  const addBoneAltar = (x: number, z: number, radius: number, style: ArenaStyle, rotY: number) => {
+    const y = groundHeightAt(x, z, radius, style);
     const g = new THREE.Group();
     g.position.set(x, y, z);
     g.rotation.y = rotY;
     const slab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 1.2), stoneMat);
     slab.position.y = 0.46;
     slab.castShadow = true;
+    slab.receiveShadow = true;
     const top = new THREE.Mesh(new THREE.BoxGeometry(2.85, 0.18, 1.42), bronzeMat);
     top.position.y = 0.98;
     g.add(slab, top);
@@ -745,16 +796,17 @@ export function buildArenaEnvironment(
       g.add(skull);
     }
     dynamicRoot.add(g);
-    const cosA = Math.cos(rotY);
-    const sinA = Math.sin(rotY);
-    for (const ox of [-0.72, 0.72]) {
-      colliders.push({
-        x: x + ox * cosA,
-        z: z - ox * sinA,
-        r: 0.74,
-        height: 1.22,
-      });
-    }
+    colliders.push({
+      kind: 'box',
+      x,
+      z,
+      r: 1.65,
+      halfW: 1.44,
+      halfD: 0.72,
+      rotY,
+      baseY: y - 0.1,
+      height: 1.32,
+    });
   };
 
   const addPerimeterParapet = (radius: number) => {
@@ -823,9 +875,19 @@ export function buildArenaEnvironment(
     runeOverlay.geometry = new THREE.CircleGeometry(radius - 0.5, 96);
     prevRuneGeo.dispose();
 
-    // 1. Displaced ancient mud & cobblestone top surface
-    const surfaceGeo = makeDisplacedDiscFloor(radius, style === 'port' ? 0.35 : 1.0);
-    const surfaceMesh = new THREE.Mesh(surfaceGeo, style === 'port' ? woodMat : floorMat);
+    // 1. Multi-biome sculpted terrain surface with vertex relief shading & distinct material per location
+    const surfaceGeo = makeDisplacedDiscFloor(radius, style);
+    const chosenFloorMat =
+      style === 'port'
+        ? portFloorMat
+        : style === 'crypt'
+          ? cryptFloorMat
+          : style === 'city'
+            ? cityFloorMat
+            : style === 'hub' || style === 'corridors'
+              ? cobbleFloorMat
+              : floorMat;
+    const surfaceMesh = new THREE.Mesh(surfaceGeo, chosenFloorMat);
     surfaceMesh.receiveShadow = true;
     dynamicRoot.add(surfaceMesh);
 
@@ -850,58 +912,95 @@ export function buildArenaEnvironment(
     // 3. Continuous fortified gothic perimeter parapet wall (prevents falling off!)
     addPerimeterParapet(radius);
 
-    // 4. Ring of animated blazing fire braziers across every expanded arena
-    const brazierCount = style === 'hub' ? 6 : 10;
-    const brazierTint =
-      style === 'port' ? 0x35b89e : style === 'city' ? 0xa952ff : style === 'crypt' ? 0xe05024 : 0xff7824;
-    for (let b = 0; b < brazierCount; b++) {
-      const a = (b / brazierCount) * Math.PI * 2 + 0.22;
-      const dist = radius * (b % 2 === 0 ? 0.52 : 0.82);
-      addFireBrazier(Math.cos(a) * dist, Math.sin(a) * dist, radius, b % 2 === 0 ? 1.15 : 1.0, brazierTint);
-    }
-
-    // 5. Expanded ruined arches, broken obelisks, bone altars, tombstones, mud mounds & skull piles
+    // 4. Expanded ruined arches, broken obelisks, bone altars, weathered statues & ground cover (NO blinding torches/lanterns!)
     const ruinCount = style === 'hub' ? 4 : 8;
     for (let i = 0; i < ruinCount; i++) {
       const a = (i / ruinCount) * Math.PI * 2 + 0.18;
       const dist = radius * (0.62 + (i % 2) * 0.14);
       const rx = Math.cos(a) * dist;
       const rz = Math.sin(a) * dist;
-      if (i % 3 === 0) {
-        addRuinedArch(rx, rz, radius, -a + Math.PI * 0.5, 1.0 + (i % 2) * 0.22);
-      } else if (i % 3 === 1) {
-        addBrokenObelisk(rx, rz, radius, -a, 0.95 + (i % 3) * 0.18);
+      if (i % 4 === 0) {
+        addRuinedArch(rx, rz, radius, style, -a + Math.PI * 0.5, 1.05 + (i % 2) * 0.22);
+      } else if (i % 4 === 1) {
+        addBrokenObelisk(rx, rz, radius, style, -a, 1.0 + (i % 3) * 0.18);
+      } else if (i % 4 === 2) {
+        addBoneAltar(rx, rz, radius, style, -a + 0.4);
       } else {
-        addBoneAltar(rx, rz, radius, -a + 0.4);
+        addStoneStatueMonument(rx, rz, radius, style, -a + Math.PI * 0.5, 0.95);
       }
     }
 
-    for (let i = 0; i < 16; i++) {
-      const a = (i / 16) * Math.PI * 2 + 0.28;
-      const dist = radius * (0.58 + (i % 4) * 0.08);
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2 + 0.28;
+      const dist = radius * (0.56 + (i % 4) * 0.09);
       const x = Math.cos(a) * dist;
       const z = Math.sin(a) * dist;
+      const gy = groundHeightAt(x, z, radius, style);
       if (i % 2 === 0) {
-        addMudMound(x, z, radius, 0.95 + (i % 3) * 0.26);
+        const mound = new THREE.Mesh(new THREE.DodecahedronGeometry(0.95 * (0.95 + (i % 3) * 0.26), 1), mudMat);
+        mound.scale.set(1.4, 0.28, 1.15);
+        mound.position.set(x, gy - 0.06, z);
+        mound.receiveShadow = true;
+        dynamicRoot.add(mound);
       } else {
-        addSkullPile(x, z, radius);
+        const g = new THREE.Group();
+        g.position.set(x, gy, z);
+        for (let s = 0; s < 4; s++) {
+          const sk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.16, 0), boneMat);
+          const sa = (s / 3) * Math.PI * 2;
+          sk.position.set(
+            s === 3 ? 0 : Math.cos(sa) * 0.16,
+            s === 3 ? 0.25 : 0.1,
+            s === 3 ? 0 : Math.sin(sa) * 0.16
+          );
+          g.add(sk);
+        }
+        dynamicRoot.add(g);
       }
       if (style !== 'hub' && i % 2 === 1) {
         const tx = Math.cos(a + 0.12) * (radius - 2.3);
         const tz = Math.sin(a + 0.12) * (radius - 2.3);
-        addTombstone(tx, tz, radius, -a, ((i % 3) - 1) * 0.12);
+        const ty = groundHeightAt(tx, tz, radius, style);
+        const tg = new THREE.Group();
+        const rotT = -a;
+        const tilt = ((i % 3) - 1) * 0.12;
+        tg.position.set(tx, ty - 0.08, tz);
+        tg.rotation.set(tilt * 0.5, rotT, tilt);
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.35, 0.24), stoneMat);
+        slab.position.y = 0.65;
+        slab.castShadow = true;
+        const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.28), stoneMat);
+        crossH.position.y = 1.05;
+        tg.add(slab, crossH);
+        dynamicRoot.add(tg);
+        colliders.push({ kind: 'cylinder', x: tx, z: tz, r: 0.45, baseY: ty - 0.1, height: 1.4 });
       }
     }
-    addEmbeddedSword(-radius * 0.44, radius * 0.3, radius, 0.7);
-    addEmbeddedSword(radius * 0.38, -radius * 0.46, radius, -1.1);
-    addEmbeddedSword(-radius * 0.32, -radius * 0.52, radius, 2.2);
-    addEmbeddedSword(radius * 0.52, radius * 0.28, radius, 1.5);
-    addDeadTree(-radius * 0.68, -radius * 0.44, radius, 1.15, 0.7);
-    addDeadTree(radius * 0.7, -radius * 0.38, radius, 1.05, -1.1);
-    addDeadTree(-radius * 0.58, radius * 0.6, radius, 0.95, 2.2);
-    addDeadTree(radius * 0.56, radius * 0.62, radius, 1.0, -2.4);
+    for (const [sx, sz, sRot] of [
+      [-radius * 0.44, radius * 0.3, 0.7],
+      [radius * 0.38, -radius * 0.46, -1.1],
+      [-radius * 0.32, -radius * 0.52, 2.2],
+      [radius * 0.52, radius * 0.28, 1.5],
+    ] as const) {
+      const sy = groundHeightAt(sx, sz, radius, style);
+      const sg = new THREE.Group();
+      sg.position.set(sx, sy, sz);
+      sg.rotation.set(0.16, sRot, -0.14);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.05, 0.025), ironMat);
+      blade.position.y = 0.45;
+      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.06), bronzeMat);
+      guard.position.y = 0.96;
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.26, 6), woodMat);
+      grip.position.y = 1.1;
+      sg.add(blade, guard, grip);
+      dynamicRoot.add(sg);
+    }
+    addDeadTree(-radius * 0.68, -radius * 0.44, radius, style, 1.15, 0.7);
+    addDeadTree(radius * 0.7, -radius * 0.38, radius, style, 1.05, -1.1);
+    addDeadTree(-radius * 0.58, radius * 0.6, radius, style, 0.95, 2.2);
+    addDeadTree(radius * 0.56, radius * 0.62, radius, style, 1.0, -2.4);
 
-    // 6. Overhead circling crows across expanded sky
+    // 5. Overhead circling crows across expanded sky
     const crowCount = style === 'hub' ? 7 : 14;
     for (let c = 0; c < crowCount; c++) {
       addCrow(
@@ -920,9 +1019,22 @@ export function buildArenaEnvironment(
     secretWall.visible = style !== 'hub' && !secretBroken;
     secretShrine.position.set(radius - 1.2, 0, 0);
     secretShrine.visible = style !== 'hub' && secretBroken;
+    if (secretWall.visible) {
+      colliders.push({
+        kind: 'box',
+        x: radius - 1.8,
+        z: 0,
+        r: 1.9,
+        halfW: 1.7,
+        halfD: 0.42,
+        rotY: Math.PI / 2,
+        baseY: -0.1,
+        height: 3.7,
+      });
+    }
 
     if (style === 'hub') {
-      // 1. OBÓZ / ZBROJOWNIA (Hub 3D): cold ash pit with smoldering logs (no bright cone flame), weapon rack, KRONIKA lectern, stone statue
+      // 1. OBÓZ / ZBROJOWNIA (Hub 3D): cold ash pit, weapon rack, KRONIKA lectern, monumental guardian statue
       const ashPit = new THREE.Group();
       for (let i = 0; i < 5; i++) {
         const a = (i / 5) * Math.PI * 2;
@@ -938,7 +1050,8 @@ export function buildArenaEnvironment(
       dynamicRoot.add(ashPit);
 
       const rack = new THREE.Group();
-      rack.position.set(-7.5, groundHeightAt(-7.5, -4.5, radius), -4.5);
+      const rackY = groundHeightAt(-7.5, -4.5, radius, style);
+      rack.position.set(-7.5, rackY, -4.5);
       rack.rotation.y = 0.55;
       const postL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.8, 0.24), woodMat);
       postL.position.set(-1.6, 1.4, 0);
@@ -953,9 +1066,11 @@ export function buildArenaEnvironment(
         rack.add(sil);
       }
       dynamicRoot.add(rack);
+      colliders.push({ kind: 'box', x: -7.5, z: -4.5, r: 1.9, halfW: 1.85, halfD: 0.35, rotY: 0.55, baseY: rackY, height: 2.8 });
 
       const lectern = new THREE.Group();
-      lectern.position.set(7.5, groundHeightAt(7.5, -4.5, radius), -4.5);
+      const lecY = groundHeightAt(7.5, -4.5, radius, style);
+      lectern.position.set(7.5, lecY, -4.5);
       lectern.rotation.y = -0.55;
       const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.48, 1.4, 6), stoneMat);
       ped.position.y = 0.7;
@@ -970,23 +1085,15 @@ export function buildArenaEnvironment(
       page.rotation.x = 0.35;
       lectern.add(ped, tome, page);
       dynamicRoot.add(lectern);
+      colliders.push({ kind: 'cylinder', x: 7.5, z: -4.5, r: 0.7, baseY: lecY, height: 1.7 });
 
-      const statue = new THREE.Group();
-      statue.position.set(-8.5, groundHeightAt(-8.5, 4.5, radius), 4.5);
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.5, 1.2, 8), stoneMat);
-      base.position.y = 0.6;
-      const torso = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.4, 6), bronzeMat);
-      torso.position.y = 2.9;
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.09, 6, 20), glowMat);
-      halo.position.y = 4.6;
-      statue.add(base, torso, halo);
-      dynamicRoot.add(statue);
+      addStoneStatueMonument(-8.5, 4.5, radius, style, 0.65, 1.15);
 
       portalGroup.visible = true;
       portalCoreMat.opacity = 0.4;
       portalCoreMat.color.setHex(0x8a481a);
     } else if (style === 'cathedral') {
-      // 2. ZATOPIONA KATEDRA: gothic columns, shattered arches, hanging iron cages & chains, Giant Tracking Eye
+      // 2. ZATOPIONA KATEDRA: shattered Gothic rose-window sanctuary wall, gothic columns, hanging cages, Giant Tracking Eye
       const colRadius = radius + 6.2;
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
@@ -1022,12 +1129,30 @@ export function buildArenaEnvironment(
         }
         dynamicRoot.add(cg);
       }
+      // Monumental Shattered Rose-Window Wall & Flying Buttresses beyond north rim
+      const roseWall = new THREE.Group();
+      roseWall.position.set(0, 0, -(radius + 5.0));
+      const frameRing = new THREE.Mesh(new THREE.TorusGeometry(6.4, 0.65, 10, 32), stoneMat);
+      frameRing.position.y = 14.5;
+      roseWall.add(frameRing);
+      for (let sp = 0; sp < 8; sp++) {
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.32, 12.2, 0.35), bronzeMat);
+        spoke.position.y = 14.5;
+        spoke.rotation.z = (sp / 8) * Math.PI;
+        roseWall.add(spoke);
+      }
+      for (const sx of [-7.8, 7.8]) {
+        const buttress = new THREE.Mesh(new THREE.BoxGeometry(2.6, 24, 3.2), stoneMat);
+        buttress.position.set(sx, 11, 0.8);
+        buttress.castShadow = true;
+        roseWall.add(buttress);
+      }
+      dynamicRoot.add(roseWall);
+
       addCage(-11, 7.5, -8);
       addCage(11, 8.2, 7);
-      addDeadTree(-radius * 0.72, -radius * 0.42, radius, 1.05, 0.7);
-      addDeadTree(radius * 0.74, -radius * 0.36, radius, 0.96, -1.1);
-      addDeadTree(-radius * 0.56, radius * 0.64, radius, 0.88, 2.2);
-      addDeadTree(radius * 0.6, radius * 0.58, radius, 0.92, -2.4);
+      addStoneStatueMonument(-16, -4, radius, style, 1.35, 1.15);
+      addStoneStatueMonument(16, -4, radius, style, -1.35, 1.15);
       addOverheadBell(0, 21.5, -9.5, 1.15);
 
       const eyeGrp = new THREE.Group();
@@ -1058,27 +1183,45 @@ export function buildArenaEnvironment(
       dynamicRoot.add(eyeGrp);
       trackingEye = eyeGrp;
     } else if (style === 'corridors') {
-      // 3. KORYTARZE SZEPTÓW: gothic slabs, iron spike pads, hanging chains & cages
+      // 3. KORYTARZE SZEPTÓW: sculpted crypt corridor walls WITH FULL ORIENTED-BOX COLLIDERS, sunken spike traps, cages
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI * 2;
         const wallDist = radius * 0.56;
         const wx = Math.cos(a) * wallDist;
         const wz = Math.sin(a) * wallDist;
+        const wy = groundHeightAt(wx, wz, radius, style);
+        const rotY = -a;
         const pillarWall = new THREE.Group();
-        pillarWall.position.set(wx, groundHeightAt(wx, wz, radius), wz);
-        pillarWall.rotation.y = -a;
+        pillarWall.position.set(wx, wy - 0.15, wz);
+        pillarWall.rotation.y = rotY;
         const slab = new THREE.Mesh(new THREE.BoxGeometry(1.5, 7.2, 4.6), stoneMat);
         slab.position.y = 3.6;
         slab.castShadow = true;
+        slab.receiveShadow = true;
         const archCap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.8, 5.2), bronzeMat);
         archCap.position.y = 7.2;
-        pillarWall.add(slab, archCap);
+        const niche = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.4, 8), ironMat);
+        niche.position.set(0.55, 3.0, 0);
+        pillarWall.add(slab, archCap, niche);
         dynamicRoot.add(pillarWall);
+
+        colliders.push({
+          kind: 'box',
+          x: wx,
+          z: wz,
+          r: 2.65,
+          halfW: 0.92,
+          halfD: 2.42,
+          rotY,
+          baseY: wy - 0.2,
+          height: 7.7,
+        });
 
         const tx = Math.cos(a + 0.35) * (radius * 0.72);
         const tz = Math.sin(a + 0.35) * (radius * 0.72);
+        const ty = groundHeightAt(tx, tz, radius, style);
         const trapPad = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 2.4), ironMat);
-        trapPad.position.set(tx, groundHeightAt(tx, tz, radius) + 0.04, tz);
+        trapPad.position.set(tx, ty + 0.04, tz);
         for (let sx = -0.6; sx <= 0.6; sx += 0.6) {
           for (let sz = -0.6; sz <= 0.6; sz += 0.6) {
             const spike = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.52, 4), bronzeMat);
@@ -1093,7 +1236,7 @@ export function buildArenaEnvironment(
       addHangingChain(-4, 11, -6, 5.5);
       addHangingChain(5, 11, 6, 5.5);
     } else if (style === 'port') {
-      // 4. PORT CIENIA (Innsmouth): black sea, rotting piers, wrecks & giant tentacles
+      // 4. PORT CIENIA (Innsmouth): black sea, tidal piers, colossal Leviathan ribcage, galleon wrecks & giant tentacles
       const sea = new THREE.Mesh(
         new THREE.CircleGeometry(150, 48),
         new THREE.MeshStandardMaterial({
@@ -1106,6 +1249,26 @@ export function buildArenaEnvironment(
       sea.rotation.x = -Math.PI / 2;
       sea.position.y = -3.8;
       dynamicRoot.add(sea);
+
+      // Colossal Leviathan Bone Ribcage arching above outer harbor
+      for (let rb = 0; rb < 6; rb++) {
+        const zOff = -16 + rb * 6.4;
+        for (const side of [-1, 1]) {
+          const ribCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(side * (radius * 0.68), -1.5, zOff),
+            new THREE.Vector3(side * (radius * 0.72), 6.2, zOff + 0.6),
+            new THREE.Vector3(side * (radius * 0.34), 12.6, zOff),
+            new THREE.Vector3(side * 2.2, 14.2, zOff - 0.5),
+          ]);
+          const ribMesh = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 14, 0.52, 8, false), boneMat);
+          ribMesh.castShadow = true;
+          dynamicRoot.add(ribMesh);
+        }
+        const rxL = -(radius * 0.68);
+        const rxR = radius * 0.68;
+        colliders.push({ kind: 'cylinder', x: rxL, z: zOff, r: 0.75, baseY: groundHeightAt(rxL, zOff, radius, style), height: 6.0 });
+        colliders.push({ kind: 'cylinder', x: rxR, z: zOff, r: 0.75, baseY: groundHeightAt(rxR, zOff, radius, style), height: 6.0 });
+      }
 
       for (let i = 0; i < 16; i++) {
         const a = (i / 16) * Math.PI * 2;
@@ -1157,18 +1320,21 @@ export function buildArenaEnvironment(
         giantTentacles.push(tPivot);
       }
     } else if (style === 'crypt') {
-      // 5. KRYPTA KOŚCI I WOSKU: dark stone sarcophagi, cold melted wax tapers & skulls (no glowing orange candles)
+      // 5. KRYPTA KOŚCI I WOSKU: dark stone sarcophagi WITH ORIENTED-BOX COLLIDERS, bone arches, cold melted wax tapers
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
         const dist = radius * 0.62;
         const sx = Math.cos(a) * dist;
         const sz = Math.sin(a) * dist;
+        const sy = groundHeightAt(sx, sz, radius, style);
+        const rotY = -a + Math.PI / 2;
         const sarc = new THREE.Group();
-        sarc.position.set(sx, groundHeightAt(sx, sz, radius), sz);
-        sarc.rotation.y = -a + Math.PI / 2;
+        sarc.position.set(sx, sy - 0.1, sz);
+        sarc.rotation.y = rotY;
         const tomb = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.35, 3.8), stoneMat);
         tomb.position.y = 0.68;
         tomb.castShadow = true;
+        tomb.receiveShadow = true;
         const lid = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.35, 4.0), bronzeMat);
         lid.position.y = 1.48;
         sarc.add(tomb, lid);
@@ -1185,6 +1351,18 @@ export function buildArenaEnvironment(
         skull.position.set(0, 1.9, -1.2);
         sarc.add(skull);
         dynamicRoot.add(sarc);
+
+        colliders.push({
+          kind: 'box',
+          x: sx,
+          z: sz,
+          r: 2.35,
+          halfW: 1.22,
+          halfD: 2.02,
+          rotY,
+          baseY: sy - 0.15,
+          height: 1.9,
+        });
       }
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * Math.PI * 2;
@@ -1192,10 +1370,11 @@ export function buildArenaEnvironment(
         col.position.set(Math.cos(a) * (radius + 4.8), 6, Math.sin(a) * (radius + 4.8));
         dynamicRoot.add(col);
       }
+      addStoneStatueMonument(0, 16, radius, style, 0, 1.15);
       addHangingChain(-6, 12, -5, 6);
       addHangingChain(6, 12, 5, 6);
     } else {
-      // 6. MIASTO PRADAWNYCH (Finał): non-Euclidean tilted monoliths, levitating stairs, eldritch astrolabe
+      // 6. MIASTO PRADAWNYCH (Finał): non-Euclidean tilted monoliths, buried obsidian colossus statues, levitating stairs, eldritch astrolabe
       for (let i = 0; i < 10; i++) {
         const a = (i / 10) * Math.PI * 2;
         const dist = radius + 6 + (i % 3) * 5;
@@ -1209,6 +1388,10 @@ export function buildArenaEnvironment(
         dynamicRoot.add(mon);
         floatingMonoliths.push(mon);
       }
+
+      // Colossal tilted obsidian statues rising from the fractures inside the outer ring
+      addStoneStatueMonument(-18, 12, radius, style, 0.9, 1.35);
+      addStoneStatueMonument(18, -12, radius, style, -2.1, 1.35);
 
       for (let s = 0; s < 18; s++) {
         const a = s * 0.42;

@@ -248,12 +248,12 @@ function WeaponPreview3D({
           </span>
         </div>
       )}
-      <div className="pointer-events-none absolute left-2 top-1.5 flex items-center gap-1.5 text-[10px] tracking-[0.12em] text-[#cbbca7]">
-        <RotateCw className="h-3 w-3 text-[#e07c2e]" />
+      <div className="pointer-events-none absolute left-2.5 top-2 flex items-center gap-1.5 text-xs tracking-[0.1em] text-[#d6c8b6]">
+        <RotateCw className="h-3.5 w-3.5 text-[#e8a452]" />
         <span>{lang === 'pl' ? 'OBRÓĆ MYSZĄ / PALCEM' : 'DRAG TO ROTATE'}</span>
       </div>
       <div
-        className="pointer-events-none absolute bottom-1.5 left-2 font-display text-[11px] font-bold tracking-wider"
+        className="pointer-events-none absolute bottom-2 left-2.5 font-display text-xs sm:text-sm font-bold tracking-wider"
         style={{ color: chColor }}
       >
         {COPY[lang].focusNames[mode]}
@@ -282,52 +282,63 @@ export function ArmoryModal({
   const click = () => onUiClick?.();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 p-3 safe-top safe-bottom safe-x">
-      <div className="flex max-h-[90dvh] w-[min(920px,96vw)] flex-col border border-[#c9964e]/60 bg-[#0e0a12] shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 p-3 safe-top safe-bottom safe-x sm:p-5">
+      <div className="gothic-panel relative flex max-h-[90dvh] w-[min(940px,96vw)] flex-col">
+        {/* Brass corner filigree */}
+        <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#f0c478]/85" />
+
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9964e]/30 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <Swords className="h-4 w-4 text-[#e3a858]" />
-            <h2 className="font-display text-lg font-bold tracking-[0.18em] text-[#f5ebd8]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#c9964e]/35 px-5 py-3.5 sm:px-6 sm:py-4">
+          <div className="flex items-center gap-3">
+            <Swords className="h-5 w-5 text-[#e8b464]" />
+            <h2 className="font-display text-xl font-bold tracking-[0.16em] text-[#f8eedb] sm:text-2xl">
               {t.armory}
             </h2>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
-            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2 py-0.5 text-[#d6c8b6]">
-              {t.armorySections.totalKills}: <strong className="text-[#f5ebd8]">{kills}</strong>
-            </span>
-            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2 py-0.5 text-[#d6c8b6]">
-              {t.armorySections.bossKills}: <strong className="text-[#6ef6ff]">{bosses}</strong>
-            </span>
-            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2 py-0.5 text-[#d6c8b6]">
-              {t.armorySections.highScore}:{' '}
-              <strong className="text-[#ffd268]">{save.bestScore.toLocaleString()}</strong>
-            </span>
+          <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm tabular-nums">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[#d6c8b6]">
+              <span>
+                {t.armorySections.totalKills}: <strong className="text-[#f8eedb]">{kills}</strong>
+              </span>
+              <span aria-hidden="true" className="text-[#6e5c4e]">·</span>
+              <span>
+                {t.armorySections.bossKills}: <strong className="text-[#6ef6ff]">{bosses}</strong>
+              </span>
+              <span aria-hidden="true" className="text-[#6e5c4e]">·</span>
+              <span>
+                {t.armorySections.highScore}:{' '}
+                <strong className="text-[#ffd268]">{save.bestScore.toLocaleString()}</strong>
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => {
                 click();
                 onClose();
               }}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#c9964e]/35 text-[#cbbca7] transition-colors hover:border-[#e3a858] hover:text-white"
+              aria-label={t.close}
+              className="gothic-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#dfd0bc] transition-colors hover:text-white"
             >
-              <X className="h-4 w-4" />
+              <X className="h-5 w-5" />
             </button>
           </div>
         </div>
 
         {/* Body */}
-        <div className="ember-scroll flex-1 space-y-4 overflow-y-auto px-4 py-3">
+        <div className="ember-scroll flex-1 space-y-5 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
           {/* Live 3D Weapon Turntable */}
-          <div className="grid gap-3 md:grid-cols-[1.25fr_1fr]">
+          <div className="grid gap-3.5 md:grid-cols-[1.25fr_1fr]">
             <WeaponPreview3D
               mode={previewMode}
               skin={armory.skin}
               chroma={armory.chroma}
               lang={lang}
             />
-            <div className="grid grid-cols-2 gap-1.5 content-start">
+            <div className="grid grid-cols-2 gap-2 content-start">
               {FOCUS_ORDER.map((m) => {
                 const active = previewMode === m;
                 return (
@@ -338,10 +349,10 @@ export function ArmoryModal({
                       click();
                       setPreviewMode(m);
                     }}
-                    className={`cursor-pointer border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                    className={`min-h-[42px] cursor-pointer border px-3 py-2 text-left text-xs sm:text-[13px] font-semibold transition-colors ${
                       active
-                        ? 'border-[#e07c2e] bg-[#2a1a12] text-[#ffe9be]'
-                        : 'border-[#c9964e]/22 bg-[#140f19] text-[#cbbca7] hover:border-[#c9964e]/55 hover:text-white'
+                        ? 'gothic-card-active text-[#fff3de]'
+                        : 'gothic-inset text-[#cbbca7] hover:border-[#e3a858]/60 hover:text-white'
                     }`}
                   >
                     {t.focusNames[m]}
@@ -353,10 +364,10 @@ export function ArmoryModal({
 
           {/* 1. Gauntlet Skins */}
           <section>
-            <div className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-[#c9964e]">
+            <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
               {t.armorySections.skins}
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
               {WEAPON_SKIN_ORDER.map((id: WeaponSkinId) => {
                 const skin = WEAPON_SKINS[id];
                 const unlocked = isSkinUnlocked(id, save);
@@ -371,31 +382,33 @@ export function ArmoryModal({
                       click();
                       onUpdateArmory({ skin: id });
                     }}
-                    className={`flex cursor-pointer flex-col items-start border p-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    className={`flex min-h-[44px] cursor-pointer flex-col items-start p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                       equipped
-                        ? 'border-[#f0b464] bg-[#281b12]'
+                        ? 'gothic-card-active'
                         : unlocked
-                          ? 'border-[#c9964e]/25 bg-[#15101b] hover:border-[#c9964e]/60'
-                          : 'border-[#c9964e]/15 bg-[#100c14]'
+                          ? 'gothic-card hover:border-[#e3a858]'
+                          : 'gothic-inset'
                     }`}
                   >
                     <div className="flex w-full items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <span
                           className="h-4 w-6 border border-white/25"
                           style={{
                             background: `linear-gradient(135deg, ${skin.swatch} 60%, ${skin.trimSwatch} 100%)`,
                           }}
                         />
-                        <span className="text-xs font-bold text-[#f3e5cd]">{copy.name}</span>
+                        <span className="text-xs sm:text-sm font-bold text-[#f8eedb]">
+                          {copy.name}
+                        </span>
                       </div>
                       {equipped ? (
-                        <Check className="h-3.5 w-3.5 text-[#ffd268]" />
+                        <Check className="h-4 w-4 text-[#ffd268]" />
                       ) : !unlocked ? (
-                        <Lock className="h-3.5 w-3.5 text-[#8a7a6e]" />
+                        <Lock className="h-4 w-4 text-[#8a7a6e]" />
                       ) : null}
                     </div>
-                    <div className="mt-1.5 text-[10px] leading-snug text-[#a99a8a]">
+                    <div className="mt-1.5 text-xs leading-snug text-[#bfb09e]">
                       {equipped ? t.equipped : copy.req}
                     </div>
                   </button>
@@ -407,10 +420,10 @@ export function ArmoryModal({
           {/* 2. Chromas & Projectile Sigils */}
           <div className="grid gap-4 lg:grid-cols-2">
             <section>
-              <div className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-[#c9964e]">
+              <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                 {t.armorySections.chromas}
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {WEAPON_CHROMA_ORDER.map((id: WeaponChromaId) => {
                   const meta = WEAPON_CHROMAS[id];
                   const unlocked = isChromaUnlocked(id, save);
@@ -425,27 +438,27 @@ export function ArmoryModal({
                         click();
                         onUpdateArmory({ chroma: id });
                       }}
-                      className={`flex cursor-pointer flex-col items-start border p-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`flex min-h-[44px] cursor-pointer flex-col items-start p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                         equipped
-                          ? 'border-[#f0b464] bg-[#281b12]'
-                          : 'border-[#c9964e]/25 bg-[#15101b] hover:border-[#c9964e]/60'
+                          ? 'gothic-card-active'
+                          : 'gothic-card hover:border-[#e3a858]'
                       }`}
                     >
                       <div className="flex w-full items-center justify-between">
                         <span
-                          className="h-3.5 w-3.5 rounded-full border border-white/30"
+                          className="h-4 w-4 rounded-full border border-white/30"
                           style={{ backgroundColor: meta.swatch }}
                         />
                         {equipped ? (
-                          <Check className="h-3 w-3 text-[#ffd268]" />
+                          <Check className="h-3.5 w-3.5 text-[#ffd268]" />
                         ) : !unlocked ? (
-                          <Lock className="h-3 w-3 text-[#8a7a6e]" />
+                          <Lock className="h-3.5 w-3.5 text-[#8a7a6e]" />
                         ) : null}
                       </div>
-                      <span className="mt-1.5 text-[11px] font-bold text-[#f3e5cd]">
+                      <span className="mt-2 text-xs sm:text-[13px] font-bold text-[#f8eedb]">
                         {copy.name}
                       </span>
-                      <span className="mt-0.5 text-[10px] leading-snug text-[#a99a8a]">
+                      <span className="mt-0.5 text-xs leading-snug text-[#bfb09e]">
                         {copy.req}
                       </span>
                     </button>
@@ -455,10 +468,10 @@ export function ArmoryModal({
             </section>
 
             <section>
-              <div className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-[#c9964e]">
+              <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                 {t.armorySections.sigils}
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 {PROJECTILE_SIGIL_ORDER.map((id: ProjectileSigilId) => {
                   const unlocked = isSigilUnlocked(id, save);
                   const equipped = armory.sigil === id;
@@ -472,22 +485,24 @@ export function ArmoryModal({
                         click();
                         onUpdateArmory({ sigil: id });
                       }}
-                      className={`flex cursor-pointer flex-col items-start border p-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
+                      className={`flex min-h-[44px] cursor-pointer flex-col items-start p-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
                         equipped
-                          ? 'border-[#f0b464] bg-[#281b12]'
-                          : 'border-[#c9964e]/25 bg-[#15101b] hover:border-[#c9964e]/60'
+                          ? 'gothic-card-active'
+                          : 'gothic-card hover:border-[#e3a858]'
                       }`}
                     >
                       <div className="flex w-full items-center justify-between">
                         <SigilGlyph id={id} color={activeChromaColor} />
                         {equipped ? (
-                          <Check className="h-3.5 w-3.5 text-[#ffd268]" />
+                          <Check className="h-4 w-4 text-[#ffd268]" />
                         ) : !unlocked ? (
-                          <Lock className="h-3.5 w-3.5 text-[#8a7a6e]" />
+                          <Lock className="h-4 w-4 text-[#8a7a6e]" />
                         ) : null}
                       </div>
-                      <span className="mt-1.5 text-xs font-bold text-[#f3e5cd]">{copy.name}</span>
-                      <span className="mt-0.5 text-[10px] leading-snug text-[#a99a8a]">
+                      <span className="mt-2 text-xs sm:text-sm font-bold text-[#f8eedb]">
+                        {copy.name}
+                      </span>
+                      <span className="mt-0.5 text-xs leading-snug text-[#bfb09e]">
                         {copy.req}
                       </span>
                     </button>
@@ -499,11 +514,11 @@ export function ArmoryModal({
 
           {/* 3. Per-Weapon Tuning Loadout */}
           <section>
-            <div className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.18em] text-[#c9964e]">
-              <Sparkles className="h-3.5 w-3.5" />
+            <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
+              <Sparkles className="h-4 w-4" />
               {t.armorySections.tuning}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {FOCUS_ORDER.map((mode) => {
                 const meta = FOCUS_META[mode];
                 const selected = armory.mods[mode] ?? 'a';
@@ -513,15 +528,11 @@ export function ArmoryModal({
                   <div
                     key={mode}
                     onClick={() => setPreviewMode(mode)}
-                    className="grid gap-2 border border-[#c9964e]/22 bg-[#140f19] p-2.5 sm:grid-cols-[170px_1fr_1fr]"
+                    className="gothic-card grid gap-2.5 p-3 sm:grid-cols-[180px_1fr_1fr]"
                   >
                     <div className="flex items-center gap-2">
                       <span
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: meta.hex }}
-                      />
-                      <span
-                        className="font-display text-xs font-bold tracking-wider"
+                        className="font-display text-xs sm:text-sm font-bold tracking-wider"
                         style={{ color: meta.hex }}
                       >
                         {t.focusNames[mode]}
@@ -540,17 +551,17 @@ export function ArmoryModal({
                             setPreviewMode(mode);
                             onUpdateWeaponMod(mode, choice);
                           }}
-                          className={`flex cursor-pointer flex-col items-start border px-3 py-1.5 text-left transition-colors ${
+                          className={`flex min-h-[44px] cursor-pointer flex-col items-start border px-3.5 py-2 text-left transition-colors ${
                             active
-                              ? 'border-[#e3a858] bg-[#261a14] text-[#f5e7ce]'
-                              : 'border-[#c9964e]/18 bg-[#100c15] text-[#a99a8a] hover:text-white'
+                              ? 'gothic-card-active text-[#fff3de]'
+                              : 'gothic-inset text-[#bfb09e] hover:border-[#e3a858]/60 hover:text-white'
                           }`}
                         >
-                          <div className="flex w-full items-center justify-between text-[11px] font-bold">
+                          <div className="flex w-full items-center justify-between text-xs sm:text-[13px] font-bold">
                             <span>{info.name}</span>
-                            {active && <Check className="h-3 w-3 text-[#ffd268]" />}
+                            {active && <Check className="h-3.5 w-3.5 text-[#ffd268]" />}
                           </div>
-                          <span className="mt-0.5 text-[10px] leading-snug text-[#b9ab9a]">
+                          <span className="mt-1 text-xs leading-snug text-[#d6c7b4]">
                             {info.desc}
                           </span>
                         </button>

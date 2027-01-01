@@ -104,37 +104,37 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/88 p-2 safe-top safe-bottom safe-x sm:p-5">
-      <div className="relative flex max-h-[92dvh] w-[min(1040px,96vw)] flex-col overflow-hidden border border-[#c9964e]/65 bg-[#0d080c] p-3 shadow-[0_24px_80px_rgba(0,0,0,0.95)] sm:p-5">
+      <div className="gothic-panel relative flex max-h-[92dvh] w-[min(1040px,96vw)] flex-col overflow-hidden p-4 sm:p-6">
         {/* Corner brass filigree ticks */}
-        <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#e8bc74]/80" />
-        <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#e8bc74]/80" />
-        <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#e8bc74]/80" />
-        <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#e8bc74]/80" />
+        <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3 w-3 border-b border-l border-[#f0c478]/85" />
+        <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3 w-3 border-b border-r border-[#f0c478]/85" />
 
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[#c9964e]/35 pb-2.5">
+        <div className="flex items-start justify-between gap-3 border-b border-[#c9964e]/35 pb-3">
           <div>
-            <div className="text-[10px] font-semibold tracking-[0.28em] text-[#d98b3a]">
+            <div className="text-xs font-semibold tracking-[0.22em] text-[#e69844]">
               {t.portalReady}
             </div>
-            <h2 className="font-display mt-0.5 text-lg font-bold tracking-[0.16em] text-[#f5e7cf] sm:text-2xl">
+            <h2 className="font-display mt-0.5 text-xl font-bold tracking-[0.16em] text-[#f8eedb] sm:text-2xl">
               {t.circleMapTitle}
             </h2>
-            <p className="mt-0.5 text-xs text-[#c2b19d]">{t.circleMapSub}</p>
+            <p className="mt-1 text-xs sm:text-sm text-[#cbbca8]">{t.circleMapSub}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.close}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center border border-[#c9964e]/45 bg-[#171015] text-[#dccab1] transition-colors hover:border-[#f0b464] hover:text-white"
+            className="gothic-btn flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center text-[#dfd0bc] transition-colors hover:text-white"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Parchment Atlas Viewport */}
         <div
-          className="relative mt-3 h-[330px] w-full overflow-hidden border border-[#a97d42]/55 bg-[#140e0d] sm:h-[420px]"
+          className="gothic-inset relative mt-3.5 h-[330px] w-full overflow-hidden sm:h-[420px]"
           style={{
             backgroundImage:
               'radial-gradient(circle at 55% 45%, #241914 0%, #120c0c 68%, #090608 100%)',
@@ -157,7 +157,7 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
           />
 
           {/* Stage numeral markers along top edge */}
-          <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-between px-[7%] text-[9px] font-bold tracking-[0.22em] text-[#e3c79b]/70">
+          <div className="pointer-events-none absolute inset-x-0 top-2 flex justify-between px-[7%] text-[10px] sm:text-xs font-bold tracking-[0.18em] text-[#ebd2a8]/80">
             {['I', 'II', 'III', 'IV', 'V', 'VI'].map((r) => (
               <span key={r} className="font-display">
                 {lang === 'pl' ? `KRĄG ${r}` : `CIRCLE ${r}`}
@@ -248,19 +248,19 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
                   <NodeIcon type={node.nodeType} />
                 </button>
                 <div
-                  className="pointer-events-none mt-1.5 max-w-[96px] rounded-xs border px-1.5 py-0.5 text-center sm:max-w-[118px]"
+                  className="pointer-events-none mt-1.5 max-w-[104px] border px-2 py-1 text-center sm:max-w-[128px]"
                   style={{
-                    borderColor: clickable ? `${color}88` : 'rgba(198,158,98,0.28)',
-                    backgroundColor: 'rgba(10,7,9,0.88)',
+                    borderColor: clickable ? `${color}88` : 'rgba(198,158,98,0.34)',
+                    backgroundColor: 'rgba(10,7,9,0.92)',
                   }}
                 >
-                  <div className="font-display text-[9px] leading-tight font-bold text-[#f7ebd4] sm:text-[10px]">
+                  <div className="font-display text-[10px] leading-tight font-bold text-[#f8eedb] sm:text-xs">
                     {t.arenas[node.location].label}
                   </div>
                   <div
-                    className="mt-0.5 text-[7.5px] leading-none tracking-[0.08em] uppercase sm:text-[8px]"
+                    className="mt-0.5 text-[9px] leading-none tracking-[0.06em] uppercase sm:text-[10px]"
                     style={{
-                      color: node.cleared ? '#5ecab2' : clickable ? color : '#b8a590',
+                      color: node.cleared ? '#67dabf' : clickable ? color : '#c2b09a',
                     }}
                   >
                     {node.cleared
@@ -280,17 +280,17 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
         </div>
 
         {/* Clean unboxed legend & footer */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#cbb8a0]">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+        <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#d4c3ac]">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
             <span>
               {lang === 'pl' ? 'Lokacja:' : 'Location:'}{' '}
-              <strong className="text-[#f7ebd4]">{t.arenas[hud.locationId].label}</strong>
+              <strong className="text-[#f8eedb]">{t.arenas[hud.locationId].label}</strong>
             </span>
             <span className="text-[#7c6a58]">·</span>
             {legendItems.map((it) => (
-              <span key={it.type} className="inline-flex items-center gap-1">
+              <span key={it.type} className="inline-flex items-center gap-1.5">
                 <span
-                  className="inline-block h-2 w-2 rounded-full"
+                  className="inline-block h-2.5 w-2.5 rounded-full"
                   style={{ backgroundColor: NODE_COLORS[it.type] }}
                 />
                 <span>{it.label}</span>
@@ -300,7 +300,7 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer border border-[#c9964e]/55 bg-[#1b1214] px-5 py-1.5 text-xs font-semibold tracking-[0.14em] text-[#f2dfc4] transition-colors hover:border-[#f0b464] hover:text-white"
+            className="gothic-btn min-h-[42px] cursor-pointer px-5 py-2 text-xs sm:text-sm font-semibold tracking-[0.14em] text-[#f5e5cc] transition-colors hover:text-white"
           >
             {t.close}
           </button>

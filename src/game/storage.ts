@@ -178,6 +178,10 @@ export function loadSaveData(): SaveData {
         ...base.settings,
         ...(parsed.settings ?? {}),
         arenaStyle: normalizeArenaStyle(parsed.settings?.arenaStyle),
+        autoDpr:
+          typeof parsed.settings?.autoDpr === 'boolean'
+            ? parsed.settings.autoDpr
+            : base.settings.autoDpr,
         controlMode:
           parsed.settings?.controlMode === 'pc' ||
           parsed.settings?.controlMode === 'touch' ||
