@@ -28,6 +28,8 @@ root["asset_id"] = "centipede_ossuarium"
 root["art_direction"] = "Hand Painted Dark Fantasy Horror"
 root["forward"] = "-Z"
 root["ground_height"] = 0.0
+# Source meshes use Y-up coordinates; rotate the root so Blender uses Z-up.
+root.rotation_euler.x = math.pi / 2
 
 def link_obj(o, name, material):
     o.name = name
@@ -94,13 +96,13 @@ uv("WEAKPOINT_EYE",(0,.88,-.70),(.28,.25,.17),eye)
 uv("Weakpoint_Pupil",(0,.89,-.845),(.055,.13,.032),black)
 
 # Twenty separate, named, articulated shell sections
-COUNT=20
+COUNT=9
 for i in range(COUNT):
-    t=i/(COUNT-1); z=-.78-i*.43; x=.12*sin(i*.46)*(.45+t); y=.53-.08*sin(i*.55); taper=1-.30*t
-    uv("Segment_%02d_FleshCore"%i,(x,y,z),(.43*taper,.37*taper,.38),flesh)
-    shell=uv("Segment_%02d_DorsalShell"%i,(x,y+.19,z-.045),(.47*taper,.31*taper,.32),chitin,True)
+    t=i/(COUNT-1); z=-.78-i*.68; x=.12*sin(i*.46)*(.45+t); y=.44-.03*sin(i*.55); taper=1-.30*t
+    uv("Segment_%02d_FleshCore"%i,(x,y,z),(.44*taper,.32*taper,.42),flesh)
+    shell=uv("Segment_%02d_DorsalShell"%i,(x,y+.19,z-.045),(.52*taper,.41*taper,.50),chitin,True)
     shell.rotation_euler[1]=.04*sin(i*.8)
-    uv("Segment_%02d_Ridge"%i,(x,y+.43*taper,z-.06),(.12*taper,.10*taper,.29),bone,True)
+    uv("Segment_%02d_Ridge"%i,(x,y+.47*taper,z-.06),(.12*taper,.10*taper,.29),bone,True)
     torus("Segment_%02d_ArmourSeam"%i,(x,y,z+.17),.32*taper,.035,bronze)
     for s in (-1,1):
         uv("Segment_%02d_Flank_%s"%(i,s),(x+s*.31*taper,y+.02,z),(.18*taper,.20*taper,.27),bronze,True)
@@ -112,8 +114,8 @@ for i in range(COUNT):
         end=(ankle[0]+s*.07,.055,ankle[2]-.18)
         cone("Segment_%02d_Claw_%s"%(i,s),ankle,end,.042*taper,.002,bone,7)
     if i%2==0:
-        cone("Segment_%02d_DorsalSpine"%i,(x,y+.46*taper,z),(x+.03*sin(i),y+.78*taper,z-.11),.11*taper,.005,bone,8)
-tail=-.78-COUNT*.43
+        cone("Segment_%02d_DorsalSpine"%i,(x,y+.48*taper,z),(x+.03*sin(i),y+.82*taper,z-.11),.11*taper,.005,bone,8)
+tail=-.78-COUNT*.68
 for s in (-1,1):
     tube("Tail_Pincer_%s"%s,[(0,.45,tail),(s*.22,.34,tail-.28),(s*.36,.15,tail-.48)],.09,bone)
     cone("Tail_PincerTip_%s"%s,(s*.36,.15,tail-.48),(s*.19,.06,tail-.70),.07,.001,bone)
@@ -121,28 +123,48 @@ uv("Tail_Terminal_Abdomen",(0,.34,tail-.18),(.28,.24,.44),chitin)
 
 # Runtime anchors: preserve all dynamic segment regions as separate named points
 for i in range(COUNT):
-    z=-.78-i*.43; x=.12*sin(i*.46)*(.45+i/(COUNT-1)*.55)
+    z=-.78-i*.68; x=.12*sin(i*.46)*(.45+i/(COUNT-1)*.55)
     m=bpy.data.objects.new("RUNTIME_SEGMENT_ANCHOR_%02d"%i,None); collection.objects.link(m); m.parent=root
-    m.location=(x,.53,z); m.empty_display_type="SPHERE"; m.empty_display_size=.06; m.hide_render=True
+    m.location=(x,.44,z); m.empty_display_type="SPHERE"; m.empty_display_size=.06; m.hide_render=True
     m["segment_index"]=i; m["hit_region"]="shell"
 
 # Non-exported studio floor and lights
 floor_mat=material("STUDIO_Charcoal",(.008,.006,.012),(.035,.025,.04),.9)
-bpy.ops.mesh.primitive_plane_add(size=40,location=(0,-.04,-4.65))
+bpy.ops.mesh.primitive_plane_add(size=40,location=(0,0,0))
 floor=bpy.context.object; floor.name="STUDIO_FLOOR"; floor.data.materials.append(floor_mat)
 
-bpy.ops.object.camera_add(location=(7.8,8.5,4.0))
+bpy.ops.object.camera_add(location=(7.8,-1.8,4.0))
 cam=bpy.context.object; direction=Vector((0,0,-4.4))-cam.location; cam.rotation_euler=direction.to_track_quat("-Z","Y").to_euler()
 cam.data.type="ORTHO"; cam.data.ortho_scale=15.8; scene.camera=cam
 
 def area(name,loc,energy,color,size):
     bpy.ops.object.light_add(type="AREA",location=loc); l=bpy.context.object; l.name=name; l.data.energy=energy; l.data.color=color; l.data.shape="DISK"; l.data.size=size
-    l.rotation_euler=(Vector((0,0,-4.4))-l.location).to_track_quat("-Z","Y").to_euler()
-area("Key_Warm_Bone",(3,7.5,1.5),1700,(1,.72,.48),7)
-area("Rim_Cold_Teal",(-5,4,-5),2100,(.22,.58,.62),6)
-area("Fill_Crimson",(1,3,-10),900,(.62,.1,.12),5)
+    l.rotation_euler=(Vector((0,3.3,.55))-l.location).to_track_quat("-Z","Y").to_euler()
+area("Key_Warm_Bone",(3,-1.0,6.0),1700,(1,.72,.48),7)
+area("Rim_Cold_Teal",(-5,6,3),2100,(.22,.58,.62),6)
+area("Fill_Crimson",(1,8,2),900,(.62,.1,.12),5)
 scene.view_settings.view_transform="AgX"
 scene.render.filepath=str(PREVIEW_DIR / "centipede_ossuarium_preview.png")
+
+# Consolidate each articulated section into one multi-material mesh.
+# This preserves its pivot while reducing the number of draw calls dramatically.
+for i in range(COUNT):
+    prefix = "Segment_%02d_" % i
+    pieces = [o for o in collection.objects if o.type == "MESH" and o.name.startswith(prefix)]
+    anchor = bpy.data.objects.get("RUNTIME_SEGMENT_ANCHOR_%02d" % i)
+    if pieces and anchor:
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in pieces: obj.select_set(True)
+        bpy.context.view_layer.objects.active = pieces[0]
+        bpy.ops.object.join()
+        combined = bpy.context.view_layer.objects.active
+        combined.name = "SEGMENT_%02d_RUNTIME_MESH" % i
+        bpy.context.scene.cursor.location = anchor.matrix_world.translation
+        bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
+        world_matrix = combined.matrix_world.copy()
+        combined.parent = anchor
+        combined.matrix_parent_inverse = anchor.matrix_world.inverted()
+        combined.matrix_world = world_matrix
 
 # Export only the modular game model. Studio elements remain in .blend only.
 bpy.ops.object.select_all(action="DESELECT")
