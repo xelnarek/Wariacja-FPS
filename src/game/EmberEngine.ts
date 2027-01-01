@@ -7193,9 +7193,12 @@ export class EmberEngine {
   }
 
   private enemyBloodColor(kind: EnemyKind): number {
-    if (kind === 'squid' || kind === 'prophet') return 0x2e8f7b;
+    if (kind === 'squid' || kind === 'prophet' || kind === 'wraith') return 0x2e8f7b;
     if (kind === 'rlyeh' || kind === 'oracleboss') return 0x5c2e82;
     if (kind === 'mimic') return 0xcc1b24;
+    if (kind === 'arachnid') return 0x59a84b;
+    if (kind === 'centipede') return 0x9b6940;
+    if (kind === 'paladin' || kind === 'gargoyle') return 0x837d73;
     return 0x8a0f18;
   }
 
@@ -7381,6 +7384,33 @@ export class EmberEngine {
         this.spawnFireWisps(pos, 0xff6e24, 3, 0.72);
         this.spawnSmokeBurst(pos, bloodColor, 3, 1.1);
         this.pulseImpactLight(pos, 0xff6222, 5.8, 20, 20);
+      }
+
+      // Distinct death signatures reinforce what the player just killed.
+      // All emitters still pass through the engine's shared FX budgets.
+      if (!info.isBoss) {
+        if (e.kind === 'ripper' || e.kind === 'brute') {
+          this.spawnSparks(pos, 0xd7b08d, 20, 1.35, hitDir);
+          this.spawnShockwave(pos, 0xa92b31, 3.8, 0.3);
+        } else if (e.kind === 'arachnid' || e.kind === 'squid' || e.kind === 'rlyeh' || e.kind === 'centipede') {
+          const ichor = e.kind === 'rlyeh' ? 0x8d55bd : e.kind === 'centipede' ? 0xc57932 : 0x55c98d;
+          this.spawnFireWisps(pos, ichor, 6, 0.82);
+          this.spawnShockwave(pos, ichor, 2.6, 0.24);
+        } else if (e.kind === 'wraith') {
+          this.spawnFireWisps(pos, 0x56d8bd, 8, 0.92);
+          this.spawnSmokeBurst(pos, 0x172b32, 4, 1.25);
+          this.spawnShockwave(pos, 0x2e8f7b, 3.2, 0.3);
+        } else if (e.kind === 'paladin' || e.kind === 'gargoyle') {
+          this.spawnSparks(pos, 0xb5a98e, 20, 1.15, hitDir);
+          this.spawnSmokeBurst(pos, 0x4d4b50, 4, 1.1);
+          this.spawnShockwave(pos, 0x9c8562, 3.1, 0.28);
+        } else if (e.kind === 'mimic') {
+          this.spawnSparks(pos, 0xb77a36, 18, 1.1, hitDir);
+          this.spawnSmokeBurst(pos, 0x43332a, 4, 0.9);
+        } else if (e.kind === 'flagellant') {
+          this.spawnFireWisps(pos, 0xff6e24, 5, 0.82);
+          this.spawnShockwave(pos, 0xff5a1f, 2.8, 0.25);
+        }
       }
 
       if (isCrit) {
