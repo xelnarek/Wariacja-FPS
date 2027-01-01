@@ -1,3 +1,4 @@
+import {makeSpellCore} from './weaponSculpt';
 import { WEAPON_FEEDBACK } from './weaponFeedback';
 import { canUpgrade, giftOffers, EXHAUSTED_GIFT_OBOLS } from './gifts';
 import { TALENTS } from './heroTalents';
@@ -6,7 +7,7 @@ import { followHead, hitsSpine, type Spine } from './centipede';
 import { PortalGate } from './gate';
 import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
 import { releaseTree } from './sceneResources';
-import { shotEffects, EVOLUTION } from './combat';
+import { shotEffects, EVOLUTION, relicEvolution, secondaryRecipe } from './combat';
 import { cardinalAttack, chooseThreat, isShooter, pactToll, pressure } from './director';
 import { FireBuffer, movementAxes, resolveKey } from './input';
 import { FrameTimes, SimulationClock } from './simulation';
@@ -349,6 +350,7 @@ export class EmberEngine {
   private rendererFailed = false;
   private environmentTarget: THREE.RenderTarget | null = null;
   private forceWebGL: boolean;
+  private postPass: 'idle'|'active'|'direct'|'fallback' = 'idle';
   private backendLabel: DebugTelemetry['backend'] = 'WebGL2';
   private showDebug = false;
   private bloomStrength = 0.34;
@@ -399,6 +401,7 @@ export class EmberEngine {
   private weatherMat: THREE.PointsMaterial;
 
   // Shared geometries
+  private spellCores = new Map<FocusMode, THREE.BufferGeometry>();
   private projGeo: THREE.OctahedronGeometry;
   private spireGeo: THREE.ConeGeometry;
   private orbGeo: THREE.IcosahedronGeometry;
@@ -859,6 +862,7 @@ export class EmberEngine {
     }
 
     // Shared geometries
+    for(const mode of FOCUS_ORDER) this.spellCores.set(mode,makeSpellCore(WEAPON_FEEDBACK[mode].mark));
     this.projGeo = new THREE.OctahedronGeometry(0.24, 0);
     this.spireGeo = new THREE.ConeGeometry(0.16, 0.84, 6);
     this.spireGeo.rotateX(Math.PI / 2);
@@ -2071,15 +2075,17 @@ export class EmberEngine {
     if (this.phase !== 'playing') return;
     if (this.mode2Cooldown > 0) return;
     const mode = this.focusMode;
-    if (mode !== 'stormorb' && (this.reloadingTimer > 0 || !this.ammoMap[mode])) {
-      this.reloadWeapon();
+    const relic = relicEvolution(mode,this.level,this.amulets);
+    const recipe = secondaryRecipe(mode,!!relic,this.ammoMap[mode],this.sanity);
+    if (!recipe.ready || (mode !== 'stormorb' && this.reloadingTimer > 0)) {
+      if(mode !== 'stormorb') this.reloadWeapon();
       return;
     }
     const meta = FOCUS_META[mode];
     const evolved = this.isWeaponEvolved();
     const dropBonus = this.activeWeaponDrop && this.activeWeaponDrop.weapon === mode ? this.activeWeaponDrop.dmgMult : 1.0;
     const cogBoost = this.amulets.includes('clockworkCog') ? 0.82 : 1.0;
-    this.mode2Cooldown = meta.mode2Cooldown * cogBoost;
+    this.mode2Cooldown = meta.mode2Cooldown * cogBoost * recipe.cooldownScale;
 
     const baseDir = this.aimDirection();
     const origin = this.eyePosition().addScaledVector(baseDir, 0.74);
@@ -2087,7 +2093,7 @@ export class EmberEngine {
     const muzzleWorld = _vecC;
     this.gauntlet.syncMuzzle(this.focusMode,this.shotParity);
     this.gauntlet.flare.getWorldPosition(muzzleWorld);
-    const dmg = meta.damage * this.bonusDmgMult * dropBonus * (evolved ? 1.28 : 1.0);
+    const dmg = meta.damage * this.bonusDmgMult * dropBonus * (relic ? relic.damageScale : evolved ? 1.28 : 1.0);
     const color = this.getActiveWeaponColor();
 
     this.recoil = Math.min(0.36, this.recoil + 0.28);
@@ -2104,41 +2110,42 @@ export class EmberEngine {
     this.pulseImpactLight(muzzleWorld,color,feedback.impact,12,34);
 
     if (mode === 'daggers') {
-      const shots = this.ammoMap.daggers;
+      const shots = recipe.ammoCost;
       this.ammoMap.daggers = 0;
       for (let i = 0; i < shots; i++) {
         const dir = baseDir.clone();
         _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-        dir.addScaledVector(_right, (shots === 1 ? 0 : (i / (shots - 1) - 0.5) * 0.16));
+        dir.addScaledVector(_right, (shots === 1 ? 0 : (i / (shots - 1) - 0.5) * (relic ? .055 : .16)));
         dir.y += (this.rng.next() - 0.5) * 0.04;
         dir.normalize();
-        this.spawnProjectile(origin, dir, 43, dmg * 0.85, true, false, 0.26, 0, 2, 0xf2e4c9, 1.45, false, 'daggers', 1.8);
+        this.spawnProjectile(origin, dir, 43, dmg * 0.85, true, false, 0.26, 0, relic ? 4 : 2, 0xf2e4c9, 1.45, false, 'daggers', 1.8);
       }
       this.reloadWeapon();
     } else if (mode === 'lance') {
       this.ammoMap.lance = Math.max(0, this.ammoMap.lance - 2);
-      for (let i = 0; i < 12; i++) {
+      for (let i = 0; i < (relic ? 7 : 12); i++) {
         const dir = baseDir.clone();
         _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
-        dir.addScaledVector(_right, (this.rng.next() - 0.5) * 0.36);
-        dir.y += (this.rng.next() - 0.5) * 0.2;
+        dir.addScaledVector(_right, (this.rng.next() - 0.5) * (relic ? .11 : .36));
+        dir.y += (this.rng.next() - 0.5) * (relic ? .065 : .2);
         dir.normalize();
-        this.spawnProjectile(origin, dir, 33, dmg * 1.15, true, false, 0.28, 0, 3, 0xcc1b24, 1.25, true, 'lance', 3.4);
+        this.spawnProjectile(origin, dir, relic ? 47 : 33, dmg * 1.15, true, false, 0.28, 0, relic ? 5 : 3, 0xcc1b24, 1.25, true, 'lance', 3.4);
       }
       if (this.ammoMap.lance <= 0) this.reloadWeapon();
     } else if (mode === 'scythe') {
       this.ammoMap.scythe = Math.max(0, this.ammoMap.scythe - 1);
-      this.spawnProjectile(origin, baseDir, 40, dmg * 1.9, true, false, 0.38, 4.4, 2, 0xe6a14a, 1.45, true, 'scythe', 2.8);
+      this.spawnProjectile(origin, baseDir, 40, dmg * 1.9, true, false, 0.38, relic ? 6.4 : 4.4, relic ? 1 : 2, 0xe6a14a, 1.45, true, 'scythe', 2.8);
       if (this.ammoMap.scythe <= 0) this.reloadWeapon();
     } else if (mode === 'emberstar') {
       this.ammoMap.emberstar = Math.max(0, this.ammoMap.emberstar - 6);
       this.flameLightTimer = Math.max(this.flameLightTimer, 3.2);
-      this.spawnProjectile(origin, baseDir, 20, dmg * 5.2, true, false, 0.58, 5.4, 1, 0xff7d30, 1.25, false, 'emberstar', 2.6);
+      const angles = relic ? [-.16,0,.16] : [0];
+      for(const angle of angles) this.spawnProjectile(origin,baseDir.clone().applyAxisAngle(_up,angle),20,dmg*5.2/angles.length,true,false,relic ? .38 : .58,relic?3.5:5.4,1,0xff7d30,1.25,false,'emberstar',2.6);
       if (this.ammoMap.emberstar <= 0) this.reloadWeapon();
     } else if (mode === 'halberd') {
       // Halabarda Mode 2: 360-degree crimson whirlwind cleave + heavy stagger
       this.ammoMap.halberd = Math.max(0, this.ammoMap.halberd - 2);
-      const cleaveR = 8.2;
+      const cleaveR = relic ? 10 : 8.2;
       this.spawnShockwave(this.playerPos, 0xe0323a, cleaveR, 0.48);
       for (let k = this.enemies.length - 1; k >= 0; k--) {
         const foe = this.enemies[k];
@@ -2147,23 +2154,23 @@ export class EmberEngine {
           foe.bleedTimer = Math.max(foe.bleedTimer, 4.5);
           foe.bleedDps = Math.max(foe.bleedDps, 2.2 * this.bonusDmgMult);
           const push = foe.pos.clone().sub(this.playerPos).setY(0).normalize();
-          this.damageEnemy(k, dmg * 1.4, true, false, false, foe.pos, push, 4.2);
+          this.damageEnemy(k, dmg * 1.4, true, false, false, foe.pos, push, relic ? 6.1 : 4.2);
         }
       }
       if (this.ammoMap.halberd <= 0) this.reloadWeapon();
     } else if (mode === 'mercurypistol') {
       // Dwa Pistolety Mode 2: 8-bolt sweeping quicksilver cross-barrage
-      const salvo = Math.min(8, this.ammoMap.mercurypistol);
+      const salvo = recipe.ammoCost;
       this.ammoMap.mercurypistol = Math.max(0, this.ammoMap.mercurypistol - salvo);
       _right.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
       for (let i = 0; i < salvo; i++) {
         const dir = baseDir.clone();
         const frac = salvo === 1 ? 0 : (i / (salvo - 1)) - 0.5;
-        dir.addScaledVector(_right, frac * 0.24);
+        dir.addScaledVector(_right, frac * (relic ? .11 : .24) + (relic ? (i%2===0 ? .045 : -.045) : 0));
         dir.y += (this.rng.next() - 0.5) * 0.05;
         dir.normalize();
         const sideOrigin = origin.clone().addScaledVector(_right, i % 2 === 0 ? -0.24 : 0.24);
-        this.spawnProjectile(sideOrigin, dir, 38, dmg * 1.05, true, false, 0.24, 0, 2, 0x88dcf2, 1.35, true, 'mercurypistol', 1.2);
+        this.spawnProjectile(sideOrigin, dir, 38, dmg * 1.05, true, false, 0.24, 0, relic ? 3 : 2, 0x88dcf2, 1.35, true, 'mercurypistol', 1.2);
       }
       if (this.ammoMap.mercurypistol <= 0) this.reloadWeapon();
     } else if (mode === 'plaguebell') {
@@ -2171,10 +2178,11 @@ export class EmberEngine {
       this.ammoMap.plaguebell = Math.max(0, this.ammoMap.plaguebell - 2);
       this.bellPulse = 1;
       this.audio.playBell(0.36, 130.8);
-      this.spawnShockwave(this.playerPos, 0x56d184, 13.5, 0.58);
+      const cleanseRadius = relic ? 17 : 13.5;
+      this.spawnShockwave(this.playerPos, 0x56d184, cleanseRadius, 0.58);
       for (let pIdx = this.projectiles.length - 1; pIdx >= 0; pIdx--) {
         const pr = this.projectiles[pIdx];
-        if (!pr.fromPlayer && pr.pos.distanceTo(this.playerPos) <= 13.5) {
+        if (!pr.fromPlayer && pr.pos.distanceTo(this.playerPos) <= cleanseRadius) {
           this.activateTalent('maiden');
           this.spawnSparks(pr.pos, 0x56d184, 6);
           this.removeProjectile(pIdx);
@@ -2193,7 +2201,7 @@ export class EmberEngine {
       if (this.ammoMap.plaguebell <= 0) this.reloadWeapon();
     } else {
       // Abyss Tome Mode 2: Mini Black Hole Vortex (costs Sanity!)
-      this.sanity = Math.max(0, this.sanity - 12);
+      this.sanity -= recipe.sanityCost;
       const targetPos = this.eyePosition().addScaledVector(baseDir, 11);
       targetPos.y = Math.max(1.4, Math.min(4.2, targetPos.y));
       const { group, core, ring } = buildBlackHoleMesh();
@@ -2205,11 +2213,12 @@ export class EmberEngine {
         ring,
         pos: targetPos,
         life: 0,
-        maxLife: 3.4,
+        maxLife: relic ? 4.2 : 3.4,
+        pullRadius: relic ? 12.5 : 9.5 * (this.amulets.includes('voidHeart') ? 1.25 : 1),
         tickTimer: 0.25,
         damage: dmg * 1.45,
       });
-      this.spawnShockwave(targetPos, 0x35c9a8, 5.5, 0.48);
+      this.spawnShockwave(targetPos, 0x35c9a8, relic ? 8.5 : 5.5, 0.48);
     }
     this.addStyle(18, 'mode2');
     this.emitHud();
@@ -3992,7 +4001,9 @@ export class EmberEngine {
       }
       try {
         this.postProcessing.render();
+        this.postPass='active';
       } catch (err) {
+        this.postPass='fallback';
         console.warn('[EmberEngine] postProcessing failed, falling back to direct render:', err);
         this.postProcessing = null;
         this.bloomNode = null;
@@ -4001,6 +4012,8 @@ export class EmberEngine {
         this.renderer.render(this.scene, this.camera);
       }
     } else {
+      if(this.settings.quality==='low'||this.isSoftwareGl) this.postPass='direct';
+      else this.postPass='fallback';
       this.renderer.render(this.scene, this.camera);
     }
   }
@@ -4415,7 +4428,7 @@ export class EmberEngine {
       bh.life += dt;
       bh.ring.rotation.z += dt * 5.2;
       bh.core.scale.setScalar(0.92 + Math.sin(bh.life * 10) * 0.12);
-      const pullRadius = 9.5 * (this.amulets.includes('voidHeart') ? 1.25 : 1.0);
+      const pullRadius = bh.pullRadius ?? 9.5; // Legacy checkpoints had no captured radius.
       for (const e of this.enemies) {
         const d = e.pos.distanceTo(bh.pos);
         if (d < pullRadius && d > 0.6 && !ENEMY_INFO[e.kind].isBoss) {
@@ -5026,6 +5039,7 @@ export class EmberEngine {
 
     const meta = FOCUS_META[this.focusMode];
     const evolved = this.isWeaponEvolved();
+    const relic = relicEvolution(this.focusMode,this.level,this.amulets);
     const hero = HERO_META[this.runConfig.hero];
     const mod = this.armory.mods[this.focusMode] ?? 'a';
     const pactRate = this.runConfig.pact === 'whisper' ? 1 / 1.3 : 1.0;
@@ -5138,7 +5152,7 @@ export class EmberEngine {
     const dropDmg = (this.activeWeaponDrop && this.activeWeaponDrop.weapon === this.focusMode)
       ? this.activeWeaponDrop.dmgMult
       : 1.0;
-    const dmg = meta.damage * focusDmgMult * pactDmg * mindDmgMult * this.bonusDmgMult * dropDmg * (evolved ? 1.26 : 1.0);
+    const dmg = meta.damage * focusDmgMult * pactDmg * mindDmgMult * this.bonusDmgMult * dropDmg * (relic ? 1.10 : evolved ? 1.26 : 1.0);
     const spreadTight = Math.pow(0.75, this.perks.focus ?? 0);
     const extraEcho = (this.perks.echo ?? 0) > 0 && this.shotParity % 2 === 0 ? this.perks.echo! : 0;
     let totalCount = meta.count + extraEcho;
@@ -5146,7 +5160,7 @@ export class EmberEngine {
     if (this.focusMode === 'scythe' && mod === 'a') totalCount += 1;
     if (this.focusMode === 'emberstar' && mod === 'a') totalCount += 1;
 
-    if (evolved) {
+    if (evolved && !relic) {
       if (this.focusMode === 'lance') totalCount += 1;
       else if (this.focusMode === 'scythe') totalCount += 1;
       else if (this.focusMode === 'emberstar') totalCount += 1;
@@ -5350,6 +5364,7 @@ export class EmberEngine {
       else geo = this.spireGeo;
     }
 
+    if(fromPlayer&&kind&&(kind!=='daggers'||this.armory.sigil==='shard')) geo=this.spellCores.get(kind) ?? geo;
     let pooled = this.projPool.pop();
     if (!pooled) {
       const group = new THREE.Group();
@@ -8448,9 +8463,10 @@ export class EmberEngine {
         this.reloadingTimer > 0
           ? Math.max(0, Math.min(1, 1 - this.reloadingTimer / Math.max(0.1, this.reloadTotal)))
           : 1,
-      mode2Ready: this.reloadingTimer > 0 && this.focusMode !== 'stormorb' ? 0 :
+      mode2Ready: (!secondaryRecipe(this.focusMode,!!relicEvolution(this.focusMode,this.level,this.amulets),this.ammoMap[this.focusMode],this.sanity).ready || (this.reloadingTimer > 0 && this.focusMode !== 'stormorb')) ? 0 :
         Math.max(0, 1 - this.mode2Cooldown / (FOCUS_META[this.focusMode].mode2Cooldown *
-          (this.amulets.includes('clockworkCog') ? 0.82 : 1))),
+          (this.amulets.includes('clockworkCog') ? 0.82 : 1) *
+          secondaryRecipe(this.focusMode,!!relicEvolution(this.focusMode,this.level,this.amulets),this.ammoMap[this.focusMode],this.sanity).cooldownScale)),
       dashReady: Math.max(0, Math.min(1, 1 - this.dashCooldown / ARENA_CONSTANTS.dashCooldown)),
       perfectDodgeTimer: this.perfectDodgeTimer,
       edgeWarning: false,
@@ -8491,6 +8507,8 @@ export class EmberEngine {
       showDebug: this.showDebug,
       debugInfo: {
         backend: this.backendLabel,
+        postPass: this.postPass,
+        software: this.isSoftwareGl,
         p95: this.frames.p95,
         p99: this.frames.p99,
         draws: this.renderer.info.render.drawCalls,
@@ -8660,6 +8678,8 @@ export class EmberEngine {
     this.gate.dispose();
     releaseTree(this.scene);
     this.tex.dispose();
+    for(const g of this.spellCores.values()) g.dispose();
+    this.spellCores.clear();
     this.projGeo.dispose();
     this.spireGeo.dispose();
     this.orbGeo.dispose();

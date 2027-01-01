@@ -1,3 +1,4 @@
+import {makeReliquaryShell,makeCenserCage,makeForgedBlade,makePageLayers} from './weaponSculpt';
 import { attachGripGlove } from './weaponHands';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { visualMuzzle } from './weaponFeedback';
@@ -1624,6 +1625,7 @@ export function buildGauntletRig(
   });
   const parchmentMat = new THREE.MeshStandardMaterial({
     color: 0x9e8c6e,
+    side: THREE.DoubleSide,
     normalMap: tex?.stoneNormal ?? null,
     normalScale: new THREE.Vector2(0.35, 0.35),
     roughness: 0.88,
@@ -1750,7 +1752,7 @@ export function buildGauntletRig(
   revHammer.position.set(0, 0.045, 0.072);
   revHammer.rotation.x = -0.52;
 
-  const revBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.031, 0.39, 8), gunSteelMat);
+  const revBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.031, 0.39, 24), gunSteelMat);
   revBarrel.rotation.x = Math.PI / 2;
   revBarrel.position.set(0, 0.018, -0.24);
   const revUnderlug = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.024, 0.33), bracerMat);
@@ -1803,7 +1805,7 @@ export function buildGauntletRig(
     new THREE.Vector2(0.074, 0.175),
     new THREE.Vector2(0.032, 0.01),
   ];
-  const blFunnel = new THREE.Mesh(new THREE.LatheGeometry(blFunnelProfile, 28), trimMat);
+  const blFunnel = new THREE.Mesh(new THREE.LatheGeometry(blFunnelProfile, 48), trimMat);
   blFunnel.rotation.x = -Math.PI / 2;
   blFunnel.position.set(0, 0.014, -0.34);
   const breech = new THREE.Group();
@@ -1836,7 +1838,7 @@ export function buildGauntletRig(
       new THREE.Vector3(s * 0.16, 0.014, -0.35),
       new THREE.Vector3(s * 0.29, 0.016, -0.26),
     ]);
-    const limb = new THREE.Mesh(new THREE.TubeGeometry(limbCurve, 14, 0.019, 10, false), gunSteelMat);
+    const limb = new THREE.Mesh(new THREE.TubeGeometry(limbCurve, 28, 0.019, 12, false), gunSteelMat);
     const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.02, 1), trimMat);
     tip.position.set(s * 0.29, 0.016, -0.26);
     const stringCurve = new THREE.CatmullRomCurve3([
@@ -1878,11 +1880,7 @@ export function buildGauntletRig(
   const censerCrown = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.085, 8), trimMat);
   censerCrown.position.y = 0.078;
   const flameCore = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 12), runeMat);
-  for (let ri = 0; ri < 4; ri++) {
-    const cageArc = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.0085, 8, 22), gunSteelMat);
-    cageArc.rotation.y = (ri / 4) * Math.PI;
-    censerHead.add(cageArc);
-  }
+  const cage = new THREE.Mesh(makeCenserCage(),gunSteelMat); cage.name='SculptedLancetCage'; censerHead.add(cage);
   const censerBelt = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.011, 10, 24), trimMat);
   censerBelt.rotation.x = Math.PI / 2;
   censerHead.add(censerBase, censerCrown, flameCore, censerBelt);
@@ -1899,10 +1897,10 @@ export function buildGauntletRig(
   const coverR = new THREE.Mesh(new RoundedBoxGeometry(0.125, 0.022, 0.178, 2, .007), leatherMat);
   coverR.position.x = 0.06;
   coverR.rotation.z = -0.28;
-  const pageBlockL = new THREE.Mesh(new RoundedBoxGeometry(0.105, 0.016, 0.158, 2, .004), parchmentMat);
+  const pageBlockL = new THREE.Mesh(makePageLayers(), parchmentMat);
   pageBlockL.position.set(-0.056, 0.014, 0);
   pageBlockL.rotation.z = 0.28;
-  const pageBlockR = new THREE.Mesh(new RoundedBoxGeometry(0.105, 0.016, 0.158, 2, .004), parchmentMat);
+  const pageBlockR = new THREE.Mesh(makePageLayers(), parchmentMat);
   pageBlockR.position.set(0.056, 0.014, 0);
   pageBlockR.rotation.z = -0.28;
   const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 8, 16), trimMat);
@@ -1934,18 +1932,7 @@ export function buildGauntletRig(
   halCollar.position.set(0, 0.0, -0.38);
   const halRing = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.007, 8, 18), trimMat);
   halRing.position.set(0, -0.005, -0.32);
-  const axeShape = new THREE.Shape();
-  axeShape.moveTo(0, -0.075);
-  axeShape.quadraticCurveTo(-0.21, -0.14, -0.25, 0.01);
-  axeShape.quadraticCurveTo(-0.18, 0.17, 0, 0.12);
-  axeShape.lineTo(0, -0.075);
-  const axeGeo = new THREE.ExtrudeGeometry(axeShape, {
-    depth: 0.018,
-    bevelEnabled: true,
-    bevelThickness: 0.01,
-    bevelSize: 0.008,
-    bevelSegments: 3,
-  });
+  const axeGeo=makeForgedBlade();
   const halBlade = new THREE.Mesh(axeGeo, gunSteelMat);
   halBlade.position.set(-0.01, 0.015, -0.36);
   halBlade.rotation.y = Math.PI * 0.5;
@@ -1973,7 +1960,7 @@ export function buildGauntletRig(
     const pFrame = new THREE.Mesh(revFrameGeo, bracerMat);
     pFrame.scale.set(0.82, 0.88, 1.35);
     pFrame.position.set(sx, 0.005, -0.11);
-    const pBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.024, 0.29, 8), gunSteelMat);
+    const pBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.024, 0.29, 24), gunSteelMat);
     pBarrel.rotation.x = Math.PI / 2;
     pBarrel.position.set(sx, 0.02, -0.26);
     const pInlay = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.18), runeMat);
@@ -2000,15 +1987,7 @@ export function buildGauntletRig(
   bellGrip.position.set(0, -0.04, -0.04);
   const bellYoke = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.045), gunSteelMat);
   bellYoke.position.set(0, 0.075, -0.26);
-  const bellProf = [
-    new THREE.Vector2(0.016, 0.085),
-    new THREE.Vector2(0.056, 0.065),
-    new THREE.Vector2(0.072, -0.01),
-    new THREE.Vector2(0.108, -0.072),
-    new THREE.Vector2(0.132, -0.1),
-    new THREE.Vector2(0.112, -0.106),
-  ];
-  const bellBody = new THREE.Mesh(new THREE.LatheGeometry(bellProf, 32), trimMat);
+  const bellBody = new THREE.Mesh(makeReliquaryShell(),trimMat); bellBody.name='HollowCastReliquary';
   bellBody.position.set(0, 0.0, -0.26);
   const bellWaistBand = new THREE.Mesh(new THREE.TorusGeometry(0.076, 0.008, 10, 28), gunSteelMat);
   bellWaistBand.rotation.x = Math.PI / 2;
