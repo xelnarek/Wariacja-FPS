@@ -309,7 +309,7 @@ export function createProceduralTextures(): ProceduralTextures {
             ctx.lineWidth = 5;
             ctx.strokeRect(-sw * 0.5, -sh * 0.5, sw, sh);
           } else {
-            const rv = r > 0.65 ? 58 : 168 + Math.floor(r2 * 52);
+            const rv = r > 0.65 ? 96 : 168 + Math.floor(r2 * 52);
             ctx.fillStyle = `rgb(${rv},${rv},${rv})`;
             ctx.fillRect(-sw * 0.5, -sh * 0.5, sw, sh);
           }
@@ -327,8 +327,8 @@ export function createProceduralTextures(): ProceduralTextures {
     const py = hash2d(i, 6, 223) * bSize;
     const rad = 28 + hash2d(i, 7, 223) * 58;
     const pg = bRghCtx.createRadialGradient(px, py, 3, px, py, rad);
-    pg.addColorStop(0, 'rgb(14,14,14)');
-    pg.addColorStop(0.65, 'rgb(34,34,34)');
+    pg.addColorStop(0, 'rgb(66,66,66)');
+    pg.addColorStop(0.65, 'rgb(96,96,96)');
     pg.addColorStop(1, 'rgba(130,130,130,0)');
     bRghCtx.fillStyle = pg;
     bRghCtx.beginPath();

@@ -911,7 +911,7 @@ export default function App() {
                                 : 'gothic-card text-[#cbbba8] hover:text-white'
                             }`}
                           >
-                            {sz === 'classic' ? '24m' : '32m'}
+                            {sz === 'classic' ? '46 m' : '64 m'}
                           </button>
                         ))}
                       </div>

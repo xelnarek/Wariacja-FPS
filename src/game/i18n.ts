@@ -503,8 +503,8 @@ export const COPY: Record<Lang, CopyDict> = {
       },
     },
     arenaSizes: {
-      classic: 'Klasyczna (24m)',
-      wide: 'Rozszerzona (32m)',
+      classic: 'Klasyczna (promień 46 m)',
+      wide: 'Rozszerzona (promień 64 m)',
     },
     weatherPrefs: {
       dynamic: 'Dynamiczna',
@@ -1169,8 +1169,8 @@ export const COPY: Record<Lang, CopyDict> = {
       },
     },
     arenaSizes: {
-      classic: 'Classic (24m)',
-      wide: 'Expanded (32m)',
+      classic: 'Classic (46 m radius)',
+      wide: 'Expanded (64 m radius)',
     },
     weatherPrefs: {
       dynamic: 'Dynamic',

@@ -1,3 +1,4 @@
+import { WEAPON_FEEDBACK, type WeaponFeedback } from './weaponFeedback';
 import * as THREE from 'three/webgpu';
 import type { FocusMode } from './types';
 
@@ -14,7 +15,7 @@ interface Flight {
 
 // The same two maps are shared by all pooled shots. The hollow enemy diamond
 // stays distinct from a player's split ring even without colour perception.
-function marker(hostile: boolean) {
+function marker(hostile: boolean, style:WeaponFeedback['mark']='needle') {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
@@ -26,18 +27,17 @@ function marker(hostile: boolean) {
   ctx.fillRect(0,0,128,128);
   ctx.translate(64,64);
   ctx.beginPath();
-  for (let i=0; i<4; i++) {
-    if (hostile) {
-      ctx.moveTo(-21,-32);
-      ctx.lineTo(0,-54);
-      ctx.lineTo(21,-32);
-    } else {
-      ctx.moveTo(42 * Math.cos(0.3),42 * Math.sin(0.3));
-      ctx.arc(0,0,42,0.3,Math.PI/2 - 0.3);
-    }
-    ctx.rotate(Math.PI/2);
-  }
-  ctx.lineWidth = hostile ? 9 : 6;
+  if(hostile){
+    for(let i=0;i<4;i++){ctx.moveTo(-21,-32);ctx.lineTo(0,-54);ctx.lineTo(21,-32);ctx.rotate(Math.PI/2);}
+  }else if(style==='needle'){ctx.moveTo(-25,0);ctx.lineTo(0,-40);ctx.lineTo(25,0);ctx.lineTo(0,40);ctx.closePath();}
+  else if(style==='scatter'){for(let i=0;i<3;i++){ctx.moveTo(-39,0);ctx.lineTo(-25,0);ctx.rotate(2*Math.PI/3);}}
+  else if(style==='fletch'){ctx.moveTo(-20,25);ctx.lineTo(0,-42);ctx.lineTo(20,25);ctx.moveTo(-20,5);ctx.lineTo(20,5);}
+  else if(style==='flame'){ctx.moveTo(0,-43);ctx.bezierCurveTo(40,0,26,38,0,40);ctx.bezierCurveTo(-28,35,-34,3,0,-43);}
+  else if(style==='eye'){ctx.moveTo(-44,0);ctx.quadraticCurveTo(0,-44,44,0);ctx.quadraticCurveTo(0,44,-44,0);ctx.moveTo(0,-18);ctx.lineTo(0,18);}
+  else if(style==='crescent'){ctx.arc(4,0,38,-Math.PI*.78,Math.PI*.78);ctx.moveTo(10,-22);ctx.quadraticCurveTo(42,0,10,22);}
+  else if(style==='twin'){ctx.moveTo(-29,-28);ctx.lineTo(-13,28);ctx.moveTo(13,-28);ctx.lineTo(29,28);}
+  else {ctx.arc(0,0,31,0,Math.PI*2);ctx.moveTo(46,0);ctx.arc(0,0,46,0,Math.PI*2);}
+  ctx.lineWidth = hostile ? 9 : 4.5;
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#fff';
   ctx.stroke();
@@ -48,6 +48,8 @@ function marker(hostile: boolean) {
 // never at a predicted point beyond a wall or an enemy.
 export class FlightVisuals {
   readonly friendly = marker(false);
+  private readonly weaponMarkers = Object.fromEntries(Object.entries(WEAPON_FEEDBACK).map(([k,p])=>[k,marker(false,p.mark)])) as Record<FocusMode,THREE.CanvasTexture>;
+  markerFor(kind?:FocusMode){return kind?this.weaponMarkers[kind]:this.friendly;}
   readonly hostile = marker(true);
   private readonly matrix = new THREE.Matrix4();
   private readonly direction = new THREE.Vector3();
@@ -76,12 +78,13 @@ export class FlightVisuals {
       const hostile = !p.fromPlayer;
       const scatter = p.weaponKind === 'lance' || p.weaponKind === 'emberstar';
       const scale = d * pixel;
-      const minPixels = hostile ? 29 : scatter ? 9 : 15;
+      const profile=p.weaponKind?WEAPON_FEEDBACK[p.weaponKind]:undefined;
+      const minPixels = hostile ? 29 : profile?.minPixels ?? (scatter ? 9 : 15);
       const pulse = hostile && !reduced ? 1 + 0.08 * Math.sin(p.life * 11) : 1;
       const size = THREE.MathUtils.clamp(p.radius * (hostile ? 5.2 : 3.2),
-        minPixels * scale, (hostile ? 86 : scatter ? 23 : 38) * scale);
+        minPixels * scale, (hostile ? 86 : profile?.maxPixels ?? (scatter ? 23 : 38)) * scale);
       p.halo.scale.setScalar(size * pulse);
-      p.halo.material.opacity = hostile ? 1 : scatter ? 0.64 : 0.9;
+      p.halo.material.opacity = hostile ? 1 : scatter ? 0.55 : 0.78;
       // Let the muzzle flash own the first few frames instead of filling the
       // centre of the display with a full-size mesh right in front of the lens.
       const wide = p.weaponKind === 'halberd' || p.weaponKind === 'plaguebell';
@@ -90,7 +93,7 @@ export class FlightVisuals {
       p.halo.scale.divideScalar(p.group.scale.x);
       const len = this.direction.subVectors(tip,p.trailAnchor).length();
       if (len < 0.04 || tails.count >= tails.instanceMatrix.count) continue;
-      const width = Math.min(1.7, d * 0.22, Math.max(hostile ? 1.35 : scatter ? 0.52 : 0.95, scale * 18));
+      const width = Math.min(1.7, d * 0.22, Math.max(hostile ? 1.35 : profile?.trail ?? (scatter ? 0.52 : 0.95), scale * 18));
       this.matrix.lookAt(tip,p.trailAnchor,camera.up);
       this.matrix.scale(this.direction.set(width,width,len));
       this.matrix.setPosition(this.direction.lerpVectors(tip,p.trailAnchor,0.5));
@@ -106,6 +109,7 @@ export class FlightVisuals {
 
   dispose() {
     this.friendly.dispose();
+    for(const tex of Object.values(this.weaponMarkers))tex.dispose();
     this.hostile.dispose();
     // Scene disposal owns the batch mesh and its material.
   }
