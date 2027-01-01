@@ -44,3 +44,26 @@ export function makeFlutedColumn(height:number):THREE.BufferGeometry {
  for(let j=0;j<rows;j++)for(let i=0;i<sides;i++){const a=j*(sides+1)+i,b=a+1,c=a+sides+1,d=c+1;idx.push(a,c,b,b,c,d);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();return g;
 }
+
+export function makeStoneWing():THREE.BufferGeometry {
+ const path=new THREE.Shape();
+ path.moveTo(.12,-.32);path.bezierCurveTo(.47,-.6,.91,-.38,1.14,-.10);
+ path.bezierCurveTo(1.48,.24,1.41,.63,1.28,.76);
+ path.bezierCurveTo(.98,.56,.47,.54,.12,.19);path.closePath();
+ const g=new THREE.ExtrudeGeometry(path,{depth:.15,curveSegments:18,steps:1,bevelEnabled:true,bevelThickness:.045,bevelSize:.045,bevelSegments:3});
+ g.translate(0,0,-.075);return g;
+}
+export function makeStoneWingRibs():THREE.BufferGeometry {
+ const parts:THREE.BufferGeometry[]=[];
+ // Individual raised folds of a folded, incomplete stone wing.
+ for(let i=0;i<7;i++){
+  const t=i/6,x=.35+t*.83, y=-.30+t*.62;
+  const c=new THREE.CatmullRomCurve3([new THREE.Vector3(.16,.10,.08),new THREE.Vector3(x*.6,y*.5+.15,.125),new THREE.Vector3(x,y,.10)]);
+  parts.push(new THREE.TubeGeometry(c,16,.035+(1-t)*.012,8,false));
+ }
+ const positions:number[]=[],normals:number[]=[],uv:number[]=[],index:number[]=[];
+ for(const p of parts){const off=positions.length/3,vs=p.getAttribute('position'),ns=p.getAttribute('normal'),us=p.getAttribute('uv');
+  for(let i=0;i<vs.count;i++){positions.push(vs.getX(i),vs.getY(i),vs.getZ(i));normals.push(ns.getX(i),ns.getY(i),ns.getZ(i));uv.push(us.getX(i),us.getY(i));}
+  for(let i=0;i<p.index!.count;i++)index.push(off+p.index!.getX(i));p.dispose();}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(index);g.computeBoundingSphere();return g;
+}

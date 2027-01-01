@@ -1,4 +1,6 @@
-import { makeFlutedColumn, makeArchMasonry,makeTatteredBanner,pointedArchPaths } from './arenaArchitecture';
+import {castRelief} from './relicCraft';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { makeFlutedColumn, makeArchMasonry,makeTatteredBanner,pointedArchPaths,makeStoneWing,makeStoneWingRibs } from './arenaArchitecture';
 import { makeArenaSurface, makeFloorInlays } from './arenaSurface';
 import { batchArchitecture, releaseTree } from './sceneResources';
 import * as THREE from 'three/webgpu';
@@ -591,27 +593,31 @@ export function buildArenaEnvironment(
     g.rotation.y = rotY;
     g.scale.setScalar(scale);
 
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.35, 2.1), stoneMat);
+    const plinth = new THREE.Mesh(new RoundedBoxGeometry(2.1,1.35,2.1,3,.12), stoneMat);
     plinth.position.y = 0.65;
     plinth.castShadow = true;
     plinth.receiveShadow = true;
-    const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.86, 2.7, 12), stoneMat);
+    const robe = new THREE.Mesh(castRelief([[.84,-1.35],[.86,-1.29],[.76,-1.13],[.73,-.68],[.65,-.19],[.59,.48],[.48,1.35]],48,3,14,.095), stoneMat);
     robe.position.y = 2.6;
     robe.castShadow = true;
-    const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.48, 1.15, 10), bronzeMat);
+    const chest = new THREE.Mesh(castRelief([[.47,-.575],[.51,-.49],[.57,-.2],[.62,.12],[.59,.36],[.36,.54],[.28,.575]],48,3,8,.045), bronzeMat);
     chest.position.y = 4.1;
-    const hood = new THREE.Mesh(new THREE.ConeGeometry(0.54, 1.05, 8), stoneMat);
+    const hood = new THREE.Mesh(castRelief([[.51,-.52],[.54,-.46],[.51,-.22],[.45,.04],[.35,.24],[.24,.39],[.11,.48],[.015,.52]],64,3,8,.055), stoneMat);
     hood.position.set(0, 4.95, 0.08);
     hood.rotation.x = 0.24;
-    const wingL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.9, 0.18), stoneMat);
-    wingL.position.set(-1.05, 4.15, -0.25);
-    wingL.rotation.z = 0.42;
-    const wingR = wingL.clone();
-    wingR.position.x = 1.05;
-    wingR.rotation.z = -0.42;
+    const wingGeos=[makeStoneWing(),makeStoneWingRibs()];
+    const wings=[];
+    for(const side of [-1,1]){
+      const wing=new THREE.Group();wing.position.set(side*.28,4.0,-.25);wing.scale.x=side;
+      wing.rotation.z=side*.16;
+      for(const geo of wingGeos){const m=new THREE.Mesh(geo,stoneMat);m.castShadow=true;m.receiveShadow=true;wing.add(m);}
+      wings.push(wing);
+    }
+    const face=new THREE.Mesh(new THREE.SphereGeometry(.24,24,16),ironMat);
+    face.scale.set(.76,1.12,.52);face.position.set(0,4.77,.35);
     const sword = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.8, 0.08), ironMat);
     sword.position.set(0, 2.55, 0.62);
-    g.add(plinth, robe, chest, hood, wingL, wingR, sword);
+    g.add(plinth,robe,chest,hood,face,...wings,sword);
     dynamicRoot.add(g);
     colliders.push({
       kind: 'box',
@@ -635,13 +641,13 @@ export function buildArenaEnvironment(
 
     for (const sx of [-2.4, 2.4]) {
       const colH = sx < 0 ? 5.6 : 4.2;
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 1.15), stoneMat);
+      const base = new THREE.Mesh(new RoundedBoxGeometry(1.15,.8,1.15,2,.07), stoneMat);
       base.position.set(sx, 0.4, 0);
       const shaft = new THREE.Mesh(makeFlutedColumn(colH), stoneMat);
       shaft.position.set(sx, 0.8 + colH * 0.5, 0);
       shaft.castShadow = true;
       shaft.receiveShadow = true;
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.46, 1.08), bronzeMat);
+      const cap = new THREE.Mesh(new RoundedBoxGeometry(1.08,.46,1.08,3,.06), bronzeMat);
       cap.position.set(sx, 0.8 + colH, 0);
       g.add(base, shaft, cap);
       for(const h of [1.05,2.25,0.8+colH-.28]){
@@ -1402,15 +1408,17 @@ export function buildArenaEnvironment(
       scene.fog = new THREE.FogExp2(pal.fogHex, pal.fogDensity);
     }
     floorMat.color.setHex(pal.floorTint).lerp(new THREE.Color(0xffffff),.25);
-    stoneMat.color.setHex(pal.stoneTint).lerp(new THREE.Color(0xffffff),.18);
+    stoneMat.color.setHex(pal.stoneTint).lerp(new THREE.Color(0xffffff),.33);
     glowMat.color.setHex(pal.accentHex);
     glowMat.emissive.setHex(pal.accentHex);
     floorUniforms.uAccent.value.setHex(pal.accentHex);
 
     keyLight.color.setHex(pal.keyLightHex);
-    hemi.color.setHex(pal.hemiSkyHex);
-    hemi.groundColor.setHex(pal.hemiGroundHex);
-    rimLight.color.setHex(pal.accentHex);
+    hemi.color.setHex(pal.hemiSkyHex).lerp(new THREE.Color(0xb9c0d0),.24);
+    hemi.groundColor.setHex(pal.hemiGroundHex).lerp(new THREE.Color(0x9b8981),.18);
+    hemi.intensity=2.7;
+    rimLight.color.setHex(pal.accentHex).lerp(new THREE.Color(pal.secondaryHex),.35).lerp(new THREE.Color(0xb5a7bc),.24);
+    rimLight.intensity=1.15;
 
     skyUniforms.topColor.value.setHex(pal.skyTop);
     skyUniforms.bottomColor.value.setHex(pal.skyBottom);

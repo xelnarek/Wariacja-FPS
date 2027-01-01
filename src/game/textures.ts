@@ -1,7 +1,9 @@
+import {createArmorySurfaces,disposeArmorySurfaces,type ArmorySurfaceMaps} from './armoryMaterials';
 import * as THREE from 'three/webgpu';
 import type { ArenaStyle } from './types';
 
 export interface ProceduralTextures {
+  armory: ArmorySurfaceMaps;
   basaltMap: THREE.CanvasTexture;
   basaltNormal: THREE.CanvasTexture;
   basaltRough: THREE.CanvasTexture;
@@ -150,17 +152,17 @@ export function buildArenaPalette(style: ArenaStyle): {
       };
     case 'cathedral':
       return {
-        fogHex: 0x140f1f,
+        fogHex: 0x211c30,
         fogDensity: 0.0074,
         skyTop: 0x0a0712,
-        skyBottom: 0x2b1b38,
+        skyBottom: 0x46344d,
         floorTint: 0x786c8a,
         stoneTint: 0x9486a3,
         accentHex: 0xbf2c36,
         secondaryHex: 0xc76a28,
         keyLightHex: 0xebd4b8,
-        hemiSkyHex: 0x755c96,
-        hemiGroundHex: 0x2c2038,
+        hemiSkyHex: 0x9a8aae,
+        hemiGroundHex: 0x524655,
       };
     case 'corridors':
       return {
@@ -406,7 +408,7 @@ export function createProceduralTextures(): ProceduralTextures {
   const [stAlb, stAlbCtx] = createCanvas(512);
   const [stHgt, stHgtCtx] = createCanvas(512);
   const [stRgh, stRghCtx] = createCanvas(512);
-  stAlbCtx.fillStyle = '#25202b';
+  stAlbCtx.fillStyle = '#403746';
   stAlbCtx.fillRect(0, 0, 512, 512);
   stHgtCtx.fillStyle = '#6c6c6c';
   stHgtCtx.fillRect(0, 0, 512, 512);
@@ -417,14 +419,14 @@ export function createProceduralTextures(): ProceduralTextures {
     const shift = row % 2 === 0 ? 0 : 42;
     for (let col = -1; col < 8; col++) {
       const x = col * 84 + shift;
-      const v = 50 + Math.floor(hash2d(col + 5, row, 41) * 22);
+      const v = 83 + Math.floor(hash2d(col + 5, row, 41) * 34);
       const sg = stAlbCtx.createLinearGradient(x, y, x + 78, y + 48);
       sg.addColorStop(0, `rgb(${v + 6},${v + 4},${v + 9})`);
       sg.addColorStop(0.55, `rgb(${v},${v - 1},${v + 4})`);
       sg.addColorStop(1, `rgb(${Math.max(18, v - 8)},${Math.max(16, v - 9)},${Math.max(22, v - 5)})`);
       stAlbCtx.fillStyle = sg;
       stAlbCtx.fillRect(x + 2, y + 2, 80, 47);
-      stAlbCtx.strokeStyle = '#141019';
+      stAlbCtx.strokeStyle = '#2c2732';
       stAlbCtx.lineWidth = 2.6;
       stAlbCtx.strokeRect(x + 1.5, y + 1.5, 81, 48);
 
@@ -986,7 +988,9 @@ export function createProceduralTextures(): ProceduralTextures {
   const sparkHot = new THREE.CanvasTexture(shCanvas);
   sparkHot.colorSpace = THREE.SRGBColorSpace;
 
+  const armory=createArmorySurfaces();
   return {
+    armory,
     basaltMap,
     basaltNormal,
     basaltRough,
@@ -1020,6 +1024,7 @@ export function createProceduralTextures(): ProceduralTextures {
     flameWisp,
     sparkHot,
     dispose: () => {
+      disposeArmorySurfaces(armory);
       basaltMap.dispose();
       basaltNormal.dispose();
       basaltRough.dispose();
