@@ -8,7 +8,11 @@
   "separate_parts": true,
   "runtime_anchors": 9,
   "weakpoint": "WEAKPOINT_EYE",
+  "albedo_textures": 6,
+  "texture_resolution": 512,
+  "albedo_format": "JPEG quality 75",
+  "geometry_compression": "Draco level 6",
   "source_blend": "art/blender/source/centipede_ossuarium.blend",
   "preview": "art/previews/centipede_ossuarium_preview.jpg",
-  "notes": "Blender modular model; nine runtime pivots are driven by the existing checkpointed spine adapter. Draco-compressed GLB uses the locally vendored Three.js r176 decoder."
+  "notes": "Blender modular model; nine runtime pivots are driven by the existing checkpointed spine adapter. Six embedded hand-painted albedo maps and Draco-compressed geometry use the locally vendored Three.js r176 decoder."
 }
