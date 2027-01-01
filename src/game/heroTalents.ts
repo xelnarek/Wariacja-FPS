@@ -29,3 +29,31 @@ export const TALENTS: Record<HeroId,Talent> = {
     effect: {pl:'Po zablokowaniu ciosu tarczą zadajesz o 30% więcej obrażeń pociskami i podwajasz odrzut wrogów.',en:'Block a hit with a ward to deal 30% more projectile damage and double knockback.'},
   },
 };
+
+export function talentMastery(hero:HeroId,successfulNaturalTriggers:number){
+ const n=Number.isFinite(successfulNaturalTriggers)?Math.max(0,Math.min(7,Math.floor(successfulNaturalTriggers))):0;
+ const rank=n>=7?2:n>=3?1:0;
+ return {
+  rank,progress:n,next:rank===2?7:rank===1?7:3,
+  duration:TALENTS[hero].duration+.75*rank,
+  crit:.35+.05*rank,
+  burn:1.6+.3*rank,
+  reload:.70-.04*rank,
+  bleed:1.8+.3*rank,
+  sanity:3+rank,
+  knockback:2+.15*rank,
+ };
+}
+export function creditNaturalTalent(current:number,natural:boolean){
+ return Math.max(0,Math.min(7,(Number.isFinite(current)?Math.floor(current):0)+(natural?1:0)));
+}
+export function masteryDetail(hero:HeroId,activations:number,lang:'pl'|'en'){
+ const v=talentMastery(hero,activations);
+ const seconds=v.duration.toLocaleString(lang==='pl'?'pl-PL':'en-US',{maximumFractionDigits:2});
+ const rule=hero==='hunter'?(lang==='pl'?'+ szansa kryt. ':'+ crit chance ')+Math.round(v.crit*100)+' pp'
+  :hero==='inquisitor'?(lang==='pl'?'Przeładowanie −':'Reload −')+Math.round((1-v.reload)*100)+'%'
+  :hero==='surgeon'?(lang==='pl'?'Krwawienie +':'Bleed +')+v.bleed.toFixed(1)+' · +1 '+(lang==='pl'?'przebicie':'pierce')
+  :hero==='maiden'?(lang==='pl'?'Poczytalność +':'Sanity +')+v.sanity+'/'+(lang==='pl'?'zabicie':'kill')
+  :(lang==='pl'?'Odrzut ×':'Knockback ×')+v.knockback.toFixed(2)+' · +30% DMG';
+ return seconds+' s · '+rule;
+}
