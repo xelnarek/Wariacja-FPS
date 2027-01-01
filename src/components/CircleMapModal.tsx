@@ -1,4 +1,4 @@
-import { Compass, Flame, HelpCircle, ShieldAlert, Skull, Sparkles, X } from 'lucide-react';
+import { Archive, Compass, Flame, HelpCircle, ShieldAlert, Skull, Sparkles, Tent, X } from 'lucide-react';
 import type { CircleNode, HudSnapshot, Lang } from '../game/types';
 import { COPY } from '../game/i18n';
 import worldMapBg from '../assets/images/world_map_bg_1798808545565.jpg';
@@ -16,6 +16,8 @@ const NODE_COLORS: Record<CircleNode['nodeType'], string> = {
   altar: '#9b59d0',
   relic: '#3fa38d',
   secret: '#efc464',
+  curio: '#42c4b8',
+  camp: '#f2a14b',
   boss: '#ff4834',
 };
 
@@ -24,6 +26,8 @@ function NodeIcon({ type }: { type: CircleNode['nodeType'] }) {
   if (type === 'altar') return <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />;
   if (type === 'relic') return <Compass className="h-4 w-4 sm:h-5 sm:w-5" />;
   if (type === 'secret') return <HelpCircle className="h-4 w-4 sm:h-5 sm:w-5" />;
+  if (type === 'curio') return <Archive className="h-4 w-4 sm:h-5 sm:w-5" />;
+  if (type === 'camp') return <Tent className="h-4 w-4 sm:h-5 sm:w-5" />;
   if (type === 'boss') return <Skull className="h-4 w-4 sm:h-5 sm:w-5" />;
   return <ShieldAlert className="h-4 w-4 sm:h-5 sm:w-5" />;
 }
@@ -44,6 +48,10 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
           return 'Relikt';
         case 'secret':
           return 'Kapliczka';
+        case 'curio':
+          return 'Osobliwości';
+        case 'camp':
+          return 'Obozowisko';
         case 'boss':
           return 'Strażnik Finału';
         default:
@@ -59,6 +67,10 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
         return 'Relic';
       case 'secret':
         return 'Shrine';
+      case 'curio':
+        return 'Curios';
+      case 'camp':
+        return 'Campfire';
       case 'boss':
         return 'Final Guardian';
       default:
@@ -83,9 +95,10 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
   const legendItems: { type: CircleNode['nodeType']; label: string }[] = [
     { type: 'hub', label: nodeLabel('hub') },
     { type: 'combat', label: nodeLabel('combat') },
+    { type: 'curio', label: nodeLabel('curio') },
+    { type: 'camp', label: nodeLabel('camp') },
     { type: 'altar', label: nodeLabel('altar') },
     { type: 'relic', label: nodeLabel('relic') },
-    { type: 'secret', label: nodeLabel('secret') },
     { type: 'boss', label: nodeLabel('boss') },
   ];
 

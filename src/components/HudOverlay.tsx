@@ -204,6 +204,15 @@ export function HudOverlay({
           style={{ boxShadow: 'inset 0 0 72px rgba(255, 214, 102, 0.2)' }}
         />
       )}
+      {hud.deathsDoor && (
+        <div
+          className="fixed inset-0 animate-pulse"
+          style={{
+            boxShadow: 'inset 0 0 130px rgba(208, 24, 34, 0.62)',
+            animationDuration: '1.1s',
+          }}
+        />
+      )}
 
       {/* Floating damage numbers */}
       {showDamageNumbers &&
@@ -793,6 +802,25 @@ export function HudOverlay({
                 {t.auto}
               </span>
             )}
+            {(hud.supplies.holyWater > 0 ||
+              hud.supplies.salt > 0 ||
+              hud.supplies.key > 0 ||
+              hud.supplies.bandage > 0) && (
+              <span className="text-[10px] tracking-[0.08em] text-[#cbbca8] tabular-nums">
+                {lang === 'pl' ? 'Zapasy:' : 'Supplies:'}{' '}
+                {hud.supplies.holyWater > 0 && `W${hud.supplies.holyWater} `}
+                {hud.supplies.salt > 0 && `S${hud.supplies.salt} `}
+                {hud.supplies.key > 0 && `K${hud.supplies.key} `}
+                {hud.supplies.bandage > 0 && `B${hud.supplies.bandage}`}
+              </span>
+            )}
+            {(hud.campBuffs.critBonus > 0 || hud.campBuffs.reloadMult > 1.01) && (
+              <span className="text-[10px] tracking-[0.08em] text-[#ffd894] tabular-nums">
+                {hud.campBuffs.critBonus > 0 && `+${Math.round(hud.campBuffs.critBonus * 100)}% CRIT `}
+                {hud.campBuffs.reloadMult > 1.01 &&
+                  `+${Math.round((hud.campBuffs.reloadMult - 1) * 100)}% ${lang === 'pl' ? 'Przeł.' : 'Reload'}`}
+              </span>
+            )}
           </div>
         )}
 
@@ -800,17 +828,27 @@ export function HudOverlay({
           {/* Health & Dash */}
           <div className="flex flex-col gap-1">
             <div className="flex items-center justify-between text-[10px] font-semibold tracking-[0.14em] tabular-nums">
-              <span className="text-[#e8a898]">HP</span>
-              <span className="text-[#f5ebd8]">
+              <span className={hud.deathsDoor ? 'text-[#ff6a5f]' : 'text-[#e8a898]'}>
+                {hud.deathsDoor
+                  ? lang === 'pl'
+                    ? `WROTA ŚMIERCI (${hud.deathblowResist}%)`
+                    : `DEATH'S DOOR (${hud.deathblowResist}%)`
+                  : 'HP'}
+              </span>
+              <span className={hud.deathsDoor ? 'text-[#ffb4a8]' : 'text-[#f5ebd8]'}>
                 {hud.hp}/{hud.maxHp}
               </span>
             </div>
-            <div className="h-2 w-full bg-[#241214]">
+            <div className={`h-2 w-full ${hud.deathsDoor ? 'bg-[#3d0a0e]' : 'bg-[#241214]'}`}>
               <div
-                className="h-full transition-all duration-100"
+                className={`h-full transition-all duration-100 ${hud.deathsDoor ? 'animate-pulse' : ''}`}
                 style={{
-                  width: `${hpPct}%`,
-                  background: hpPct < 30 ? '#ff3422' : '#cc1b24',
+                  width: `${hud.deathsDoor ? 100 : hpPct}%`,
+                  background: hud.deathsDoor
+                    ? 'linear-gradient(90deg, #6f0c14 0%, #e62e36 50%, #ff826c 100%)'
+                    : hpPct < 30
+                      ? '#ff3422'
+                      : '#cc1b24',
                 }}
               />
             </div>

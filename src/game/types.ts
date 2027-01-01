@@ -8,6 +8,9 @@ export type GamePhase =
   | 'amulet'
   | 'circlemap'
   | 'shop'
+  | 'deathsdoor'
+  | 'curio'
+  | 'camp'
   | 'gameover';
 
 export type GameMode = 'survival' | 'bossrush' | 'daily' | 'siege';
@@ -97,10 +100,104 @@ export interface CircleNode {
   stage: number; // 0..5
   row: number;
   location: ArenaStyle;
-  nodeType: 'hub' | 'combat' | 'altar' | 'relic' | 'secret' | 'boss';
+  nodeType: 'hub' | 'combat' | 'altar' | 'relic' | 'secret' | 'curio' | 'camp' | 'boss';
   cleared: boolean;
   available: boolean;
   nextIds: string[];
+}
+
+export type SupplyKind = 'holyWater' | 'salt' | 'key' | 'bandage';
+export type SupplyPack = Record<SupplyKind, number>;
+
+export type CurioId =
+  | 'confessional'
+  | 'ironMaiden'
+  | 'sarcophagus'
+  | 'reliquary'
+  | 'grimoire'
+  | 'bellAltar'
+  | 'weaponRack'
+  | 'ichorWell'
+  | 'scoutPack'
+  | 'brineChest'
+  | 'facelessIdol'
+  | 'boneCage';
+
+export type CurioOutcomeTone = 'boon' | 'mixed' | 'curse' | 'secret';
+
+export interface CurioLogEntry {
+  curioId: CurioId;
+  usedSupply: SupplyKind | 'bare' | 'skip';
+  title: string;
+  narrative: string;
+  summary: string;
+  tone: CurioOutcomeTone;
+}
+
+export interface CurioCorridorState {
+  curios: CurioId[];
+  currentIndex: number;
+  resolved: CurioLogEntry[];
+  lastResult: CurioLogEntry | null;
+  supplies: SupplyPack;
+  completed: boolean;
+}
+
+export type CampRitualId =
+  | 'stitchWounds'
+  | 'emberPrayer'
+  | 'honeBlade'
+  | 'nightWatch'
+  | 'ashDivination'
+  | 'meltObols'
+  | 'shadowPact'
+  | 'veteranHymn'
+  | 'rummageAshes'
+  | 'bloodBaptism'
+  | 'resinCenser'
+  | 'shortNap';
+
+export interface CampLogEntry {
+  ritualId: CampRitualId;
+  title: string;
+  narrative: string;
+  summary: string;
+  tone: CurioOutcomeTone;
+}
+
+export interface CampEndingResult {
+  kind: 'dawn' | 'ambush' | 'pilgrim';
+  title: string;
+  narrative: string;
+  detail: string;
+}
+
+export interface CampState {
+  respitePoints: number;
+  maxRespitePoints: number;
+  availableRituals: CampRitualId[];
+  usedRituals: CampRitualId[];
+  nightWatchActive: boolean;
+  ambushRisk: number; // 0..100
+  log: CampLogEntry[];
+  endingResult: CampEndingResult | null;
+}
+
+export interface DeathsDoorCinematicState {
+  quote: string;
+  subQuote: string;
+  resistChance: number; // integer percent 0..100
+  timesEntered: number;
+  remaining: number;
+  duration: number;
+}
+
+export interface CampBuffSummary {
+  dmgMult: number;
+  critBonus: number;
+  reloadMult: number;
+  sanityResist: number;
+  ambushPending: boolean;
 }
 
 export interface DebugTelemetry {
@@ -1045,6 +1142,14 @@ export interface HudSnapshot {
   flashlightOn: boolean;
   activeWeaponDrop: WeaponDropHudInfo | null;
   nearWeaponDrop: WeaponDropHudInfo | null;
+  deathsDoor: boolean;
+  deathblowResist: number;
+  deathsDoorHits: number;
+  deathsDoorCinematic: DeathsDoorCinematicState | null;
+  supplies: SupplyPack;
+  curioState: CurioCorridorState | null;
+  campState: CampState | null;
+  campBuffs: CampBuffSummary;
 }
 
 export interface PostMortemSummary {

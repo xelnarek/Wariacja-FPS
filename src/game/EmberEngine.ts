@@ -16,10 +16,16 @@ import {
   type ArenaSize,
   type ArenaStyle,
   type ArmoryConfig,
+  type CampLogEntry,
+  type CampRitualId,
+  type CampState,
   type CircleNode,
   type ControlMode,
+  type CurioCorridorState,
+  type CurioLogEntry,
   type CursedRelicId,
   type DamagePopup,
+  type DeathsDoorCinematicState,
   type DebugTelemetry,
   type EnemyKind,
   type FocusMode,
@@ -40,9 +46,22 @@ import {
   type ShopState,
   type SkillTreeLevels,
   type StyleRank,
+  type SupplyKind,
+  type SupplyPack,
   type WeatherKind,
   type WeatherPhase,
 } from './types';
+import {
+  DEATHS_DOOR_QUOTES,
+  formatEffectSummary,
+  getCampRitualDef,
+  getCurioDef,
+  pickWeighted,
+  rollCampEnding,
+  rollCampRituals,
+  rollCurios,
+  type ExpeditionEffect,
+} from './expeditionData';
 import {
   AMULET_MAP,
   computeActiveAmuletSynergies,
@@ -72,6 +91,7 @@ import {
   createConfiguredRenderer,
   shouldForceWebGL,
   updateBloomStrength,
+  updatePostProcessingParams,
 } from './engineRenderer';
 import {
   buildBlackHoleMesh,
@@ -117,6 +137,13 @@ const _forward = new THREE.Vector3();
 const _right = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _quat = new THREE.Quaternion();
+const _tmpColorA = new THREE.Color();
+const _tmpColorB = new THREE.Color();
+const _tmpColorC = new THREE.Color();
+const _tmpHsl = { h: 0, s: 0, l: 0 };
+const _whiteHot = new THREE.Color(0xfff4d6);
+const _flameHot = new THREE.Color(0xfff0b8);
+const _emberDeep = new THREE.Color(0x7c140e);
 
 interface EnemyEntity {
   id: number;
@@ -207,11 +234,51 @@ interface RelicEntity {
 }
 
 interface SparkEntity {
-  sprite: THREE.Sprite;
+  mesh: THREE.Mesh;
   vel: THREE.Vector3;
   life: number;
   maxLife: number;
   baseScale: number;
+  startColor: THREE.Color;
+  endColor: THREE.Color;
+  bounces: number;
+}
+
+interface FireWispEntity {
+  sprite: THREE.Sprite;
+  vel: THREE.Vector3;
+  life: number;
+  maxLife: number;
+  startScale: number;
+  endScale: number;
+  baseOpacity: number;
+  buoyancy: number;
+  rotSpeed: number;
+  startColor: THREE.Color;
+  endColor: THREE.Color;
+}
+
+interface BloodMistEntity {
+  sprite: THREE.Sprite;
+  vel: THREE.Vector3;
+  life: number;
+  maxLife: number;
+  startScale: number;
+  endScale: number;
+  baseOpacity: number;
+  rotSpeed: number;
+}
+
+interface ImpactLightSlot {
+  light: THREE.PointLight;
+  intensity: number;
+  maxIntensity: number;
+  decay: number;
+  baseRange: number;
+  startColor: THREE.Color;
+  endColor: THREE.Color;
+  age: number;
+  flickerSeed: number;
 }
 
 interface ShockwaveEntity {
@@ -274,13 +341,15 @@ export class EmberEngine {
   private renderer: THREE.WebGPURenderer;
   private postProcessing: THREE.PostProcessing | null = null;
   private bloomNode: ReturnType<typeof import('three/addons/tsl/display/BloomNode.js').bloom> | null = null;
+  private rgbShiftNode: ReturnType<typeof import('three/addons/tsl/display/RGBShiftNode.js').rgbShift> | null = null;
+  private filmIntensityNode: ReturnType<typeof import('three/tsl').uniform<number>> | null = null;
   private rendererReady = false;
   private forceWebGL: boolean;
   private backendLabel: DebugTelemetry['backend'] = 'WebGL2';
   private showDebug = false;
-  private bloomStrength = 0.27;
-  private bloomRadius = 0.35;
-  private bloomThreshold = 0.9;
+  private bloomStrength = 0.34;
+  private bloomRadius = 0.4;
+  private bloomThreshold = 0.82;
   private isTouchDevice: boolean;
   private touchLookId: number | null = null;
   private touchLookX = 0;
@@ -301,6 +370,10 @@ export class EmberEngine {
   private handLight: THREE.PointLight;
   private bossLight: THREE.PointLight;
   private impactLight: THREE.PointLight;
+  private impactLights: ImpactLightSlot[] = [];
+  private projLights: THREE.PointLight[] = [];
+  private projScoreBuf: Array<{ proj: ProjectileEntity; score: number }> = [];
+  private maxProjLights = 3;
   private flashlight: THREE.SpotLight;
   private flashlightTarget: THREE.Object3D;
   private flashlightOn = true;
@@ -332,6 +405,7 @@ export class EmberEngine {
   private splatterDecalGeo: THREE.PlaneGeometry;
   private critRingGeo: THREE.PlaneGeometry;
   private critCoreGeo: THREE.PlaneGeometry;
+  private sparkStreakGeo: THREE.BufferGeometry;
 
   // Game config & state
   private phase: GamePhase = 'title';
@@ -392,7 +466,9 @@ export class EmberEngine {
   private menuParallaxY = 0;
   private menuCamPos = new THREE.Vector3(0, 7.6, 18.7);
   private menuCamLook = new THREE.Vector3(0, 3.8, 0);
-  private sparkPool: THREE.Sprite[] = [];
+  private sparkPool: THREE.Mesh[] = [];
+  private fireWispPool: THREE.Sprite[] = [];
+  private bloodMistPool: THREE.Sprite[] = [];
   private bloodDropPool: THREE.Mesh[] = [];
   private bloodDecalPool: THREE.Mesh[] = [];
   private shockwavePool: THREE.Mesh[] = [];
@@ -490,6 +566,21 @@ export class EmberEngine {
   private narratorCooldown = 0;
   private nextNarratorId = 1;
 
+  // Darkest Dungeon expedition systems: Death's Door, Curio Corridor & Campfire Respite
+  private deathsDoor = false;
+  private deathsDoorHits = 0;
+  private deathsDoorEntries = 0;
+  private deathblowResistBonus = 0;
+  private deathsDoorCinematic: DeathsDoorCinematicState | null = null;
+  private supplies: SupplyPack = { holyWater: 1, salt: 1, key: 1, bandage: 1 };
+  private curioState: CurioCorridorState | null = null;
+  private campState: CampState | null = null;
+  private campCritBonus = 0;
+  private campReloadMult = 1.0;
+  private campSanityResist = 0;
+  private campAmbushPending = false;
+  private lastExpeditionWave = 0;
+
   // Spawning / pacing
   private nextEnemyId = 1;
   private spawnTimer = 1.0;
@@ -512,6 +603,8 @@ export class EmberEngine {
   private gemsList: GemEntity[] = [];
   private relics: RelicEntity[] = [];
   private sparks: SparkEntity[] = [];
+  private fireWisps: FireWispEntity[] = [];
+  private bloodMists: BloodMistEntity[] = [];
   private shockwaves: ShockwaveEntity[] = [];
   private bloodDrops: BloodDropEntity[] = [];
   private bloodDecals: BloodDecalEntity[] = [];
@@ -634,6 +727,7 @@ export class EmberEngine {
       this.keyLight.shadow.normalBias = 0.02;
     }
     this.scene.add(this.keyLight);
+    this.scene.add(this.keyLight.target);
 
     this.rimLight = new THREE.DirectionalLight(0x4bc2aa, 1.55);
     this.rimLight.position.set(-20, 15, -22);
@@ -655,9 +749,35 @@ export class EmberEngine {
     this.bossLight.position.set(0, 5, 0);
     this.scene.add(this.bossLight);
 
-    this.impactLight = new THREE.PointLight(0xd47a28, 0, 18, 1.8);
-    this.impactLight.position.set(0, 2, 0);
-    this.scene.add(this.impactLight);
+    // Fixed pre-allocated dynamic PointLight pools (zero runtime shader recompilation on WebGPU/WebGL2)
+    this.impactLights = [];
+    const impactSlotCount = this.isSoftwareGl ? 1 : 3;
+    for (let i = 0; i < impactSlotCount; i++) {
+      const light = new THREE.PointLight(0xd47a28, 0, 24, 1.65);
+      light.position.set(0, 2, 0);
+      this.scene.add(light);
+      this.impactLights.push({
+        light,
+        intensity: 0,
+        maxIntensity: 1,
+        decay: 22,
+        baseRange: 24,
+        startColor: new THREE.Color(0xd47a28),
+        endColor: new THREE.Color(0x9a1c14),
+        age: 0,
+        flickerSeed: i * 1.97,
+      });
+    }
+    this.impactLight = this.impactLights[0].light;
+
+    this.maxProjLights = this.isSoftwareGl ? 1 : this.settings.quality === 'low' ? 1 : this.settings.quality === 'medium' ? 2 : 3;
+    this.projLights = [];
+    for (let i = 0; i < this.maxProjLights; i++) {
+      const pl = new THREE.PointLight(0xff8c3a, 0, 14, 1.7);
+      pl.position.set(0, -100, 0);
+      this.scene.add(pl);
+      this.projLights.push(pl);
+    }
 
     // Shared geometries
     this.projGeo = new THREE.OctahedronGeometry(0.22, 0);
@@ -677,6 +797,43 @@ export class EmberEngine {
     this.splatterDecalGeo.rotateX(-Math.PI / 2);
     this.critRingGeo = new THREE.PlaneGeometry(2.0, 2.0);
     this.critCoreGeo = new THREE.PlaneGeometry(1.5, 1.5);
+
+    // Crossed two-plane streak geometry for 3D velocity-aligned gushing sparks (visible from any angle)
+    const sg = new THREE.BufferGeometry();
+    const hw = 0.22;
+    const hh = 0.5;
+    sg.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(
+        [
+          -hw, -hh, 0,  hw, -hh, 0,  hw, hh, 0,  -hw, hh, 0,
+           0, -hh, -hw,  0, -hh, hw,  0, hh, hw,   0, hh, -hw,
+        ],
+        3
+      )
+    );
+    sg.setAttribute(
+      'normal',
+      new THREE.Float32BufferAttribute(
+        [
+          0, 0, 1,  0, 0, 1,  0, 0, 1,  0, 0, 1,
+          1, 0, 0,  1, 0, 0,  1, 0, 0,  1, 0, 0,
+        ],
+        3
+      )
+    );
+    sg.setAttribute(
+      'uv',
+      new THREE.Float32BufferAttribute(
+        [
+          0, 0,  1, 0,  1, 1,  0, 1,
+          0, 0,  1, 0,  1, 1,  0, 1,
+        ],
+        2
+      )
+    );
+    sg.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+    this.sparkStreakGeo = sg;
 
     this.tex = createProceduralTextures(this.renderer);
     this.arena = buildArenaEnvironment(this.tex, this.settings.arenaStyle, this.runConfig.arenaSize);
@@ -861,6 +1018,8 @@ export class EmberEngine {
     );
     this.postProcessing = pp.postProcessing;
     this.bloomNode = pp.bloomNode;
+    this.rgbShiftNode = pp.rgbShiftNode;
+    this.filmIntensityNode = pp.filmIntensityNode;
     this.bloomStrength = pp.strength;
     this.bloomRadius = pp.radius;
     this.bloomThreshold = pp.threshold;
@@ -876,11 +1035,48 @@ export class EmberEngine {
     return 0xd47a28;
   }
 
-  private pulseImpactLight(pos: THREE.Vector3, color: number, intensity: number): void {
-    this.impactLight.position.set(pos.x, Math.max(0.9, pos.y + 0.5), pos.z);
-    this.impactLight.color.setHex(color);
-    this.impactLightIntensity = Math.max(this.impactLightIntensity, intensity);
-    this.impactLight.intensity = this.impactLightIntensity;
+  private pulseImpactLight(
+    pos: THREE.Vector3,
+    color: number,
+    intensity: number,
+    range = 24,
+    decayRate = 20
+  ): void {
+    // Pick an idle slot, or steal the weakest currently fading light
+    let slot = this.impactLights[0];
+    if (!slot) return;
+    for (let i = 1; i < this.impactLights.length; i++) {
+      const cand = this.impactLights[i];
+      if (cand.intensity < slot.intensity) {
+        slot = cand;
+      }
+    }
+    slot.light.position.set(pos.x, Math.max(0.85, pos.y + 0.55), pos.z);
+    slot.startColor.setHex(color);
+    // Warm-to-crimson temperature shift on fire/explosion lights (zero GC)
+    slot.startColor.getHSL(_tmpHsl);
+    if (_tmpHsl.h < 0.16 || _tmpHsl.h > 0.92) {
+      slot.endColor.setHex(0x8c120e);
+    } else {
+      slot.endColor.copy(slot.startColor).multiplyScalar(0.35);
+    }
+    slot.light.color.copy(slot.startColor);
+    slot.baseRange = range;
+    slot.light.distance = range;
+    slot.intensity = Math.max(slot.intensity * 0.65, intensity);
+    slot.maxIntensity = Math.max(slot.intensity, 0.1);
+    slot.decay = decayRate;
+    slot.age = 0;
+    slot.light.intensity = slot.intensity;
+    this.impactLightIntensity = Math.max(...this.impactLights.map((s) => s.intensity));
+  }
+
+  private fxBudgetMult(): number {
+    if (this.isSoftwareGl) return 0.45;
+    if (this.settings.quality === 'low') return 0.45;
+    if (this.settings.quality === 'medium') return 0.7;
+    if (this.settings.quality === 'high') return 0.9;
+    return 1.0;
   }
 
   private applyQualityPixelRatio(q: GraphicsQuality): void {
@@ -1152,6 +1348,28 @@ export class EmberEngine {
       return;
     }
 
+    if (this.phase === 'deathsdoor') {
+      if (code === 'Space' || code === 'Enter' || code === 'Escape') {
+        e.preventDefault();
+        this.skipDeathsDoorCinematic();
+      }
+      return;
+    }
+
+    if (this.phase === 'curio') {
+      if (code === 'Escape') {
+        this.skipCurioCorridor();
+      }
+      return;
+    }
+
+    if (this.phase === 'camp') {
+      if (code === 'Escape') {
+        this.skipCampfire();
+      }
+      return;
+    }
+
     if (code === 'Escape' || code === 'KeyP') {
       if (this.phase === 'playing') this.pauseGame();
       else if (this.phase === 'paused') this.resumeGame();
@@ -1247,7 +1465,11 @@ export class EmberEngine {
         const pp = attachPostProcessing(this.renderer, this.scene, this.camera, next.quality, this.isSoftwareGl);
         this.postProcessing = pp.postProcessing;
         this.bloomNode = pp.bloomNode;
+        this.rgbShiftNode = pp.rgbShiftNode;
+        this.filmIntensityNode = pp.filmIntensityNode;
         this.bloomStrength = pp.strength;
+        this.bloomRadius = pp.radius;
+        this.bloomThreshold = pp.threshold;
       }
     }
     if (styleChanged) {
@@ -1328,8 +1550,14 @@ export class EmberEngine {
     this.spawnShockwave(this.playerPos, 0xffd252, novaRadius, 0.58);
     this.spawnShockwave(this.playerPos, 0x3ef0ff, novaRadius * 0.72, 0.44);
     this.spawnCritShockwave(_vecA.set(this.playerPos.x, this.playerPos.y + 1.3, this.playerPos.z), 4.8, 0.42);
-    this.pulseImpactLight(this.playerPos, 0xffd252, 8.5);
-    this.spawnSmokeBurst(_vecA.set(this.playerPos.x, this.playerPos.y + 0.8, this.playerPos.z), 0xffc88a, 8, 2.2);
+    this.spawnExplosionFX(
+      _vecA.set(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z),
+      0xffb83c,
+      novaRadius * 0.48,
+      1.65,
+      0xffc88a
+    );
+    this.pulseImpactLight(this.playerPos, 0xffd252, 11.5, 30, 14);
 
     // Clear enemy projectiles inside blast radius
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -1407,9 +1635,13 @@ export class EmberEngine {
     this.audio.playExecute();
     this.spawnCritShockwave(targetPos, 3.6, 0.4);
     this.spawnShockwave(targetPos, 0xffd166, 4.4, 0.36);
+    this.spawnBloodMist(targetPos, toTarget, 0x8a0f18, 6, 1.55);
+    this.spawnSparks(targetPos, 0xffd858, 18, 1.4, toTarget);
+    this.pulseImpactLight(targetPos, 0xff8030, 8.5, 22, 18);
 
     const healAmt = 14 + (this.skillTree.bloodTithe ?? 0) * 2;
     this.hp = Math.min(this.maxHp, this.hp + healAmt);
+    if (this.deathsDoor) this.exitDeathsDoor();
     this.sanity = Math.min(100, this.sanity + 12);
     this.novaCharge = Math.min(100, this.novaCharge + 28 * (1 + (this.perks.novaforge ?? 0) * 0.35));
     this.obols += Math.round(4 * this.getStyleMult());
@@ -1635,7 +1867,7 @@ export class EmberEngine {
     const meta = FOCUS_META[this.focusMode];
     if (this.ammoMap[this.focusMode] >= meta.magSize || this.reloadingTimer > 0) return;
     const cogBoost = this.amulets.includes('clockworkCog') ? 0.72 : 1.0;
-    this.reloadTotal = meta.reloadTime * cogBoost;
+    this.reloadTotal = (meta.reloadTime * cogBoost) / Math.max(1, this.campReloadMult);
     this.reloadingTimer = this.reloadTotal;
     this.audio.playReload(false);
     this.emitHud();
@@ -1667,7 +1899,10 @@ export class EmberEngine {
     this.muzzleFlash = 1;
     this.shake = Math.max(this.shake, 0.24);
     this.audio.playShot(mode, true, evolved);
-    this.spawnSmokeBurst(muzzleWorld, color, 2, 0.6);
+    this.spawnSmokeBurst(muzzleWorld, color, 3, 0.72);
+    this.spawnSparks(muzzleWorld, color, 10, 1.15, baseDir);
+    this.spawnFireWisps(muzzleWorld, color, 4, 0.55, baseDir);
+    this.pulseImpactLight(muzzleWorld, color, 4.2, 14, 34);
 
     if (mode === 'daggers') {
       const shots = Math.max(3, this.ammoMap.daggers);
@@ -1877,12 +2112,21 @@ export class EmberEngine {
     if (node.nodeType === 'hub') {
       this.hp = Math.min(this.maxHp, this.hp + 35);
       this.sanity = Math.min(100, this.sanity + 35);
+      if (this.deathsDoor && this.hp >= Math.max(12, Math.round(this.maxHp * 0.15))) {
+        this.exitDeathsDoor();
+      }
     } else if (node.nodeType === 'altar') {
       this.altarTokens = Math.min(5, this.altarTokens + 1);
       this.openBlackAltar(false);
       return;
     } else if (node.nodeType === 'relic') {
       this.openAmuletSelection();
+      return;
+    } else if (node.nodeType === 'curio') {
+      this.openCurioCorridor();
+      return;
+    } else if (node.nodeType === 'camp') {
+      this.openCampfire();
       return;
     } else if (node.nodeType === 'boss' || loc === 'city') {
       this.spawnEnemy('oracleboss');
@@ -2459,6 +2703,19 @@ export class EmberEngine {
     this.ward = 2;
     this.sanity = 100;
     this.mindState = 'neutral';
+    this.deathsDoor = false;
+    this.deathsDoorHits = 0;
+    this.deathsDoorEntries = 0;
+    this.deathblowResistBonus = 0;
+    this.deathsDoorCinematic = null;
+    this.supplies = { holyWater: 2, salt: 2, key: 2, bandage: 2 };
+    this.curioState = null;
+    this.campState = null;
+    this.campCritBonus = 0;
+    this.campReloadMult = 1.0;
+    this.campSanityResist = 0;
+    this.campAmbushPending = false;
+    this.lastExpeditionWave = 0;
     this.flashlightOn = true;
     this.flashlight.intensity = 15.5;
     this.level = 4;
@@ -2550,6 +2807,19 @@ export class EmberEngine {
     this.narratorCaption = null;
     this.narratorTimer = 0;
     this.narratorCooldown = 0;
+    this.deathsDoor = false;
+    this.deathsDoorHits = 0;
+    this.deathsDoorEntries = 0;
+    this.deathblowResistBonus = 0;
+    this.deathsDoorCinematic = null;
+    this.supplies = { holyWater: 1, salt: 1, key: 1, bandage: 1 };
+    this.curioState = null;
+    this.campState = null;
+    this.campCritBonus = 0;
+    this.campReloadMult = 1.0;
+    this.campSanityResist = 0;
+    this.campAmbushPending = false;
+    this.lastExpeditionWave = 0;
     this.maxHp = 100 + hero.bonusHp + (this.skillTree.ironVessel ?? 0) * 15;
     this.hp = this.maxHp;
     this.ward = Math.min(3, (hero.startsWithWard ? 1 : 0) + (this.skillTree.wardborn ?? 0));
@@ -2985,11 +3255,23 @@ export class EmberEngine {
     for (const r of this.relics) this.scene.remove(r.group);
     this.relics = [];
     for (const s of this.sparks) {
-      this.scene.remove(s.sprite);
-      s.sprite.visible = false;
-      this.sparkPool.push(s.sprite);
+      this.scene.remove(s.mesh);
+      s.mesh.visible = false;
+      this.sparkPool.push(s.mesh);
     }
     this.sparks = [];
+    for (const fw of this.fireWisps) {
+      this.scene.remove(fw.sprite);
+      fw.sprite.visible = false;
+      this.fireWispPool.push(fw.sprite);
+    }
+    this.fireWisps = [];
+    for (const bm of this.bloodMists) {
+      this.scene.remove(bm.sprite);
+      bm.sprite.visible = false;
+      this.bloodMistPool.push(bm.sprite);
+    }
+    this.bloodMists = [];
     for (const w of this.shockwaves) {
       this.scene.remove(w.mesh);
       w.mesh.visible = false;
@@ -3042,7 +3324,13 @@ export class EmberEngine {
     this.nearWeaponDrop = null;
     this.popups = [];
     this.impactLightIntensity = 0;
-    this.impactLight.intensity = 0;
+    for (const slot of this.impactLights) {
+      slot.intensity = 0;
+      slot.light.intensity = 0;
+    }
+    for (const pl of this.projLights) {
+      pl.intensity = 0;
+    }
   }
 
   private tick(): void {
@@ -3083,6 +3371,11 @@ export class EmberEngine {
         this.updateTitleShowcase(dt);
       } else if (this.phase === 'playing') {
         this.updateGameplay(dt);
+      } else if (this.phase === 'deathsdoor' && this.deathsDoorCinematic) {
+        this.deathsDoorCinematic.remaining = Math.max(0, this.deathsDoorCinematic.remaining - dt);
+        if (this.deathsDoorCinematic.remaining <= 0) {
+          this.skipDeathsDoorCinematic();
+        }
       }
 
       const hasBoss = this.enemies.some((e) => ENEMY_INFO[e.kind].isBoss);
@@ -3100,11 +3393,66 @@ export class EmberEngine {
 
       if (this.rendererReady && !this.contextLost) {
         if (this.postProcessing && !this.isSoftwareGl && this.settings.quality !== 'low') {
+          if (this.settings.reduceMotion) {
+            updatePostProcessingParams(
+              this.bloomNode,
+              this.rgbShiftNode,
+              this.filmIntensityNode,
+              this.bloomStrength,
+              0.0004,
+              0,
+              0.04
+            );
+          } else {
+            const isPlaying = this.phase === 'playing';
+            const inDd = this.deathsDoor || this.phase === 'deathsdoor';
+            const beatPhase = (this.clockTime * 1.15) % 1;
+            const heartbeat = inDd
+              ? Math.exp(-Math.pow((beatPhase - 0.14) / 0.06, 2)) +
+                0.65 * Math.exp(-Math.pow((beatPhase - 0.34) / 0.07, 2))
+              : 0;
+            const madness = isPlaying ? Math.max(0, 1 - this.sanity / 100) : 0.14;
+            const afflictionBoost = isPlaying && this.mindState === 'affliction' ? 0.25 : 0;
+            const totalMadness = Math.min(1, madness + afflictionBoost);
+            const caAmount = Math.min(
+              0.0085,
+              0.0008 +
+                totalMadness * 0.0024 +
+                this.damageFlash * 0.004 +
+                this.critFlash * 0.0022 +
+                heartbeat * 0.0036
+            );
+            const caAngle =
+              this.damageFlash > 0.1 || inDd ? this.clockTime * 3.8 : this.clockTime * 0.35;
+            const bloodMoonBoost = this.activeEvent?.id === 'bloodMoon' ? 0.025 : 0;
+            const filmIntensity = Math.min(
+              0.19,
+              0.065 + totalMadness * 0.075 + bloodMoonBoost + (inDd ? 0.03 : 0)
+            );
+            const bloomTarget =
+              this.bloomStrength +
+              this.critFlash * 0.12 +
+              this.damageFlash * 0.06 +
+              this.bellPulse * 0.08 +
+              heartbeat * 0.1;
+            updatePostProcessingParams(
+              this.bloomNode,
+              this.rgbShiftNode,
+              this.filmIntensityNode,
+              bloomTarget,
+              caAmount,
+              caAngle,
+              filmIntensity
+            );
+          }
           try {
             this.postProcessing.render();
           } catch (err) {
             console.warn('[EmberEngine] postProcessing failed, falling back to direct render:', err);
             this.postProcessing = null;
+            this.bloomNode = null;
+            this.rgbShiftNode = null;
+            this.filmIntensityNode = null;
             this.renderer.render(this.scene, this.camera);
           }
         } else {
@@ -3186,13 +3534,21 @@ export class EmberEngine {
       fp.flameInner.scale.set(innerFlick, innerFlick * 1.12, innerFlick);
       fp.glowSprite.scale.setScalar(2.45 + flicker * 0.55);
       (fp.glowSprite.material as THREE.SpriteMaterial).opacity = 0.34 + flicker * 0.14;
-      if (this.sparks.length < 48 && Math.random() < dt * 2.4) {
+      if (this.sparks.length < 110 && Math.random() < dt * 3.8) {
         _vecA.set(
           fp.group.position.x + (Math.random() - 0.5) * 0.35,
           fp.group.position.y + 1.85 * fp.baseScale,
           fp.group.position.z + (Math.random() - 0.5) * 0.35
         );
-        this.spawnSparks(_vecA, 0xff9238, 1);
+        this.spawnSparks(_vecA, 0xffaa38, 1, 0.55);
+      }
+      if (this.fireWisps.length < 120 && Math.random() < dt * 5.2) {
+        _vecA.set(
+          fp.group.position.x + (Math.random() - 0.5) * 0.42,
+          fp.group.position.y + 1.65 * fp.baseScale,
+          fp.group.position.z + (Math.random() - 0.5) * 0.42
+        );
+        this.spawnFireWisps(_vecA, 0xff7a22, 1, 0.65 * fp.baseScale);
       }
     }
     for (const m of this.arena.floatingMonoliths) {
@@ -3239,11 +3595,38 @@ export class EmberEngine {
       this.weatherMat.opacity = THREE.MathUtils.lerp(this.weatherMat.opacity, 0, dt * 2.2);
     }
 
-    // Dynamic impact flash light decay (smooth even during hit-stop)
-    if (this.impactLightIntensity > 0.01) {
-      this.impactLightIntensity = Math.max(0, this.impactLightIntensity - dt * 22);
-      this.impactLight.intensity = this.impactLightIntensity;
+    // Dynamic pooled explosion & impact flash lights (temperature shift + flicker)
+    let peakImpact = 0;
+    for (let i = 0; i < this.impactLights.length; i++) {
+      const slot = this.impactLights[i];
+      if (slot.intensity > 0.01) {
+        slot.age += dt;
+        slot.intensity = Math.max(0, slot.intensity - dt * slot.decay);
+        const frac = 1 - Math.min(1, slot.intensity / Math.max(0.1, slot.maxIntensity));
+        slot.light.color.lerpColors(slot.startColor, slot.endColor, frac);
+        const flicker = 0.92 + Math.sin(this.clockTime * 38 + slot.flickerSeed) * 0.08;
+        slot.light.intensity = slot.intensity * flicker;
+        slot.light.distance = slot.baseRange * (0.7 + 0.3 * (1 - frac));
+        if (slot.intensity > peakImpact) peakImpact = slot.intensity;
+      } else if (slot.light.intensity !== 0) {
+        slot.light.intensity = 0;
+      }
     }
+    this.impactLightIntensity = peakImpact;
+
+    // Fade projectile light pool gently if there are no active projectiles
+    if (this.projectiles.length === 0) {
+      for (let i = 0; i < this.projLights.length; i++) {
+        const pl = this.projLights[i];
+        if (pl.intensity > 0.01) pl.intensity = Math.max(0, pl.intensity - dt * 18);
+        else if (pl.intensity !== 0) pl.intensity = 0;
+      }
+    }
+
+    // Animate 3D velocity-aligned sparks, rising fire wisps & arterial blood mist even during hit-stop
+    this.updateSparks(dt);
+    this.updateFireWisps(dt);
+    this.updateBloodMists(dt);
 
     // Shockwaves expand and fade (pooled, soft radial ring texture)
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
@@ -3632,7 +4015,6 @@ export class EmberEngine {
     this.updateProjectiles(dt);
     this.updateGems(dt, firing);
     this.updateRelics(dt);
-    this.updateSparks(dt);
     this.updateBloodDrops(dt);
 
     // Tick synergy ICDs & live DPS rolling window
@@ -3755,7 +4137,8 @@ export class EmberEngine {
         eyeResist /
         Math.max(0.5, heroResist);
       const wardMit = Math.max(0.55, 1 - (this.skillTree.wardborn ?? 0) * 0.12);
-      this.sanity = Math.max(0, this.sanity - dt * drain * wardMit);
+      const campMindMit = Math.max(0.45, 1 - this.campSanityResist);
+      this.sanity = Math.max(0, this.sanity - dt * drain * wardMit * campMindMit);
     }
 
     if (this.sanity <= 0) {
@@ -3958,6 +4341,31 @@ export class EmberEngine {
         this.playerVel.z -= nz * outVel;
       }
     }
+
+    // Resolve smooth cylindrical collision against ruins, pillars, obelisks, altars, trees & braziers
+    const pRadius = 0.62;
+    const cols = this.arena.colliders;
+    for (let i = 0; i < cols.length; i++) {
+      const col = cols[i];
+      if (this.playerPos.y >= col.height) continue;
+      const cdx = this.playerPos.x - col.x;
+      const cdz = this.playerPos.z - col.z;
+      const minD = col.r + pRadius;
+      const dSq = cdx * cdx + cdz * cdz;
+      if (dSq < minD * minD) {
+        const d = Math.sqrt(dSq) || 0.001;
+        const nx = cdx / d;
+        const nz = cdz / d;
+        this.playerPos.x = col.x + nx * minD;
+        this.playerPos.z = col.z + nz * minD;
+        const vn = this.playerVel.x * nx + this.playerVel.z * nz;
+        if (vn < 0) {
+          this.playerVel.x -= nx * vn;
+          this.playerVel.z -= nz * vn;
+        }
+      }
+    }
+
     const floorY = groundHeightAt(this.playerPos.x, this.playerPos.z, this.arenaRadius);
     if (this.playerPos.y <= floorY && this.playerVel.y <= 0) {
       this.playerPos.y = floorY;
@@ -3965,6 +4373,15 @@ export class EmberEngine {
       this.grounded = true;
     } else if (this.playerPos.y > floorY + 0.05) {
       this.grounded = false;
+    }
+
+    // Snap-tracked shadow frustum follows player so shadows stay crisp across entire 46m/64m arena
+    if (!this.isSoftwareGl && this.keyLight.castShadow) {
+      const snap = 2.0;
+      const sx = Math.round(this.playerPos.x / snap) * snap;
+      const sz = Math.round(this.playerPos.z / snap) * snap;
+      this.keyLight.target.position.set(sx, 0, sz);
+      this.keyLight.position.set(sx + 16, 30, sz + 12);
     }
 
     if (this.playerPos.y < ARENA_CONSTANTS.voidY) {
@@ -4206,11 +4623,15 @@ export class EmberEngine {
       this.reloadWeapon();
     }
 
-    // Muzzle barrel micro-sparks & smoke wisp on heavy weapons
-    this.spawnSparks(muzzleWorld, boltColor, this.focusMode === 'stormorb' ? 5 : 2);
-    if (this.focusMode === 'stormorb' || this.focusMode === 'lance' || this.focusMode === 'emberstar') {
-      this.spawnSmokeBurst(muzzleWorld, boltColor, 1, 0.45);
+    // Muzzle barrel directional sparks, flame wisps & gunsmoke on heavy weapons
+    this.spawnSparks(muzzleWorld, boltColor, this.focusMode === 'stormorb' ? 8 : this.focusMode === 'lance' ? 9 : 4, 1.05, baseDir);
+    if (this.focusMode === 'emberstar' || this.focusMode === 'lance' || this.focusMode === 'daggers') {
+      this.spawnFireWisps(muzzleWorld, boltColor, this.focusMode === 'emberstar' ? 3 : 1, this.focusMode === 'emberstar' ? 0.55 : 0.32, baseDir);
     }
+    if (this.focusMode === 'stormorb' || this.focusMode === 'lance' || this.focusMode === 'emberstar') {
+      this.spawnSmokeBurst(muzzleWorld, boltColor, 2, 0.52);
+    }
+    this.pulseImpactLight(muzzleWorld, boltColor, this.focusMode === 'lance' ? 4.4 : 2.6, 12, 38);
 
     // Tempest perk: chance to launch an extra seeking lightning bolt
     const tempestRank = this.perks.tempest ?? 0;
@@ -4570,6 +4991,19 @@ export class EmberEngine {
         this.ward = Math.min(4, this.ward + 1);
       }
       this.saveMidRun();
+      // Periodic skippable Darkest Dungeon interludes (Curio Corridor & Campfire Respite)
+      if (this.wave >= 3 && this.wave !== this.lastExpeditionWave) {
+        if (this.wave === 3 || (this.wave > 5 && (this.wave - 3) % 4 === 0)) {
+          this.lastExpeditionWave = this.wave;
+          this.openCurioCorridor();
+          return;
+        }
+        if (this.wave === 5 || (this.wave > 5 && (this.wave - 5) % 4 === 0)) {
+          this.lastExpeditionWave = this.wave;
+          this.openCampfire();
+          return;
+        }
+      }
       if (this.wave % 2 === 0) {
         this.openGiftSelection('wave');
         return;
@@ -4768,9 +5202,24 @@ export class EmberEngine {
       e.bleedTimer = Math.max(0, e.bleedTimer - dt);
       if (e.burnTimer > 0) {
         e.hp -= e.burnDps * dt;
+        if (this.fireWisps.length < 150 && Math.random() < dt * 9.5) {
+          _vecA.set(
+            e.pos.x + (Math.random() - 0.5) * e.radius * 0.9,
+            e.pos.y + Math.random() * 1.4,
+            e.pos.z + (Math.random() - 0.5) * e.radius * 0.9
+          );
+          this.spawnFireWisps(_vecA, 0xff7020, 1, 0.55 + Math.random() * 0.25);
+        }
+        if (this.sparks.length < 150 && Math.random() < dt * 4.5) {
+          this.spawnSparks(e.pos, 0xffa634, 1, 0.6);
+        }
       }
       if (e.bleedTimer > 0) {
         e.hp -= e.bleedDps * dt;
+        if (this.bloodMists.length < 64 && Math.random() < dt * 3.8) {
+          _vecA.set(e.pos.x, e.pos.y + 0.85, e.pos.z);
+          this.spawnBloodMist(_vecA, undefined, 0x8a0f18, 1, 0.65);
+        }
       }
       if (e.hp <= 0) {
         this.damageEnemy(i, 0.01, false, false, false, e.pos);
@@ -4893,6 +5342,11 @@ export class EmberEngine {
           e.bundle.telegraphRing.position.set(e.pos.x, 0.06, e.pos.z);
         }
         if (e.bundle.parts.bell) e.bundle.parts.bell.rotation.z = Math.sin(e.age * 5.2) * 0.25;
+        if (e.actionTimer > 0 && e.actionTimer <= 0.65 && this.enemies.length < 24) {
+          e.bundle.bodyMat.emissive.setHex(0xa855f7);
+          e.bundle.bodyMat.emissiveIntensity = (1 - e.actionTimer / 0.65) * 2.2;
+          if (Math.random() < dt * 10) this.spawnSparks(e.pos, 0xa855f7, 1, 0.55);
+        }
         if (e.actionTimer <= 0 && this.enemies.length < 24) {
           e.actionTimer = 5.8;
           this.spawnShockwave(e.pos, 0x8d45bf, 5.2, 0.55);
@@ -4904,8 +5358,14 @@ export class EmberEngine {
         e.pos.x += (Math.cos(e.orbitAngle) * desiredR - e.pos.x) * dt * 1.2;
         e.pos.z += (Math.sin(e.orbitAngle) * desiredR - e.pos.z) * dt * 1.2;
         e.pos.y = 2.5 + Math.sin(e.age * 2.4 + e.bobSeed) * 0.45;
+        if (e.actionTimer > 0 && e.actionTimer <= 0.55) {
+          const charge = 1 - e.actionTimer / 0.55;
+          if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.2 + charge * 3.0;
+          if (Math.random() < dt * 9) this.spawnSparks(e.pos, 0x46efff, 1, 0.5);
+        }
         if (e.actionTimer <= 0) {
           e.actionTimer = 3.8;
+          if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.2;
           const aim = this.playerPos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(e.pos).normalize();
           this.spawnProjectile(e.pos.clone(), aim, 14, 14 * diffMod.enemyDamage, false, false, 0.28, 0, 1, 0x2e8f7b);
           if (this.enemies.length < 26 && this.rng.next() < 0.45) {
@@ -5035,8 +5495,17 @@ export class EmberEngine {
           e.bundle.parts.wings[0].rotation.z = flap;
           e.bundle.parts.wings[1].rotation.z = -flap;
         }
+        if (e.actionTimer > 0 && e.actionTimer <= 0.6) {
+          const charge = 1 - e.actionTimer / 0.6;
+          if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.4 + charge * 3.4;
+          if (Math.random() < dt * 11) {
+            _vecB.set(e.pos.x, e.pos.y + 1.2, e.pos.z);
+            this.spawnFireWisps(_vecB, 0xff7a24, 1, 0.42 + charge * 0.28);
+          }
+        }
         if (e.actionTimer <= 0) {
           e.actionTimer = 3.4;
+          if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.4;
           const aim = this.playerPos.clone().add(new THREE.Vector3(0, 1.0, 0)).sub(e.pos).normalize();
           this.spawnProjectile(
             e.pos.clone().add(new THREE.Vector3(0, 1.2, 0)),
@@ -5078,6 +5547,22 @@ export class EmberEngine {
         const inv = limit / Math.sqrt(rSq);
         e.pos.x *= inv;
         e.pos.z *= inv;
+      }
+
+      // Push enemies cleanly around arena ruins, pillars, trees & braziers
+      const cols = this.arena.colliders;
+      for (let ci = 0; ci < cols.length; ci++) {
+        const col = cols[ci];
+        if (info.flying && (col.height < 4.0 || e.pos.y > col.height - 0.2)) continue;
+        const cdx = e.pos.x - col.x;
+        const cdz = e.pos.z - col.z;
+        const minD = col.r + e.radius * 0.72;
+        const dSq = cdx * cdx + cdz * cdz;
+        if (dSq < minD * minD) {
+          const d = Math.sqrt(dSq) || 0.001;
+          e.pos.x = col.x + (cdx / d) * minD;
+          e.pos.z = col.z + (cdz / d) * minD;
+        }
       }
 
       const foeGroundY = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius);
@@ -5151,14 +5636,371 @@ export class EmberEngine {
     const pactDmg = this.runConfig.pact === 'blood' ? 1.25 : 1.0;
     const madnessDmg = 1 + (this.runConfig.madnessRank ?? 0) * 0.05;
     if (sourceLabel) this.lastHitSource = sourceLabel;
-    this.hp = Math.max(0, this.hp - amount * pactDmg * madnessDmg);
+    const finalDmg = amount * pactDmg * madnessDmg;
     this.sanity = Math.max(0, this.sanity - 4);
     this.styleScore = Math.max(0, this.styleScore - 180);
     this.invulnTimer = 0.72;
     this.damageFlash = 1.0;
     this.shake = 0.44;
     this.audio.playDamage();
-    if (this.hp <= 0) this.endRun('hp');
+
+    if (this.deathsDoor) {
+      this.hp = 1;
+      this.deathsDoorHits++;
+      const resistPct = this.getDeathblowResistPct(this.deathsDoorHits - 1);
+      if (Math.random() * 100 < resistPct) {
+        this.hitStopTimer = 0.06;
+        this.invulnTimer = 1.15;
+        this.bellPulse = 1;
+        this.spawnShockwave(this.playerPos, 0xe03a3e, 5.8, 0.42);
+        this.audio.playBell(0.32, 110);
+        this.showBanner(
+          this.settings.lang === 'pl' ? 'ODPARTO CIOS ŚMIERCI!' : 'DEATHBLOW RESISTED!',
+          `${this.settings.lang === 'pl' ? 'Odporność' : 'Resist'}: ${resistPct}%`,
+          'crimson',
+          2.0
+        );
+        this.emitHud();
+        return;
+      }
+      this.hp = 0;
+      this.deathsDoor = false;
+      this.endRun('hp');
+      return;
+    }
+
+    if (this.hp - finalDmg <= 0) {
+      this.hp = 1;
+      this.deathsDoor = true;
+      this.deathsDoorHits = 0;
+      this.deathsDoorEntries++;
+      const q = DEATHS_DOOR_QUOTES[Math.floor(Math.random() * DEATHS_DOOR_QUOTES.length)];
+      this.deathsDoorCinematic = {
+        quote: q.main[this.settings.lang],
+        subQuote: q.sub[this.settings.lang],
+        resistChance: this.getDeathblowResistPct(0),
+        timesEntered: this.deathsDoorEntries,
+        remaining: 4.8,
+        duration: 4.8,
+      };
+      this.phase = 'deathsdoor';
+      this.keys.clear();
+      this.mouseDown = false;
+      this.touchFiring = false;
+      this.exitPointerLock();
+      this.audio.playBell(0.42, 82.4);
+      this.bellPulse = 1;
+      this.emitHud();
+      return;
+    }
+
+    this.hp = Math.max(0, this.hp - finalDmg);
+  }
+
+  private getDeathblowResistPct(priorHits = this.deathsDoorHits): number {
+    const virtueBonus = this.mindState === 'virtue' ? 12 : 0;
+    const raw =
+      67 -
+      priorHits * 12 +
+      virtueBonus +
+      Math.round(this.deathblowResistBonus * 100);
+    return Math.max(15, Math.min(92, raw));
+  }
+
+  private exitDeathsDoor(): void {
+    if (!this.deathsDoor) return;
+    this.deathsDoor = false;
+    this.deathsDoorHits = 0;
+    this.showBanner(
+      this.settings.lang === 'pl' ? 'WROTA ŚMIERCI ZAMKNIĘTE' : "DEATH'S DOOR SEALED",
+      this.settings.lang === 'pl' ? 'Odzyskałeś oddech w ciemności' : 'You clawed back from the brink',
+      'gold',
+      2.2
+    );
+    this.audio.playRelic();
+  }
+
+  skipDeathsDoorCinematic(): void {
+    if (this.phase !== 'deathsdoor') return;
+    this.deathsDoorCinematic = null;
+    this.phase = 'playing';
+    this.invulnTimer = Math.max(this.invulnTimer, 1.8);
+    this.lastTime = performance.now();
+    this.requestPointerLock();
+    this.emitHud();
+  }
+
+  private applyExpeditionEffect(effect: ExpeditionEffect): void {
+    if (effect.maxHp) {
+      this.maxHp += effect.maxHp;
+      this.hp += effect.maxHp;
+    }
+    if (effect.hp) {
+      this.hp = Math.max(1, Math.min(this.maxHp, this.hp + effect.hp));
+    }
+    if (effect.hpPct) {
+      const delta = Math.round(this.maxHp * effect.hpPct);
+      this.hp = Math.max(1, Math.min(this.maxHp, this.hp + delta));
+    }
+    if (effect.clearDeathsDoor || (this.deathsDoor && this.hp >= Math.max(12, Math.round(this.maxHp * 0.15)))) {
+      this.exitDeathsDoor();
+    }
+    if (effect.sanity) {
+      this.sanity = Math.max(1, Math.min(100, this.sanity + effect.sanity));
+    }
+    if (effect.clearAffliction && this.mindState === 'affliction') {
+      this.mindState = 'neutral';
+    }
+    if (effect.grantVirtue) {
+      this.mindState = 'virtue';
+      this.sanity = Math.max(this.sanity, 78);
+    }
+    if (effect.obols) {
+      this.obols = Math.max(0, this.obols + effect.obols);
+      if (effect.obols > 0) this.obolsEarned += effect.obols;
+    }
+    if (effect.ward) {
+      this.ward = Math.min(5, this.ward + effect.ward);
+    }
+    if (effect.altarToken) {
+      this.altarTokens = Math.min(6, this.altarTokens + effect.altarToken);
+    }
+    if (effect.dmgMult) {
+      this.bonusDmgMult *= effect.dmgMult;
+    }
+    if (effect.critBonus) {
+      this.campCritBonus += effect.critBonus;
+    }
+    if (effect.reloadMult) {
+      this.campReloadMult *= effect.reloadMult;
+    }
+    if (effect.sanityResist) {
+      this.campSanityResist = Math.min(0.6, this.campSanityResist + effect.sanityResist);
+    }
+    if (effect.deathsDoorResistBonus) {
+      this.deathblowResistBonus = Math.min(0.25, this.deathblowResistBonus + effect.deathsDoorResistBonus);
+    }
+    if (effect.addSupply) {
+      for (const [k, v] of Object.entries(effect.addSupply)) {
+        if (v) {
+          const sk = k as SupplyKind;
+          this.supplies[sk] = Math.min(9, (this.supplies[sk] ?? 0) + v);
+        }
+      }
+    }
+    if (effect.grantAmulet && this.amulets.length < 10) {
+      const choices = pickAmuletChoices(this.amulets);
+      if (choices.length > 0) {
+        const chosen = choices[0];
+        this.amulets.push(chosen);
+      }
+    }
+    if (effect.nightWatch && this.campState) {
+      this.campState.nightWatchActive = true;
+    }
+    if (effect.ambushRiskDelta && this.campState) {
+      this.campState.ambushRisk = Math.max(0, Math.min(90, this.campState.ambushRisk + effect.ambushRiskDelta));
+    }
+    if (effect.triggerAmbush) {
+      this.campAmbushPending = true;
+    }
+  }
+
+  openCurioCorridor(): void {
+    this.curioState = {
+      curios: rollCurios(3),
+      currentIndex: 0,
+      resolved: [],
+      lastResult: null,
+      supplies: { ...this.supplies },
+      completed: false,
+    };
+    this.phase = 'curio';
+    this.keys.clear();
+    this.mouseDown = false;
+    this.touchFiring = false;
+    this.exitPointerLock();
+    this.audio.playBell(0.24, 146.8);
+    this.emitHud();
+  }
+
+  interactCurio(supply?: SupplyKind): void {
+    if (this.phase !== 'curio' || !this.curioState || this.curioState.lastResult || this.curioState.completed) {
+      return;
+    }
+    const id = this.curioState.curios[this.curioState.currentIndex];
+    if (!id) return;
+    const def = getCurioDef(id);
+    const lang = this.settings.lang;
+    let outcome;
+    let usedSupply: CurioLogEntry['usedSupply'] = 'bare';
+
+    if (supply) {
+      if ((this.supplies[supply] ?? 0) <= 0) return;
+      this.supplies[supply]--;
+      usedSupply = supply;
+      if (supply === def.idealSupply) {
+        outcome = pickWeighted(def.cleansedOutcomes);
+        this.audio.playRelic();
+      } else {
+        outcome = def.wrongSupplyOutcome;
+        this.audio.playDamage();
+      }
+    } else {
+      outcome = pickWeighted(def.bareOutcomes);
+      if (outcome.tone === 'curse') this.audio.playDamage();
+      else this.audio.playRelic();
+    }
+
+    this.applyExpeditionEffect(outcome.effect);
+    const entry: CurioLogEntry = {
+      curioId: id,
+      usedSupply,
+      title: outcome.title[lang],
+      narrative: outcome.narrative[lang],
+      summary: formatEffectSummary(outcome.effect, lang),
+      tone: outcome.tone,
+    };
+    this.curioState.lastResult = entry;
+    this.curioState.resolved.push(entry);
+    this.curioState.supplies = { ...this.supplies };
+    this.emitHud();
+  }
+
+  leaveCurio(): void {
+    if (this.phase !== 'curio' || !this.curioState || this.curioState.completed) return;
+    const id = this.curioState.curios[this.curioState.currentIndex];
+    if (!id) return;
+    const lang = this.settings.lang;
+    const entry: CurioLogEntry = {
+      curioId: id,
+      usedSupply: 'skip',
+      title: lang === 'pl' ? 'Ominięto bez dotykania' : 'Passed Unscathed',
+      narrative:
+        lang === 'pl'
+          ? 'Mroczna osobliwość zostaje za tobą w ciszy pochodni.'
+          : 'The dark relic recedes undisturbed behind your torchlight.',
+      summary: lang === 'pl' ? 'Bez zmian' : 'No change',
+      tone: 'mixed',
+    };
+    this.curioState.resolved.push(entry);
+    this.curioState.currentIndex++;
+    this.curioState.lastResult = null;
+    if (this.curioState.currentIndex >= this.curioState.curios.length) {
+      this.curioState.completed = true;
+    }
+    this.emitHud();
+  }
+
+  nextCurio(): void {
+    if (this.phase !== 'curio' || !this.curioState) return;
+    this.curioState.lastResult = null;
+    this.curioState.currentIndex++;
+    if (this.curioState.currentIndex >= this.curioState.curios.length) {
+      this.curioState.completed = true;
+    }
+    this.emitHud();
+  }
+
+  skipCurioCorridor(): void {
+    if (this.phase !== 'curio') return;
+    this.curioState = null;
+    this.phase = 'playing';
+    this.invulnTimer = Math.max(this.invulnTimer, 1.4);
+    this.lastTime = performance.now();
+    this.requestPointerLock();
+    this.emitHud();
+  }
+
+  openCampfire(): void {
+    this.campState = {
+      respitePoints: 12,
+      maxRespitePoints: 12,
+      availableRituals: rollCampRituals(6),
+      usedRituals: [],
+      nightWatchActive: false,
+      ambushRisk: 35,
+      log: [],
+      endingResult: null,
+    };
+    this.phase = 'camp';
+    this.keys.clear();
+    this.mouseDown = false;
+    this.touchFiring = false;
+    this.exitPointerLock();
+    this.audio.playBell(0.24, 196);
+    this.emitHud();
+  }
+
+  useCampRitual(id: CampRitualId): void {
+    if (this.phase !== 'camp' || !this.campState || this.campState.endingResult) return;
+    if (this.campState.usedRituals.includes(id)) return;
+    const def = getCampRitualDef(id);
+    if (this.campState.respitePoints < def.cost) return;
+    if (def.obolCost !== undefined && this.obols < def.obolCost) return;
+    if (def.hpCost !== undefined && this.hp <= def.hpCost + 1) return;
+    if (def.sanityCost !== undefined && this.sanity < def.sanityCost) return;
+
+    this.campState.respitePoints -= def.cost;
+    this.campState.usedRituals.push(id);
+    if (def.obolCost) this.obols = Math.max(0, this.obols - def.obolCost);
+    if (def.hpCost) this.hp = Math.max(1, this.hp - def.hpCost);
+    if (def.sanityCost) this.sanity = Math.max(1, this.sanity - def.sanityCost);
+
+    const outcome = pickWeighted(def.outcomes);
+    this.applyExpeditionEffect(outcome.effect);
+    const lang = this.settings.lang;
+    const logEntry: CampLogEntry = {
+      ritualId: id,
+      title: outcome.title[lang],
+      narrative: outcome.narrative[lang],
+      summary: formatEffectSummary(outcome.effect, lang),
+      tone: outcome.tone,
+    };
+    this.campState.log.push(logEntry);
+    this.audio.playRelic();
+    this.emitHud();
+  }
+
+  finishCampfire(): void {
+    if (this.phase !== 'camp' || !this.campState || this.campState.endingResult) return;
+    const res = rollCampEnding(
+      this.campState.nightWatchActive,
+      this.campState.ambushRisk,
+      this.sanity,
+      this.settings.lang
+    );
+    this.applyExpeditionEffect(res.effect);
+    this.campState.endingResult = res.ending;
+    if (res.ending.kind === 'ambush') {
+      this.audio.playEventBell();
+    } else {
+      this.audio.playBell(0.28, 220);
+    }
+    this.emitHud();
+  }
+
+  skipCampfire(): void {
+    if (this.phase !== 'camp') return;
+    const shouldAmbush = this.campAmbushPending;
+    this.campAmbushPending = false;
+    this.campState = null;
+    this.phase = 'playing';
+    this.invulnTimer = Math.max(this.invulnTimer, 1.4);
+    this.lastTime = performance.now();
+    if (shouldAmbush) {
+      this.showBanner(
+        this.settings.lang === 'pl' ? 'ZASADZKA W CIEMNOŚCI!' : 'NIGHT AMBUSH!',
+        this.settings.lang === 'pl' ? 'Wrogowie wyszli zza ognia!' : 'Raiders strike from the ashes!',
+        'crimson',
+        2.8
+      );
+      this.spawnEnemy('hound');
+      this.spawnEnemy('cultist');
+      this.spawnEnemy('flagellant');
+    }
+    this.requestPointerLock();
+    this.emitHud();
   }
 
   private isProtectedByProphet(enemy: EnemyEntity): boolean {
@@ -5204,9 +6046,54 @@ export class EmberEngine {
         p.core.rotation.y += dt * 11;
       }
 
+      // Collide projectiles with solid ruined pillars, obelisks, altars, trees & braziers (tactical cover!)
+      let hitCover = false;
+      const cols = this.arena.colliders;
+      for (let ci = 0; ci < cols.length; ci++) {
+        const col = cols[ci];
+        if (p.pos.y > col.height + 0.15 || p.pos.y < 0) continue;
+        const cdx = p.pos.x - col.x;
+        const cdz = p.pos.z - col.z;
+        const hitR = col.r + p.radius * 0.8;
+        if (cdx * cdx + cdz * cdz <= hitR * hitR) {
+          if (p.splashRadius > 0) {
+            this.spawnExplosionFX(p.pos, p.color, p.splashRadius, 1.05);
+          } else {
+            this.spawnSparks(p.pos, p.color, 8, 1.05);
+            this.spawnFireWisps(p.pos, p.color, 2, 0.4);
+            this.pulseImpactLight(p.pos, p.color, 3.8, 13, 28);
+          }
+          hitCover = true;
+          break;
+        }
+      }
+      if (hitCover) {
+        this.removeProjectile(i);
+        continue;
+      }
+
+      // Dynamic fire / ember / arcane trails along flying projectiles
+      const isHeavyTrail = p.splashRadius > 0 || p.color === 0xff7d30 || p.color === 0xd47a28;
+      const trailChance = isHeavyTrail ? 26 : p.fromPlayer ? 12 : 9;
+      if (this.fireWisps.length < Math.round(165 * this.fxBudgetMult()) && Math.random() < dt * trailChance) {
+        const wScale = Math.max(0.28, p.radius * (isHeavyTrail ? 1.85 : 1.15));
+        this.spawnFireWisps(p.pos, p.color, 1, wScale, undefined, 0.16 + (isHeavyTrail ? 0.16 : 0.06));
+        if (isHeavyTrail && this.sparks.length < Math.round(165 * this.fxBudgetMult()) && Math.random() < 0.45) {
+          this.spawnSparks(p.pos, p.color, 1, 0.45);
+        }
+        if (p.splashRadius >= 3.2 && this.smokes.length < Math.round(40 * this.fxBudgetMult()) && Math.random() < 0.32) {
+          this.spawnSmokeBurst(p.pos, 0x2a1f1c, 1, 0.48);
+        }
+      }
+
       if (p.pos.y <= 0.05 && p.pos.x * p.pos.x + p.pos.z * p.pos.z <= this.arenaRadius * this.arenaRadius) {
-        this.spawnSparks(p.pos, p.color, 4);
-        if (p.splashRadius > 0) this.spawnShockwave(p.pos, p.color, p.splashRadius, 0.36);
+        if (p.splashRadius > 0) {
+          this.spawnExplosionFX(p.pos, p.color, p.splashRadius, 1.05);
+        } else {
+          this.spawnSparks(p.pos, p.color, 7, 0.9);
+          this.spawnFireWisps(p.pos, p.color, 2, 0.42);
+          this.pulseImpactLight(p.pos, p.color, 3.6, 12, 30);
+        }
         this.removeProjectile(i);
         continue;
       }
@@ -5219,11 +6106,13 @@ export class EmberEngine {
           p.pos.distanceTo(this.arena.secretWall.position) <= 2.6 + p.radius
         ) {
           this.secretWallHp--;
-          this.spawnSparks(p.pos, 0xd47a28, 10);
+          this.spawnSparks(p.pos, 0xd47a28, 16, 1.25);
+          this.spawnFireWisps(p.pos, 0xff8c28, 4, 0.65);
+          this.pulseImpactLight(p.pos, 0xff8c28, 6.2, 18, 22);
           this.shake = Math.max(this.shake, 0.16);
           if (this.secretWallHp <= 0) {
             this.arena.setSecretBroken(true);
-            this.spawnShockwave(this.arena.secretWall.position, 0xd47a28, 5.2, 0.45);
+            this.spawnExplosionFX(this.arena.secretWall.position, 0xd47a28, 5.2, 1.35);
             this.audio.playBell(0.4, 98);
             this.showBanner(COPY[this.settings.lang].secretFoundBanner, undefined, 'gold', 2.6);
           }
@@ -5276,7 +6165,11 @@ export class EmberEngine {
               if (p.pos.distanceTo(_vecC) <= (ENEMY_INFO[e.kind].isBoss ? 1.55 : 0.85)) isCrit = true;
             }
             const pearlBonus = this.amulets.includes('blackPearl') ? 0.1 : 0;
-            if (!isCrit && (this.inLight || this.mindState === 'virtue' || pearlBonus > 0) && Math.random() < (this.mindState === 'virtue' ? 0.2 : 0.1) + pearlBonus) {
+            if (
+              !isCrit &&
+              (this.inLight || this.mindState === 'virtue' || pearlBonus > 0 || this.campCritBonus > 0) &&
+              Math.random() < (this.mindState === 'virtue' ? 0.2 : 0.1) + pearlBonus + this.campCritBonus
+            ) {
               isCrit = true;
             }
             const protectedAura = this.isProtectedByProphet(e) && !isCrit;
@@ -5326,10 +6219,7 @@ export class EmberEngine {
             }
 
             if (p.splashRadius > 0) {
-              this.spawnShockwave(p.pos, p.color, p.splashRadius, 0.42);
-              this.spawnSparks(p.pos, p.color, 10);
-              this.spawnSmokeBurst(p.pos, p.color, 3, 1.15);
-              this.pulseImpactLight(p.pos, p.color, 5.2);
+              this.spawnExplosionFX(p.pos, p.color, p.splashRadius, 1.15);
               for (let k = this.enemies.length - 1; k >= 0; k--) {
                 const other = this.enemies[k];
                 if (!other || other.id === e.id) continue;
@@ -5373,6 +6263,33 @@ export class EmberEngine {
         }
       }
     }
+
+    // Assign fixed pre-allocated dynamic PointLight pool to highest-priority nearby projectiles (zero array GC)
+    if (this.projLights.length > 0 && this.projectiles.length > 0) {
+      const scored = this.projScoreBuf;
+      scored.length = 0;
+      for (let i = 0; i < this.projectiles.length; i++) {
+        const pr = this.projectiles[i];
+        const distSq = pr.pos.distanceToSquared(this.playerPos);
+        const priority = (pr.splashRadius > 0 ? 120 : 0) + (pr.fromPlayer ? 45 : 65) - distSq * 0.25;
+        scored.push({ proj: pr, score: priority });
+      }
+      scored.sort((a, b) => b.score - a.score);
+      for (let i = 0; i < this.projLights.length; i++) {
+        const pl = this.projLights[i];
+        const pick = scored[i];
+        if (pick) {
+          const pr = pick.proj;
+          pl.position.copy(pr.pos);
+          pl.color.setHex(pr.color);
+          const flicker = 0.9 + Math.sin(this.clockTime * 36 + i * 2.1) * 0.1;
+          pl.intensity = (pr.splashRadius > 0 ? 4.8 : pr.fromPlayer ? 2.6 : 3.2) * flicker;
+          pl.distance = pr.splashRadius > 0 ? 18 : 13;
+        } else if (pl.intensity !== 0) {
+          pl.intensity = 0;
+        }
+      }
+    }
   }
 
   private enemyBloodColor(kind: EnemyKind): number {
@@ -5406,8 +6323,11 @@ export class EmberEngine {
     this.audio.playHit(isCrit, armored);
     if (armored) this.audio.playRicochet(true);
     else if (isCrit) this.audio.playBloodSplash();
-    this.spawnSparks(hitPoint, isCrit ? 0xffdf68 : armored ? 0xb490ff : 0xff7a30, isCrit ? 10 : armored ? 7 : 4);
-    this.spawnBloodSplatter(hitPoint, hitDir, bloodColor, isCrit ? 12 : armored ? 3 : 6, isCrit ? 1.35 : 0.9);
+    this.spawnSparks(hitPoint, isCrit ? 0xffdf68 : armored ? 0xb490ff : 0xff8a30, isCrit ? 15 : armored ? 10 : 6, isCrit ? 1.35 : 0.95, hitDir);
+    this.spawnBloodSplatter(hitPoint, hitDir, bloodColor, isCrit ? 18 : armored ? 4 : 9, isCrit ? 1.45 : 1.0);
+    if (!armored && (isCrit || Math.random() < 0.65)) {
+      this.spawnBloodMist(hitPoint, hitDir, bloodColor, isCrit ? 4 : 2, isCrit ? 1.3 : 0.85);
+    }
 
     if (isCrit) {
       this.critsLanded++;
@@ -5497,11 +6417,22 @@ export class EmberEngine {
       }
       if (!this.trainingMode) this.callbacks.onKill(e.kind);
       this.audio.playKill(info.isBoss);
-      this.spawnSparks(pos, info.isBoss ? 0xffd066 : 0xff5a22, info.isBoss ? 26 : 10);
-      this.spawnBloodSplatter(pos, hitDir, bloodColor, info.isBoss ? 36 : 16, info.isBoss ? 1.85 : 1.15);
-      this.spawnBloodDecal(pos, bloodColor, info.isBoss ? 2.6 : 1.15 + Math.random() * 0.55);
-      this.spawnSmokeBurst(pos, info.isBoss ? 0xffd088 : bloodColor, info.isBoss ? 10 : 3, info.isBoss ? 2.2 : 1.0);
-      this.pulseImpactLight(pos, info.isBoss ? 0xffc852 : 0xff5a22, info.isBoss ? 11.0 : 4.2);
+      this.spawnSparks(pos, info.isBoss ? 0xffd066 : 0xff7224, info.isBoss ? 36 : 16, info.isBoss ? 1.65 : 1.15, hitDir);
+      this.spawnBloodSplatter(pos, hitDir, bloodColor, info.isBoss ? 48 : 24, info.isBoss ? 1.95 : 1.25);
+      this.spawnBloodMist(pos, hitDir, bloodColor, info.isBoss ? 9 : 4, info.isBoss ? 2.1 : 1.25);
+      this.spawnBloodDecal(pos, bloodColor, info.isBoss ? 2.8 : 1.25 + Math.random() * 0.6);
+      if (hitDir) {
+        _vecB.copy(pos).addScaledVector(hitDir, 1.3 + Math.random() * 1.1);
+        this.spawnBloodDecal(_vecB, bloodColor, info.isBoss ? 1.9 : 0.85 + Math.random() * 0.45);
+      }
+      if (info.isBoss) {
+        this.spawnExplosionFX(pos, 0xffaa38, 8.5, 2.0, 0xffd088);
+        this.pulseImpactLight(pos, 0xffc852, 13.5, 34, 12);
+      } else {
+        this.spawnFireWisps(pos, 0xff6e24, 3, 0.72);
+        this.spawnSmokeBurst(pos, bloodColor, 3, 1.1);
+        this.pulseImpactLight(pos, 0xff6222, 5.8, 20, 20);
+      }
 
       if (isCrit) {
         this.audio.playCritCrunch();
@@ -5762,38 +6693,65 @@ export class EmberEngine {
     if (justPressed(9)) this.pauseGame();
   }
 
-  private spawnSparks(origin: THREE.Vector3, color: number, count: number): void {
-    const budget = Math.min(count, Math.max(0, 72 - this.sparks.length));
+  private spawnSparks(
+    origin: THREE.Vector3,
+    color: number,
+    count: number,
+    power = 1.0,
+    dir?: THREE.Vector3
+  ): void {
+    const maxSparks = Math.round(180 * this.fxBudgetMult());
+    const budget = Math.min(count, Math.max(0, maxSparks - this.sparks.length));
+    _tmpColorC.setHex(color);
+    _tmpColorA.copy(_tmpColorC).lerp(_whiteHot, 0.52);
+    _tmpColorB.copy(_tmpColorC).multiplyScalar(0.55);
     for (let i = 0; i < budget; i++) {
-      let sprite = this.sparkPool.pop();
-      if (sprite) {
-        const mat = sprite.material as THREE.SpriteMaterial;
-        mat.color.setHex(color);
-        mat.opacity = 0.95;
-        sprite.visible = true;
+      const startColor = _tmpColorA.clone();
+      const endColor = _tmpColorB.clone();
+      let mesh = this.sparkPool.pop();
+      if (mesh) {
+        const mat = mesh.material as THREE.MeshBasicMaterial;
+        mat.color.copy(startColor);
+        mat.opacity = 0.96;
+        mesh.visible = true;
       } else {
-        const mat = new THREE.SpriteMaterial({
-          map: this.tex.sparkStreak,
-          color,
+        const mat = new THREE.MeshBasicMaterial({
+          map: this.tex.sparkHot,
+          color: startColor,
           transparent: true,
-          opacity: 0.95,
+          opacity: 0.96,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
+          side: THREE.DoubleSide,
         });
-        sprite = new THREE.Sprite(mat);
+        mesh = new THREE.Mesh(this.sparkStreakGeo, mat);
       }
-      const baseScale = 0.2 + Math.random() * 0.22;
-      sprite.position.copy(origin);
-      sprite.scale.set(baseScale * 0.65, baseScale * 1.45, 1);
+      const baseScale = (0.16 + Math.random() * 0.16) * (0.8 + power * 0.25);
+      mesh.position.copy(origin);
+      mesh.scale.set(baseScale, baseScale * 2.2, baseScale);
+
       const a = Math.random() * Math.PI * 2;
-      const spd = 2.8 + Math.random() * 6.8;
-      this.scene.add(sprite);
+      const spd = (3.4 + Math.random() * 7.8) * power;
+      let vx = Math.cos(a) * spd;
+      let vy = (2.6 + Math.random() * 5.8) * power;
+      let vz = Math.sin(a) * spd;
+      if (dir) {
+        const jet = (4.2 + Math.random() * 6.5) * power;
+        vx += dir.x * jet;
+        vy += dir.y * jet * 0.65;
+        vz += dir.z * jet;
+      }
+
+      this.scene.add(mesh);
       this.sparks.push({
-        sprite,
-        vel: new THREE.Vector3(Math.cos(a) * spd, 2.2 + Math.random() * 5.0, Math.sin(a) * spd),
+        mesh,
+        vel: new THREE.Vector3(vx, vy, vz),
         life: 0,
-        maxLife: 0.26 + Math.random() * 0.22,
+        maxLife: 0.34 + Math.random() * 0.38,
         baseScale,
+        startColor,
+        endColor,
+        bounces: 0,
       });
     }
   }
@@ -5803,19 +6761,254 @@ export class EmberEngine {
       const s = this.sparks[i];
       s.life += dt;
       if (s.life >= s.maxLife) {
-        this.scene.remove(s.sprite);
-        s.sprite.visible = false;
-        this.sparkPool.push(s.sprite);
+        this.scene.remove(s.mesh);
+        s.mesh.visible = false;
+        this.sparkPool.push(s.mesh);
         this.sparks.splice(i, 1);
         continue;
       }
-      s.vel.y -= 13 * dt;
-      s.sprite.position.addScaledVector(s.vel, dt);
-      const frac = 1 - s.life / s.maxLife;
-      const spd = Math.min(2.6, 0.9 + s.vel.length() * 0.14);
-      s.sprite.scale.set(s.baseScale * 0.55 * frac, s.baseScale * spd * frac, 1);
-      (s.sprite.material as THREE.SpriteMaterial).opacity = frac * 0.95;
+      s.vel.y -= 17.5 * dt;
+      s.mesh.position.addScaledVector(s.vel, dt);
+
+      // Physical bounce off the stone/mud floor with tangential friction
+      const floorY = groundHeightAt(s.mesh.position.x, s.mesh.position.z, this.arenaRadius);
+      if (s.mesh.position.y <= floorY + 0.04) {
+        s.mesh.position.y = floorY + 0.04;
+        if (s.bounces < 2 && Math.abs(s.vel.y) > 1.2) {
+          s.vel.y = Math.abs(s.vel.y) * (0.42 + Math.random() * 0.16);
+          s.vel.x *= 0.68;
+          s.vel.z *= 0.68;
+          s.bounces++;
+        } else {
+          s.vel.y = 0;
+          s.vel.x *= 0.55;
+          s.vel.z *= 0.55;
+        }
+      }
+
+      const t = s.life / s.maxLife;
+      const frac = 1 - t;
+      const spd = s.vel.length();
+      if (spd > 0.25) {
+        _vecA.copy(s.vel).divideScalar(spd);
+        _quat.setFromUnitVectors(_up, _vecA);
+        s.mesh.quaternion.copy(_quat);
+      }
+      const stretch = Math.min(4.8, 1.15 + spd * 0.24);
+      const thick = s.baseScale * (0.45 + frac * 0.65);
+      s.mesh.scale.set(thick, s.baseScale * stretch, thick);
+
+      const mat = s.mesh.material as THREE.MeshBasicMaterial;
+      mat.color.lerpColors(s.startColor, s.endColor, t);
+      mat.opacity = Math.pow(frac, 0.85) * 0.96;
     }
+  }
+
+  private spawnFireWisps(
+    origin: THREE.Vector3,
+    color: number,
+    count: number,
+    scale = 1.0,
+    dir?: THREE.Vector3,
+    maxLifeBase = 0.42
+  ): void {
+    const maxWisps = Math.round(180 * this.fxBudgetMult());
+    const budget = Math.min(count, Math.max(0, maxWisps - this.fireWisps.length));
+    _tmpColorC.setHex(color);
+    _tmpColorA.copy(_tmpColorC).lerp(_flameHot, 0.45);
+    _tmpColorC.getHSL(_tmpHsl);
+    if (_tmpHsl.h < 0.16 || _tmpHsl.h > 0.92) {
+      _tmpColorB.copy(_emberDeep);
+    } else {
+      _tmpColorB.copy(_tmpColorC).multiplyScalar(0.32);
+    }
+    for (let i = 0; i < budget; i++) {
+      const startColor = _tmpColorA.clone();
+      const endColor = _tmpColorB.clone();
+
+      let sprite = this.fireWispPool.pop();
+      if (sprite) {
+        const mat = sprite.material as THREE.SpriteMaterial;
+        mat.color.copy(startColor);
+        mat.opacity = 0.72;
+        mat.rotation = Math.random() * Math.PI * 2;
+        sprite.visible = true;
+      } else {
+        const mat = new THREE.SpriteMaterial({
+          map: this.tex.flameWisp,
+          color: startColor,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          rotation: Math.random() * Math.PI * 2,
+        });
+        sprite = new THREE.Sprite(mat);
+      }
+      const jitter = 0.25 * scale;
+      sprite.position.set(
+        origin.x + (Math.random() - 0.5) * jitter,
+        origin.y + (Math.random() - 0.5) * jitter,
+        origin.z + (Math.random() - 0.5) * jitter
+      );
+      const startScale = (0.48 + Math.random() * 0.28) * scale;
+      sprite.scale.set(startScale, startScale * 1.15, 1);
+
+      const a = Math.random() * Math.PI * 2;
+      const spd = (0.4 + Math.random() * 1.8) * scale;
+      let vx = Math.cos(a) * spd;
+      let vy = (1.1 + Math.random() * 2.1) * scale;
+      let vz = Math.sin(a) * spd;
+      if (dir) {
+        vx += dir.x * (2.6 + Math.random() * 2.8);
+        vy += dir.y * (1.8 + Math.random() * 1.6);
+        vz += dir.z * (2.6 + Math.random() * 2.8);
+      }
+
+      this.scene.add(sprite);
+      this.fireWisps.push({
+        sprite,
+        vel: new THREE.Vector3(vx, vy, vz),
+        life: 0,
+        maxLife: maxLifeBase + Math.random() * (maxLifeBase * 0.65),
+        startScale,
+        endScale: startScale * (2.15 + Math.random() * 0.75),
+        baseOpacity: 0.64 + Math.random() * 0.24,
+        buoyancy: 3.4 + Math.random() * 2.2,
+        rotSpeed: (Math.random() - 0.5) * 4.5,
+        startColor,
+        endColor,
+      });
+    }
+  }
+
+  private updateFireWisps(dt: number): void {
+    for (let i = this.fireWisps.length - 1; i >= 0; i--) {
+      const fw = this.fireWisps[i];
+      fw.life += dt;
+      if (fw.life >= fw.maxLife) {
+        this.scene.remove(fw.sprite);
+        fw.sprite.visible = false;
+        this.fireWispPool.push(fw.sprite);
+        this.fireWisps.splice(i, 1);
+        continue;
+      }
+      const t = fw.life / fw.maxLife;
+      fw.vel.y += fw.buoyancy * dt;
+      fw.vel.x += Math.sin(this.clockTime * 8 + i) * dt * 0.8;
+      fw.vel.z += Math.cos(this.clockTime * 7 + i) * dt * 0.8;
+      fw.vel.multiplyScalar(Math.max(0, 1 - dt * 2.4));
+      fw.sprite.position.addScaledVector(fw.vel, dt);
+
+      const sc = THREE.MathUtils.lerp(fw.startScale, fw.endScale, 1 - Math.pow(1 - t, 2));
+      fw.sprite.scale.set(sc * (1 - t * 0.18), sc * (1.1 + t * 0.25), 1);
+
+      const mat = fw.sprite.material as THREE.SpriteMaterial;
+      mat.rotation += fw.rotSpeed * dt;
+      mat.color.lerpColors(fw.startColor, fw.endColor, t);
+      mat.opacity = fw.baseOpacity * Math.pow(1 - t, 1.35);
+    }
+  }
+
+  private spawnBloodMist(
+    origin: THREE.Vector3,
+    hitDir: THREE.Vector3 | undefined,
+    color: number,
+    count: number,
+    scale = 1.0
+  ): void {
+    const budget = Math.min(count, Math.max(0, Math.round(72 * this.fxBudgetMult()) - this.bloodMists.length));
+    for (let i = 0; i < budget; i++) {
+      let sprite = this.bloodMistPool.pop();
+      if (sprite) {
+        const mat = sprite.material as THREE.SpriteMaterial;
+        mat.color.setHex(color);
+        mat.opacity = 0.62;
+        mat.rotation = Math.random() * Math.PI * 2;
+        sprite.visible = true;
+      } else {
+        // Strictly NormalBlending on blood mist (never AdditiveBlending)
+        sprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.tex.bloodMist,
+            color,
+            transparent: true,
+            opacity: 0.62,
+            blending: THREE.NormalBlending,
+            depthWrite: false,
+            rotation: Math.random() * Math.PI * 2,
+          })
+        );
+      }
+      sprite.position.set(
+        origin.x + (Math.random() - 0.5) * 0.35 * scale,
+        Math.max(0.25, origin.y + (Math.random() - 0.5) * 0.35 * scale),
+        origin.z + (Math.random() - 0.5) * 0.35 * scale
+      );
+      const startScale = (0.55 + Math.random() * 0.35) * scale;
+      sprite.scale.set(startScale, startScale, 1);
+
+      const a = Math.random() * Math.PI * 2;
+      const spd = (0.9 + Math.random() * 2.2) * scale;
+      let vx = Math.cos(a) * spd;
+      let vy = (0.6 + Math.random() * 1.4) * scale;
+      let vz = Math.sin(a) * spd;
+      if (hitDir) {
+        vx += hitDir.x * (2.6 + Math.random() * 2.4) * scale;
+        vy += hitDir.y * 1.2 * scale;
+        vz += hitDir.z * (2.6 + Math.random() * 2.4) * scale;
+      }
+
+      this.scene.add(sprite);
+      this.bloodMists.push({
+        sprite,
+        vel: new THREE.Vector3(vx, vy, vz),
+        life: 0,
+        maxLife: 0.48 + Math.random() * 0.36,
+        startScale,
+        endScale: startScale * (2.35 + Math.random() * 0.75),
+        baseOpacity: 0.56 + Math.random() * 0.2,
+        rotSpeed: (Math.random() - 0.5) * 2.2,
+      });
+    }
+  }
+
+  private updateBloodMists(dt: number): void {
+    for (let i = this.bloodMists.length - 1; i >= 0; i--) {
+      const bm = this.bloodMists[i];
+      bm.life += dt;
+      if (bm.life >= bm.maxLife) {
+        this.scene.remove(bm.sprite);
+        bm.sprite.visible = false;
+        this.bloodMistPool.push(bm.sprite);
+        this.bloodMists.splice(i, 1);
+        continue;
+      }
+      const t = bm.life / bm.maxLife;
+      bm.vel.y -= 2.2 * dt;
+      bm.vel.multiplyScalar(Math.max(0, 1 - dt * 3.1));
+      bm.sprite.position.addScaledVector(bm.vel, dt);
+      const sc = THREE.MathUtils.lerp(bm.startScale, bm.endScale, 1 - Math.pow(1 - t, 2));
+      bm.sprite.scale.set(sc, sc, 1);
+      const mat = bm.sprite.material as THREE.SpriteMaterial;
+      mat.rotation += bm.rotSpeed * dt;
+      mat.opacity = bm.baseOpacity * Math.pow(1 - t, 1.45);
+    }
+  }
+
+  private spawnExplosionFX(
+    origin: THREE.Vector3,
+    color: number,
+    radius: number,
+    power = 1.0,
+    smokeTint = 0x2a201e
+  ): void {
+    this.spawnShockwave(origin, color, radius, 0.38 + Math.min(0.28, power * 0.12));
+    this.spawnFireWisps(origin, color, Math.round(7 * power), 0.78 * power, undefined, 0.38);
+    this.spawnFireWisps(origin, 0xfff0b0, Math.max(2, Math.round(3 * power)), 0.5 * power, undefined, 0.22);
+    this.spawnSparks(origin, color, Math.round(16 * power), 1.25 * power);
+    this.spawnSmokeBurst(origin, smokeTint, Math.round(5 * power), 1.15 * power);
+    this.pulseImpactLight(origin, color, Math.min(14, 6.2 * power), 20 + radius * 1.4, 16);
   }
 
   private spawnBloodSplatter(
@@ -5825,27 +7018,27 @@ export class EmberEngine {
     count: number,
     power = 1.0
   ): void {
-    const budget = Math.min(count, Math.max(0, 140 - this.bloodDrops.length));
+    const budget = Math.min(count, Math.max(0, Math.round(240 * this.fxBudgetMult()) - this.bloodDrops.length));
     for (let i = 0; i < budget; i++) {
-      const size = (0.75 + Math.random() * 0.95) * (0.85 + power * 0.2);
-      const darkShade = i % 3 === 0 ? 0x52060c : color;
+      const size = (0.75 + Math.random() * 1.05) * (0.85 + power * 0.22);
+      const darkShade = i % 3 === 0 ? 0x4b050a : color;
       let mesh = this.bloodDropPool.pop();
       if (mesh) {
         const mat = mesh.material as THREE.MeshStandardMaterial;
         mat.color.setHex(darkShade);
         mat.emissive.setHex(darkShade);
-        mat.emissiveIntensity = i % 4 === 0 ? 0.45 : 0.12;
-        mat.opacity = 0.95;
+        mat.emissiveIntensity = i % 4 === 0 ? 0.45 : 0.14;
+        mat.opacity = 0.96;
         mesh.visible = true;
       } else {
         const mat = new THREE.MeshStandardMaterial({
           color: darkShade,
           emissive: darkShade,
-          emissiveIntensity: i % 4 === 0 ? 0.38 : 0.1,
-          roughness: 0.22,
+          emissiveIntensity: i % 4 === 0 ? 0.4 : 0.12,
+          roughness: 0.2,
           metalness: 0.06,
           transparent: true,
-          opacity: 0.94,
+          opacity: 0.95,
           blending: THREE.NormalBlending,
           depthWrite: false,
         });
@@ -5856,12 +7049,12 @@ export class EmberEngine {
 
       // Spray cone away from incoming hit direction + chaotic burst
       const angle = Math.random() * Math.PI * 2;
-      const spread = (1.6 + Math.random() * 5.2) * power;
+      const spread = (1.8 + Math.random() * 5.8) * power;
       let vx = Math.cos(angle) * spread;
-      let vy = (1.8 + Math.random() * 5.4) * power;
+      let vy = (2.2 + Math.random() * 6.0) * power;
       let vz = Math.sin(angle) * spread;
       if (hitDir) {
-        const push = (2.8 + Math.random() * 4.4) * power;
+        const push = (3.2 + Math.random() * 5.0) * power;
         vx += hitDir.x * push;
         vy += hitDir.y * push * 0.5;
         vz += hitDir.z * push;
@@ -5872,7 +7065,7 @@ export class EmberEngine {
         mesh,
         vel: new THREE.Vector3(vx, vy, vz),
         life: 0,
-        maxLife: 0.65 + Math.random() * 0.55,
+        maxLife: 0.7 + Math.random() * 0.65,
         color: darkShade,
         size,
       });
@@ -5949,14 +7142,14 @@ export class EmberEngine {
         _vecA.copy(b.vel).divideScalar(spd);
         _quat.setFromUnitVectors(_up, _vecA);
         b.mesh.quaternion.copy(_quat);
-        const stretch = Math.min(2.8, 0.9 + spd * 0.14);
-        b.mesh.scale.set(b.size * 0.72, b.size * stretch, b.size * 0.72);
+        const stretch = Math.min(3.6, 0.95 + spd * 0.18);
+        b.mesh.scale.set(b.size * 0.68, b.size * stretch, b.size * 0.68);
       }
 
       const dropGroundY = groundHeightAt(b.mesh.position.x, b.mesh.position.z, this.arenaRadius);
       if (b.mesh.position.y <= dropGroundY + 0.03) {
-        if (Math.random() < 0.48) {
-          this.spawnBloodDecal(b.mesh.position, b.color, 0.45 + b.size * 0.52);
+        if (Math.random() < 0.56) {
+          this.spawnBloodDecal(b.mesh.position, b.color, 0.48 + b.size * 0.55);
         }
         this.scene.remove(b.mesh);
         b.mesh.visible = false;
@@ -6161,7 +7354,11 @@ export class EmberEngine {
     }
 
     const rFromCenter = Math.hypot(this.playerPos.x, this.playerPos.z);
-    const activeLights = 6 + (this.bossLight.intensity > 0 ? 1 : 0) + (this.impactLight.intensity > 0 ? 1 : 0);
+    const activeLights =
+      5 +
+      (this.bossLight.intensity > 0 ? 1 : 0) +
+      this.impactLights.filter((s) => s.intensity > 0.05).length +
+      this.projLights.filter((p) => p.intensity > 0.05).length;
 
     this.callbacks.onHudUpdate({
       phase: this.phase,
@@ -6201,7 +7398,7 @@ export class EmberEngine {
       mode2Ready: Math.max(0, Math.min(1, 1 - this.mode2Cooldown / Math.max(0.1, FOCUS_META[this.focusMode].mode2Cooldown))),
       dashReady: Math.max(0, Math.min(1, 1 - this.dashCooldown / ARENA_CONSTANTS.dashCooldown)),
       perfectDodgeTimer: this.perfectDodgeTimer,
-      edgeWarning: rFromCenter >= this.arenaRadius - 2.3,
+      edgeWarning: false,
       damageFlash: this.damageFlash,
       hitFlash: this.hitFlash,
       critFlash: this.critFlash,
@@ -6311,6 +7508,34 @@ export class EmberEngine {
             affix: this.nearWeaponDrop.spec.affix,
           }
         : null,
+      deathsDoor: this.deathsDoor,
+      deathblowResist: this.getDeathblowResistPct(),
+      deathsDoorHits: this.deathsDoorHits,
+      deathsDoorCinematic: this.deathsDoorCinematic ? { ...this.deathsDoorCinematic } : null,
+      supplies: { ...this.supplies },
+      curioState: this.curioState
+        ? {
+            ...this.curioState,
+            curios: [...this.curioState.curios],
+            resolved: [...this.curioState.resolved],
+            supplies: { ...this.supplies },
+          }
+        : null,
+      campState: this.campState
+        ? {
+            ...this.campState,
+            availableRituals: [...this.campState.availableRituals],
+            usedRituals: [...this.campState.usedRituals],
+            log: [...this.campState.log],
+          }
+        : null,
+      campBuffs: {
+        dmgMult: this.bonusDmgMult,
+        critBonus: this.campCritBonus,
+        reloadMult: this.campReloadMult,
+        sanityResist: this.campSanityResist,
+        ambushPending: this.campAmbushPending,
+      },
     });
   }
 
@@ -6331,6 +7556,10 @@ export class EmberEngine {
     this.clearEntities();
     for (const m of this.sparkPool) (m.material as THREE.Material).dispose();
     this.sparkPool = [];
+    for (const s of this.fireWispPool) (s.material as THREE.Material).dispose();
+    this.fireWispPool = [];
+    for (const s of this.bloodMistPool) (s.material as THREE.Material).dispose();
+    this.bloodMistPool = [];
     for (const m of this.bloodDropPool) (m.material as THREE.Material).dispose();
     this.bloodDropPool = [];
     for (const m of this.bloodDecalPool) (m.material as THREE.Material).dispose();
@@ -6372,6 +7601,7 @@ export class EmberEngine {
     this.splatterDecalGeo.dispose();
     this.critRingGeo.dispose();
     this.critCoreGeo.dispose();
+    this.sparkStreakGeo.dispose();
     this.audio.dispose();
     this.postProcessing = null;
     if (this.rendererReady) {

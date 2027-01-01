@@ -71,6 +71,9 @@ import { MobileControls } from './components/MobileControls';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { CharacterCards } from './components/CharacterCards';
 import { CircleMapModal } from './components/CircleMapModal';
+import { DeathsDoorCinematic } from './components/DeathsDoorCinematic';
+import { CurioCorridorModal } from './components/CurioCorridorModal';
+import { CampfireModal } from './components/CampfireModal';
 
 type MenuTab = 'play' | 'hero' | 'world';
 
@@ -1248,6 +1251,69 @@ export default function App() {
           onReroll={() => engineRef.current?.rerollShop()}
           onTransmute={() => engineRef.current?.buyShopTransmute()}
           onClose={() => engineRef.current?.closeBlackAltar()}
+        />
+      )}
+
+      {/* Death's Door Skippable Cinematic */}
+      {phase === 'deathsdoor' && hud && hud.deathsDoorCinematic && (
+        <DeathsDoorCinematic
+          state={hud.deathsDoorCinematic}
+          lang={save.settings.lang}
+          reduceMotion={save.settings.reduceMotion}
+          onSkip={() => {
+            playClick();
+            engineRef.current?.skipDeathsDoorCinematic();
+          }}
+        />
+      )}
+
+      {/* Curio Corridor Interlude */}
+      {phase === 'curio' && hud && hud.curioState && (
+        <CurioCorridorModal
+          state={hud.curioState}
+          lang={save.settings.lang}
+          reduceMotion={save.settings.reduceMotion}
+          onInteract={(supply) => {
+            playClick();
+            engineRef.current?.interactCurio(supply);
+          }}
+          onLeaveCurio={() => {
+            playClick();
+            engineRef.current?.leaveCurio();
+          }}
+          onNext={() => {
+            playClick();
+            engineRef.current?.nextCurio();
+          }}
+          onSkip={() => {
+            playClick();
+            engineRef.current?.skipCurioCorridor();
+          }}
+        />
+      )}
+
+      {/* Campfire Respite Interlude */}
+      {phase === 'camp' && hud && hud.campState && (
+        <CampfireModal
+          state={hud.campState}
+          hp={hud.hp}
+          maxHp={hud.maxHp}
+          sanity={hud.sanity}
+          obols={hud.obols}
+          lang={save.settings.lang}
+          reduceMotion={save.settings.reduceMotion}
+          onUseRitual={(id) => {
+            playClick();
+            engineRef.current?.useCampRitual(id);
+          }}
+          onFinishCamp={() => {
+            playClick();
+            engineRef.current?.finishCampfire();
+          }}
+          onSkip={() => {
+            playClick();
+            engineRef.current?.skipCampfire();
+          }}
         />
       )}
 

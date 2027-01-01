@@ -25,6 +25,9 @@ export interface ProceduralTextures {
   smokePuff: THREE.CanvasTexture;
   slashRibbon: THREE.CanvasTexture;
   sparkStreak: THREE.CanvasTexture;
+  bloodMist: THREE.CanvasTexture;
+  flameWisp: THREE.CanvasTexture;
+  sparkHot: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -773,6 +776,101 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
   const sparkStreak = new THREE.CanvasTexture(spCanvas);
   sparkStreak.colorSpace = THREE.SRGBColorSpace;
 
+  // 17. Volumetric Arterial Blood Mist (NormalBlending — layered irregular droplets & vapor)
+  const [bmCanvas, bmCtx] = createCanvas(128);
+  bmCtx.clearRect(0, 0, 128, 128);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2 + 0.18;
+    const dist = 6 + hash2d(i, 1, 1301) * 20;
+    const ox = 64 + Math.cos(a) * dist;
+    const oy = 64 + Math.sin(a) * dist;
+    const rad = 22 + hash2d(i, 2, 1301) * 22;
+    const bg = bmCtx.createRadialGradient(ox, oy, 2, ox, oy, rad);
+    bg.addColorStop(0, 'rgba(255, 255, 255, 0.42)');
+    bg.addColorStop(0.5, 'rgba(205, 205, 205, 0.22)');
+    bg.addColorStop(1, 'rgba(120, 120, 120, 0)');
+    bmCtx.fillStyle = bg;
+    bmCtx.beginPath();
+    bmCtx.arc(ox, oy, rad, 0, Math.PI * 2);
+    bmCtx.fill();
+  }
+  for (let i = 0; i < 18; i++) {
+    const a = hash2d(i, 3, 1307) * Math.PI * 2;
+    const dist = 10 + hash2d(i, 4, 1307) * 44;
+    const dx = 64 + Math.cos(a) * dist;
+    const dy = 64 + Math.sin(a) * dist;
+    const r = 1.6 + hash2d(i, 5, 1307) * 3.8;
+    bmCtx.fillStyle = `rgba(255, 255, 255, ${0.42 + hash2d(i, 6, 1307) * 0.42})`;
+    bmCtx.beginPath();
+    bmCtx.arc(dx, dy, r, 0, Math.PI * 2);
+    bmCtx.fill();
+  }
+
+  // 18. Painterly Flame Wisp (AdditiveBlending — hot incandescent core, glowing tongue, feathered tip)
+  const [fwCanvas, fwCtx] = createCanvas(128);
+  fwCtx.clearRect(0, 0, 128, 128);
+  const fwOuter = fwCtx.createRadialGradient(64, 72, 4, 64, 64, 58);
+  fwOuter.addColorStop(0, 'rgba(255, 252, 224, 0.98)');
+  fwOuter.addColorStop(0.24, 'rgba(255, 198, 96, 0.88)');
+  fwOuter.addColorStop(0.56, 'rgba(232, 86, 28, 0.46)');
+  fwOuter.addColorStop(1, 'rgba(130, 16, 8, 0)');
+  fwCtx.save();
+  fwCtx.translate(64, 68);
+  fwCtx.scale(0.84, 1.08);
+  fwCtx.fillStyle = fwOuter;
+  fwCtx.beginPath();
+  fwCtx.arc(0, 0, 56, 0, Math.PI * 2);
+  fwCtx.fill();
+  fwCtx.restore();
+  for (let i = 0; i < 4; i++) {
+    const ox = 64 + (hash2d(i, 1, 1409) - 0.5) * 28;
+    const oy = 42 + hash2d(i, 2, 1409) * 30;
+    const r = 18 + hash2d(i, 3, 1409) * 14;
+    const fg = fwCtx.createRadialGradient(ox, oy, 1, ox, oy, r);
+    fg.addColorStop(0, 'rgba(255, 238, 180, 0.68)');
+    fg.addColorStop(0.5, 'rgba(240, 118, 32, 0.34)');
+    fg.addColorStop(1, 'rgba(160, 22, 10, 0)');
+    fwCtx.fillStyle = fg;
+    fwCtx.beginPath();
+    fwCtx.arc(ox, oy, r, 0, Math.PI * 2);
+    fwCtx.fill();
+  }
+
+  // 19. Hot Velocity-Aligned Spark Needle (for 3D crossed-plane gushing sparks)
+  const [shCanvas, shCtx] = createCanvas(64);
+  shCtx.clearRect(0, 0, 64, 64);
+  const shGlow = shCtx.createLinearGradient(32, 2, 32, 62);
+  shGlow.addColorStop(0, 'rgba(255, 248, 225, 0)');
+  shGlow.addColorStop(0.28, 'rgba(255, 246, 210, 0.96)');
+  shGlow.addColorStop(0.55, 'rgba(255, 198, 92, 0.85)');
+  shGlow.addColorStop(0.84, 'rgba(218, 72, 24, 0.34)');
+  shGlow.addColorStop(1, 'rgba(120, 16, 8, 0)');
+  shCtx.save();
+  shCtx.translate(32, 32);
+  const shRad = shCtx.createRadialGradient(0, -6, 0.5, 0, 0, 30);
+  shRad.addColorStop(0, 'rgba(255, 255, 240, 1)');
+  shRad.addColorStop(0.35, 'rgba(255, 224, 140, 0.8)');
+  shRad.addColorStop(1, 'rgba(255, 120, 32, 0)');
+  shCtx.scale(0.32, 1.0);
+  shCtx.fillStyle = shGlow;
+  shCtx.beginPath();
+  shCtx.arc(0, 0, 31, 0, Math.PI * 2);
+  shCtx.fill();
+  shCtx.fillStyle = shRad;
+  shCtx.beginPath();
+  shCtx.arc(0, -4, 24, 0, Math.PI * 2);
+  shCtx.fill();
+  shCtx.restore();
+
+  const bloodMist = new THREE.CanvasTexture(bmCanvas);
+  bloodMist.colorSpace = THREE.SRGBColorSpace;
+
+  const flameWisp = new THREE.CanvasTexture(fwCanvas);
+  flameWisp.colorSpace = THREE.SRGBColorSpace;
+
+  const sparkHot = new THREE.CanvasTexture(shCanvas);
+  sparkHot.colorSpace = THREE.SRGBColorSpace;
+
   return {
     basaltMap,
     basaltNormal,
@@ -797,6 +895,9 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
     smokePuff,
     slashRibbon,
     sparkStreak,
+    bloodMist,
+    flameWisp,
+    sparkHot,
     dispose: () => {
       basaltMap.dispose();
       basaltNormal.dispose();
@@ -821,6 +922,9 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
       smokePuff.dispose();
       slashRibbon.dispose();
       sparkStreak.dispose();
+      bloodMist.dispose();
+      flameWisp.dispose();
+      sparkHot.dispose();
     },
   };
 }

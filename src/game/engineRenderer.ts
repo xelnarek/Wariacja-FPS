@@ -1,13 +1,38 @@
 import * as THREE from 'three/webgpu';
-import { float, length, pass, screenUV, sin, dot, fract, smoothstep, time, vec2, vec4 } from 'three/tsl';
+import {
+  float,
+  length,
+  mix,
+  pass,
+  screenUV,
+  smoothstep,
+  uniform,
+  vec2,
+  vec4,
+} from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type BloomNode from 'three/addons/tsl/display/BloomNode.js';
+import { rgbShift } from 'three/addons/tsl/display/RGBShiftNode.js';
+import type RGBShiftNode from 'three/addons/tsl/display/RGBShiftNode.js';
+import { film } from 'three/addons/tsl/display/FilmNode.js';
 import type { GraphicsQuality } from './types';
+
+export interface PostProcessingHandles {
+  postProcessing: THREE.PostProcessing | null;
+  bloomNode: ReturnType<typeof bloom> | null;
+  rgbShiftNode: ReturnType<typeof rgbShift> | null;
+  filmIntensityNode: ReturnType<typeof uniform<number>> | null;
+  strength: number;
+  radius: number;
+  threshold: number;
+}
 
 export interface RendererBundle {
   renderer: THREE.WebGPURenderer;
   postProcessing: THREE.PostProcessing | null;
   bloomNode: ReturnType<typeof bloom> | null;
+  rgbShiftNode: ReturnType<typeof rgbShift> | null;
+  filmIntensityNode: ReturnType<typeof uniform<number>> | null;
   backendLabel: string;
   isWebGPU: boolean;
   forceWebGL: boolean;
@@ -19,9 +44,9 @@ export interface RendererBundle {
 
 export function bloomStrengthFor(q: GraphicsQuality): number {
   if (q === 'low') return 0;
-  if (q === 'medium') return 0.14;
-  if (q === 'high') return 0.19;
-  return 0.22;
+  if (q === 'medium') return 0.2;
+  if (q === 'high') return 0.28;
+  return 0.34;
 }
 
 export function shouldForceWebGL(): boolean {
@@ -98,39 +123,64 @@ export function attachPostProcessing(
   camera: THREE.PerspectiveCamera,
   quality: GraphicsQuality,
   isSoftware: boolean
-): {
-  postProcessing: THREE.PostProcessing | null;
-  bloomNode: ReturnType<typeof bloom> | null;
-  strength: number;
-  radius: number;
-  threshold: number;
-} {
+): PostProcessingHandles {
   const strength = bloomStrengthFor(quality);
-  const radius = 0.32;
-  const threshold = 0.9;
+  const radius = 0.4;
+  const threshold = 0.82;
   if (isSoftware || quality === 'low') {
-    return { postProcessing: null, bloomNode: null, strength: 0, radius, threshold };
+    return {
+      postProcessing: null,
+      bloomNode: null,
+      rgbShiftNode: null,
+      filmIntensityNode: null,
+      strength: 0,
+      radius,
+      threshold,
+    };
   }
   try {
     const scenePass = pass(scene, camera);
     const sceneColor = scenePass.getTextureNode('output');
+
+    // Bloom halo for molten embers, fire wisps, braziers, projectiles & arcane glints
     const bNode = bloom(sceneColor, strength, radius, threshold);
 
-    // Subtle gothic edge vignette + ultra-light film grain keeping shadow detail clean
+    // Edge-weighted RGB chromatic aberration keeps the crosshair razor sharp while splitting outer edges
+    const shiftNode = rgbShift(sceneColor, 0.0009, 0.0);
     const centered = screenUV.sub(vec2(0.5, 0.5));
     const dist = length(centered);
-    const vignette = float(1.0).sub(smoothstep(float(0.48), float(0.98), dist).mul(0.13));
-    const grainSeed = dot(screenUV.add(time.mul(0.037)), vec2(12.9898, 78.233));
-    const grain = fract(sin(grainSeed).mul(43758.5453)).sub(0.5).mul(0.008);
+    const caMask = smoothstep(float(0.16), float(0.72), dist);
+    const aberratedRgb = mix(sceneColor.rgb, shiftNode.rgb, caMask);
+
+    // Subtle gothic edge vignette preserving central combat clarity and stone detail
+    const vignette = float(1.0).sub(smoothstep(float(0.38), float(0.8), dist).mul(0.24));
+    const composited = vec4(aberratedRgb.add(bNode.rgb).mul(vignette), sceneColor.a);
+
+    // Real Three.js TSL FilmNode grain (kept subtle because FilmNode brightens additively)
+    const filmIntensityNode = uniform(0.07);
+    const filmed = film(composited, filmIntensityNode);
 
     const postProcessing = new THREE.PostProcessing(renderer);
-    postProcessing.outputNode = vec4(
-      sceneColor.rgb.add(bNode.rgb).mul(vignette).add(grain),
-      sceneColor.a
-    );
-    return { postProcessing, bloomNode: bNode, strength, radius, threshold };
+    postProcessing.outputNode = filmed;
+    return {
+      postProcessing,
+      bloomNode: bNode,
+      rgbShiftNode: shiftNode,
+      filmIntensityNode,
+      strength,
+      radius,
+      threshold,
+    };
   } catch {
-    return { postProcessing: null, bloomNode: null, strength: 0, radius, threshold };
+    return {
+      postProcessing: null,
+      bloomNode: null,
+      rgbShiftNode: null,
+      filmIntensityNode: null,
+      strength: 0,
+      radius,
+      threshold,
+    };
   }
 }
 
@@ -143,4 +193,26 @@ export function updateBloomStrength(
     (bloomNode as unknown as BloomNode).strength.value = strength;
   }
   return strength;
+}
+
+export function updatePostProcessingParams(
+  bloomNode: ReturnType<typeof bloom> | null,
+  rgbShiftNode: ReturnType<typeof rgbShift> | null,
+  filmIntensityNode: ReturnType<typeof uniform<number>> | null,
+  bloomStrength: number,
+  caAmount: number,
+  caAngle: number,
+  filmIntensity: number
+): void {
+  if (bloomNode) {
+    (bloomNode as unknown as BloomNode).strength.value = bloomStrength;
+  }
+  if (rgbShiftNode) {
+    const shift = rgbShiftNode as unknown as RGBShiftNode;
+    shift.amount.value = caAmount;
+    shift.angle.value = caAngle;
+  }
+  if (filmIntensityNode) {
+    filmIntensityNode.value = filmIntensity;
+  }
 }

@@ -44,6 +44,13 @@ export interface FirePlumeEntity {
   baseScale: number;
 }
 
+export interface ArenaCollider {
+  x: number;
+  z: number;
+  r: number;
+  height: number;
+}
+
 export interface ArenaSceneRig {
   group: THREE.Group;
   floatingMonoliths: THREE.Object3D[];
@@ -53,6 +60,7 @@ export interface ArenaSceneRig {
   chains: ChainEntity[];
   swayingBells: THREE.Object3D[];
   firePlumes: FirePlumeEntity[];
+  colliders: ArenaCollider[];
   trackingEye: THREE.Object3D | null;
   portalGroup: THREE.Group;
   portalCore: THREE.Mesh;
@@ -138,6 +146,7 @@ export function buildArenaEnvironment(
   let chains: ChainEntity[] = [];
   let swayingBells: THREE.Object3D[] = [];
   let firePlumes: FirePlumeEntity[] = [];
+  let colliders: ArenaCollider[] = [];
   let trackingEye: THREE.Object3D | null = null;
   let secretBroken = false;
 
@@ -523,6 +532,7 @@ export function buildArenaEnvironment(
       tree.add(bMesh);
     }
     dynamicRoot.add(tree);
+    colliders.push({ x, z, r: 0.46 * scale, height: 6.0 * scale });
   };
 
   const addOverheadBell = (x: number, y: number, z: number, scale = 1.0) => {
@@ -647,6 +657,7 @@ export function buildArenaEnvironment(
       phase: (x * 0.37 + z * 0.53) % (Math.PI * 2),
       baseScale: scale,
     });
+    colliders.push({ x, z, r: 0.68 * scale, height: 1.65 * scale });
   };
 
   const addRuinedArch = (x: number, z: number, radius: number, rotY: number, scale = 1.0) => {
@@ -679,6 +690,18 @@ export function buildArenaEnvironment(
     rubble.position.set(1.8, 0.25, 0.9);
     g.add(rubble);
     dynamicRoot.add(g);
+    const cosR = Math.cos(rotY);
+    const sinR = Math.sin(rotY);
+    for (const sx of [-2.4, 2.4]) {
+      const wx = x + sx * scale * cosR;
+      const wz = z - sx * scale * sinR;
+      colliders.push({
+        x: wx,
+        z: wz,
+        r: 0.62 * scale,
+        height: (sx < 0 ? 6.4 : 5.0) * scale,
+      });
+    }
   };
 
   const addBrokenObelisk = (x: number, z: number, radius: number, rotY: number, scale = 1.0) => {
@@ -702,6 +725,7 @@ export function buildArenaEnvironment(
     shard.rotation.z = -1.25;
     g.add(plinth, shaft, band, shard);
     dynamicRoot.add(g);
+    colliders.push({ x, z, r: 0.96 * scale, height: 4.5 * scale });
   };
 
   const addBoneAltar = (x: number, z: number, radius: number, rotY: number) => {
@@ -721,6 +745,16 @@ export function buildArenaEnvironment(
       g.add(skull);
     }
     dynamicRoot.add(g);
+    const cosA = Math.cos(rotY);
+    const sinA = Math.sin(rotY);
+    for (const ox of [-0.72, 0.72]) {
+      colliders.push({
+        x: x + ox * cosA,
+        z: z - ox * sinA,
+        r: 0.74,
+        height: 1.22,
+      });
+    }
   };
 
   const addPerimeterParapet = (radius: number) => {
@@ -780,6 +814,7 @@ export function buildArenaEnvironment(
     chains = [];
     swayingBells = [];
     firePlumes = [];
+    colliders = [];
     trackingEye = null;
 
     const radius = size === 'wide' ? ARENA_CONSTANTS.wideRadius : ARENA_CONSTANTS.radius;
@@ -1280,6 +1315,9 @@ export function buildArenaEnvironment(
     },
     get firePlumes() {
       return firePlumes;
+    },
+    get colliders() {
+      return colliders;
     },
     get trackingEye() {
       return trackingEye;
