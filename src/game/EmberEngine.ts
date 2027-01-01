@@ -3,6 +3,7 @@ import { FlightVisuals } from './flight';
 import { attachCentipedeAsset, followHead, hitsSpine, type Spine } from './centipede';
 import { loadCentipedeAsset } from './centipedeAsset';
 import { attachHoundAsset, loadHoundAsset } from './houndAsset';
+import { animateEnemyVisuals } from './enemyAnimation';
 import { PortalGate } from './gate';
 import { DROP_KILLS, DROP_SECONDS, equip, restoreSlots, type WeaponSlot } from './loadout';
 import { releaseTree } from './sceneResources';
@@ -6272,11 +6273,6 @@ export class EmberEngine {
           this.playerPos.y + 3.2 + Math.sin(e.age * 2.8 + e.bobSeed) * 1.25,
           dt * 2.4
         );
-        if (e.bundle.parts.wings) {
-          const flap = Math.sin(e.age * 7.2 + e.bobSeed) * 0.55;
-          e.bundle.parts.wings[0].rotation.z = flap;
-          e.bundle.parts.wings[1].rotation.z = -flap;
-        }
         if (e.actionTimer > 0 && e.actionTimer <= 0.6) {
           const charge = 1 - e.actionTimer / 0.6;
           if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.4 + charge * 3.4;
@@ -6374,24 +6370,24 @@ export class EmberEngine {
         if (e.kind === 'oracleboss') e.bundle.parts.ring.rotation.z = e.age * 0.62;
         else e.bundle.parts.ring.rotation.z += dt * 1.5;
       }
-      if (e.bundle.parts.tentacles) {
-        e.bundle.parts.tentacles.forEach((t, idx) => {
-          t.rotation.x = Math.sin(e.age * 4.2 + idx * 0.9) * 0.34;
-          t.rotation.z = Math.cos(e.age * 3.4 + idx * 1.1) * 0.22;
-        });
-      }
-      if (e.bundle.parts.legs) {
-        e.bundle.parts.legs.forEach((l, idx) => {
-          l.rotation.y = Math.sin(e.age * 11 + idx * 1.3) * 0.24;
-        });
-      }
       if (e.bundle.parts.petals) {
         const openAmt = e.shielded ? -0.45 : 0.28;
         e.bundle.parts.petals.forEach((p, idx) => {
           p.rotation.x = THREE.MathUtils.lerp(p.rotation.x, openAmt + Math.sin(e.age * 2 + idx) * 0.08, dt * 4);
         });
       }
-      if (e.bundle.parts.jaw) e.bundle.parts.jaw.rotation.x = Math.abs(Math.sin(e.age * 4.5)) * 0.35;
+      animateEnemyVisuals(e.bundle, e.kind, {
+        age: e.age,
+        bobSeed: e.bobSeed,
+        moveFactor: e.speed / Math.max(0.1, info.speed),
+        hitFlash: e.hitFlash,
+        staggerTimer: e.staggerTimer,
+        staggerDirX: e.staggerDirX,
+        staggerDirZ: e.staggerDirZ,
+        chargeState: e.chargeState,
+        phaseCycle: e.phaseCycle,
+        enraged: e.enraged,
+      });
 
       const dy = Math.abs(e.pos.y - (this.playerPos.y + 1.0));
       const canStrike = e.staggerTimer <= 0 && e.chargeState !== 1 &&
