@@ -15,6 +15,7 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
     const model = await loadCentipedeAsset();
     const names: string[] = [];
     let meshCount = 0;
+    let paintedMaterials = 0;
     let eyeWorldZ = 0;
     const eye = model.getObjectByName('WEAKPOINT_EYE');
     model.updateMatrixWorld(true);
@@ -27,7 +28,12 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
     rig.update(spine, 0.5);
     model.traverse((object) => {
       names.push(object.name);
-      if ((object as { isMesh?: boolean }).isMesh) meshCount++;
+      if ((object as { isMesh?: boolean }).isMesh) {
+        meshCount++;
+        const mesh = object as unknown as { material: { map?: unknown } | Array<{ map?: unknown }> };
+        const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        if (materials.some((material) => Boolean(material.map))) paintedMaterials++;
+      }
     });
     return {
       anchors: names.filter((name) => name.startsWith('RUNTIME_SEGMENT_ANCHOR_')).length,
@@ -37,6 +43,7 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
       head: names.includes('Head_Skull'),
       eyeWorldZ,
       meshCount,
+      paintedMaterials,
       bodyMat: Boolean(rig.bodyMat),
       weakMat: Boolean(rig.weakMat),
     };
@@ -55,5 +62,6 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
   expect(result.weakPoint).toBe(true);
   expect(result.head).toBe(true);
   expect(result.meshCount).toBeGreaterThan(20);
+  expect(result.paintedMaterials).toBeGreaterThanOrEqual(6);
   expect(errors).toEqual([]);
 });
