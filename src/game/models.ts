@@ -1,3 +1,9 @@
+import {createArmorySurfaces,disposeArmorySurfaces,type ArmorySurfaceMaps} from './armoryMaterials';
+import {sculptStock,castRelief,carvedShaft} from './relicCraft';
+import {makeReliquaryShell,makeCenserCage,makeForgedBlade,makePageLayers} from './weaponSculpt';
+import { attachGripGlove } from './weaponHands';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { visualMuzzle } from './weaponFeedback';
 import { relicIcon } from './reliquary';
 import { makeSpine } from './centipede';
 import * as THREE from 'three/webgpu';
@@ -15,6 +21,7 @@ import {
 } from './types';
 import type { ProceduralTextures } from './textures';
 import { RARITY_COLORS, type WeaponDropSpec } from './worldRules';
+import { attachOrnament, makeOrnamentMaterial } from './weaponFinish';
 
 export interface EnemyMeshBundle {
   group: THREE.Group;
@@ -27,6 +34,7 @@ export interface EnemyMeshBundle {
     ring?: THREE.Object3D;
     crown?: THREE.Object3D;
     jaw?: THREE.Object3D;
+    mandibles?: THREE.Object3D[];
     tentacles?: THREE.Object3D[];
     legs?: THREE.Object3D[];
     petals?: THREE.Object3D[];
@@ -55,6 +63,7 @@ export interface GauntletRig {
   flareCoreMat: THREE.MeshBasicMaterial;
   weaponForms: Record<FocusMode, THREE.Group>;
   poseWeapon: (mode:FocusMode, reload:number, kick:number, parity:number, time:number, motion:number) => void;
+  syncMuzzle: (mode:FocusMode, parity:number) => void;
   revolverCylinder: THREE.Group;
   crossbowWheel: THREE.Mesh;
   censerHead: THREE.Group;
@@ -901,6 +910,15 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     group.add(head, eye, pupil, jaws);
     parts.spine = makeSpine(group, bodyMat, boneMat, bloodFleshMat);
     telegraphRing = makeTelegraphRing(1.24, 0xff932d);
+    // Head lunge corridor (two narrow rails and arrow tip); no glowing wall.
+    const lane = new THREE.Shape();
+    lane.moveTo(-2.04,0);lane.lineTo(-2.04,0.82);lane.lineTo(0,1);lane.lineTo(2.04,0.82);
+    lane.lineTo(2.04,0);lane.lineTo(1.88,0);lane.lineTo(1.88,0.80);lane.lineTo(0,0.97);
+    lane.lineTo(-1.88,0.80);lane.lineTo(-1.88,0);lane.closePath();
+    parts.lane = new THREE.Mesh(new THREE.ShapeGeometry(lane).rotateX(Math.PI/2),
+      new THREE.MeshBasicMaterial({color:0xff6935,side:THREE.DoubleSide,transparent:true,opacity:0.87,depthWrite:false}));
+    parts.lane.position.y=0.12;parts.lane.visible=false;
+    telegraphRing.add(parts.lane);
     telegraphRing.visible = false;
   } else if (kind === 'brute') {
     group.scale.setScalar(1.3);
@@ -1562,19 +1580,23 @@ export function buildGauntletRig(
   focus: FocusMode,
   chromaId: WeaponChromaId = 'native',
   muzzleTex?: THREE.Texture,
-  tex?: ProceduralTextures
+  tex?: ProceduralTextures,
+  armoryOverride?:ArmorySurfaceMaps
 ): GauntletRig {
+  const armoryMaps=tex?.armory??armoryOverride;
   const skin = WEAPON_SKINS[skinId] ?? WEAPON_SKINS.bronze;
   const fMeta = FOCUS_META[focus];
   const root = new THREE.Group();
 
   const bracerMat = new THREE.MeshPhysicalMaterial({
     color: skin.metalHex,
-    normalMap: tex?.stoneNormal ?? null,
-    normalScale: new THREE.Vector2(0.45, 0.45),
-    roughness: Math.max(0.28, skin.roughness),
+    map:armoryMaps?.iron.map??null,
+    normalMap:armoryMaps?.iron.normal??null,
+    roughnessMap:armoryMaps?.iron.rough??null,
+    normalScale: new THREE.Vector2(.7,.7),
+    roughness: Math.max(0.42, skin.roughness),
     metalness: skin.metalness,
-    clearcoat: Math.min(0.45, skin.clearcoat),
+    clearcoat: Math.min(0.25, skin.clearcoat),
     clearcoatRoughness: 0.25,
     iridescence: skin.iridescence,
     iridescenceIOR: 1.35,
@@ -1584,49 +1606,58 @@ export function buildGauntletRig(
     map: tex?.bronzeMap ?? null,
     normalMap: tex?.bronzeNormal ?? null,
     normalScale: new THREE.Vector2(0.75, 0.75),
-    roughness: Math.max(0.24, skin.roughness - 0.04),
+    roughness: Math.max(.54, skin.roughness),
     metalness: Math.min(0.95, skin.metalness + 0.06),
-    clearcoat: 0.38,
+    clearcoat: .08,
   });
   const gunSteelMat = new THREE.MeshStandardMaterial({
-    color: 0x373a40,
-    normalMap: tex?.stoneNormal ?? null,
-    normalScale: new THREE.Vector2(0.4, 0.4),
-    roughness: 0.43,
-    metalness: 0.77,
+    color: 0xb5b7c1,
+    map:armoryMaps?.iron.map??null,
+    normalMap:armoryMaps?.iron.normal??null,
+    roughnessMap:armoryMaps?.iron.rough??null,
+    normalScale:new THREE.Vector2(.65,.65),
+    roughness: .8,
+    metalness: .72,
   });
   const brightEdgeMat = new THREE.MeshStandardMaterial({
     color: 0x9aa2b0,
-    roughness: 0.22,
-    metalness: 0.94,
+    roughness: 0.36,
+    metalness: 0.85,
   });
   const woodStockMat = new THREE.MeshStandardMaterial({
     map: tex?.woodMap ?? null,
-    normalMap: tex?.stoneNormal ?? null,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    color: 0x6b4b34,
+    normalMap:armoryMaps?.hide.normal??null,
+    normalScale: new THREE.Vector2(.3,.3),
+    color: 0xa18b69,
     roughness: 0.78,
     metalness: 0.06,
   });
   const leatherMat = new THREE.MeshStandardMaterial({
-    normalMap: tex?.fleshNormal ?? null,
-    normalScale: new THREE.Vector2(0.65, 0.65),
-    color: 0x261c18,
-    roughness: 0.84,
+    map:armoryMaps?.hide.map??null,
+    normalMap:armoryMaps?.hide.normal??null,
+    roughnessMap:armoryMaps?.hide.rough??null,
+    normalScale:new THREE.Vector2(.9,.9),
+    color: 0x63544b,
+    roughness: .95,
     metalness: 0.06,
   });
   const boneGripMat = new THREE.MeshStandardMaterial({
-    normalMap: tex?.stoneNormal ?? null,
-    normalScale: new THREE.Vector2(0.5, 0.5),
-    color: 0x7d6e5a,
-    roughness: 0.72,
+    map:armoryMaps?.bone.map??null,
+    normalMap:armoryMaps?.bone.normal??null,
+    roughnessMap:armoryMaps?.bone.rough??null,
+    normalScale:new THREE.Vector2(.8,.8),
+    color: 0xb5a894,
+    roughness: .92,
     metalness: 0.06,
   });
   const parchmentMat = new THREE.MeshStandardMaterial({
-    color: 0x9e8c6e,
-    normalMap: tex?.stoneNormal ?? null,
-    normalScale: new THREE.Vector2(0.35, 0.35),
-    roughness: 0.88,
+    color: 0xc3b292,
+    side: THREE.DoubleSide,
+    map:armoryMaps?.parchment.map??null,
+    normalMap:armoryMaps?.parchment.normal??null,
+    roughnessMap:armoryMaps?.parchment.rough??null,
+    normalScale:new THREE.Vector2(.55,.55),
+    roughness: .96,
     metalness: 0.02,
   });
   // Restrained localized rune inlays (never paints whole barrels/blades as glowsticks)
@@ -1651,7 +1682,7 @@ export function buildGauntletRig(
     new THREE.Vector2(0.068, 0.14),
     new THREE.Vector2(0.072, 0.21),
   ];
-  const forearm = new THREE.Mesh(new THREE.LatheGeometry(vambraceProf, 20), bracerMat);
+  const forearm = new THREE.Mesh(castRelief(vambraceProf.map(p=>[p.x,p.y] as const),80,9,10,.045), bracerMat);
   forearm.rotation.x = Math.PI / 2 - 0.14;
   forearm.position.set(0.015, -0.145, 0.22);
   root.add(forearm);
@@ -1663,6 +1694,7 @@ export function buildGauntletRig(
   const palm = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.056, 0.088), leatherMat);
   palm.position.set(0.012, -0.085, -0.018);
   palm.rotation.x = 0.22;
+  palm.visible=false;
   root.add(palm);
 
   const fingers: THREE.Group[] = [];
@@ -1674,6 +1706,7 @@ export function buildGauntletRig(
     tip.position.set(-0.014, -0.006, -0.018);
     tip.rotation.y = 0.72;
     fg.add(knuckle, tip);
+    fg.visible=false;
     root.add(fg);
     fingers.push(fg);
   }
@@ -1701,15 +1734,7 @@ export function buildGauntletRig(
   };
 
   // Sculpted anatomical bone grip profile
-  const gripGeo = new THREE.LatheGeometry(
-    [
-      new THREE.Vector2(0.026, -0.082),
-      new THREE.Vector2(0.032, -0.03),
-      new THREE.Vector2(0.025, 0.024),
-      new THREE.Vector2(0.028, 0.072),
-    ],
-    18
-  );
+  const gripGeo = sculptStock([[-.082,.0001,.0001,0],[-.078,.026,.031,0],[-.03,.032,.037,0],[.024,.025,.030,.004],[.065,.028,.030,0],[.072,.0001,.0001,0]],64,44,.075).rotateX(-Math.PI/2);
   gripGeo.scale(0.86, 1.0, 1.32);
 
   // 1. Rewolwer z Kości i Srebra (daggers) — heavy octagonal barrel, underlug shroud, brass trigger guard, hammer spur & 6-shot dark steel drum
@@ -1722,10 +1747,13 @@ export function buildGauntletRig(
   revButt.rotation.x = 0.28;
 
   const revFrameShape = new THREE.Shape();
-  revFrameShape.moveTo(-0.095, -0.034);
-  revFrameShape.lineTo(0.092, -0.034);
-  revFrameShape.lineTo(0.095, 0.042);
-  revFrameShape.lineTo(-0.095, 0.042);
+  revFrameShape.moveTo(-0.095, -0.018);
+  revFrameShape.quadraticCurveTo(-0.096,-0.034,-0.078,-0.034);
+  revFrameShape.lineTo(0.065,-0.034);
+  revFrameShape.quadraticCurveTo(0.092,-0.028,0.091,0.008);
+  revFrameShape.quadraticCurveTo(0.09,0.041,0.066,0.042);
+  revFrameShape.lineTo(-0.072,0.042);
+  revFrameShape.quadraticCurveTo(-0.095,0.042,-0.095,0.018);
   revFrameShape.closePath();
   const revFrameGeo = new THREE.ExtrudeGeometry(revFrameShape, {
     depth: 0.046,
@@ -1745,12 +1773,12 @@ export function buildGauntletRig(
   revHammer.position.set(0, 0.045, 0.072);
   revHammer.rotation.x = -0.52;
 
-  const revBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.031, 0.39, 8), gunSteelMat);
+  const revBarrel = new THREE.Mesh(castRelief([[.031,-.195],[.032,-.18],[.029,-.145],[.027,.12],[.03,.17],[.029,.195],[.019,.195],[.019,.172]],80,4,8,.032), gunSteelMat);
   revBarrel.rotation.x = Math.PI / 2;
   revBarrel.position.set(0, 0.018, -0.24);
-  const revUnderlug = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.024, 0.33), bracerMat);
+  const revUnderlug = new THREE.Mesh(new RoundedBoxGeometry(.028,.024,.33,5,.008), bracerMat);
   revUnderlug.position.set(0, -0.01, -0.21);
-  const revRib = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.016, 0.38), trimMat);
+  const revRib = new THREE.Mesh(new RoundedBoxGeometry(.018,.016,.38,4,.004), trimMat);
   revRib.position.set(0, 0.044, -0.23);
   const revSight = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.016, 0.024), brightEdgeMat);
   revSight.position.set(0, 0.056, -0.39);
@@ -1775,7 +1803,7 @@ export function buildGauntletRig(
 
   const revolverCylinder = new THREE.Group();
   revolverCylinder.position.set(0, 0.008, -0.012);
-  const cylBody = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.092, 24), gunSteelMat);
+  const cylBody = new THREE.Mesh(castRelief([[.045,-.046],[.049,-.038],[.048,-.025],[.046,.027],[.049,.039],[.045,.046],[.021,.046],[.021,-.046],[.045,-.046]],72,3,6,.10), gunSteelMat);
   cylBody.rotation.x = Math.PI / 2;
   revolverCylinder.add(cylBody);
   const cylBand = new THREE.Mesh(new THREE.TorusGeometry(0.049, 0.0035, 8, 24), trimMat);
@@ -1794,11 +1822,11 @@ export function buildGauntletRig(
 
   // 2. Garłacz na Sól i Krew (lance) — heavy walnut stock, thick iron breech, brass hoops & thick-walled flared bell muzzle
   const fBlunder = mkForm();
-  const blStock = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.098, 0.36), woodStockMat);
+  const blStock = new THREE.Mesh(sculptStock([[-.18,.0001,.0001,0],[-.165,.028,.025,.005],[-.09,.033,.036,.012],[.035,.035,.043,-.004],[.12,.034,.045,-.014],[.17,.029,.042,-.008],[.18,.001,.001,0]],64,48,.045), woodStockMat);
   blStock.position.set(0, -0.052, 0.05);
   const blButtPlate = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.104, 0.022), trimMat);
   blButtPlate.position.set(0, -0.054, 0.22);
-  const blLockPlate = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.052, 0.12), gunSteelMat);
+  const blLockPlate = new THREE.Mesh(new RoundedBoxGeometry(0.076, 0.052, 0.12, 2, .007), gunSteelMat);
   blLockPlate.position.set(0, -0.012, -0.02);
   const blCock = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.048, 8), trimMat);
   blCock.position.set(-0.042, 0.025, -0.02);
@@ -1814,7 +1842,7 @@ export function buildGauntletRig(
     new THREE.Vector2(0.074, 0.175),
     new THREE.Vector2(0.032, 0.01),
   ];
-  const blFunnel = new THREE.Mesh(new THREE.LatheGeometry(blFunnelProfile, 28), trimMat);
+  const blFunnel = new THREE.Mesh(castRelief(blFunnelProfile.map(p=>[p.x,p.y] as const),96,6,12,.045), trimMat);
   blFunnel.rotation.x = -Math.PI / 2;
   blFunnel.position.set(0, 0.014, -0.34);
   const breech = new THREE.Group();
@@ -1834,7 +1862,7 @@ export function buildGauntletRig(
 
   // 3. Kusza z Kołowrotkiem (scythe) — sculpted walnut tiller, steel stirrup, twin laminated prods, geared windlass & heavy iron bolt
   const fCrossbow = mkForm();
-  const cbStock = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.072, 0.5), woodStockMat);
+  const cbStock = new THREE.Mesh(sculptStock([[-.25,.001,.001,0],[-.235,.024,.021,0],[-.12,.031,.028,.005],[.015,.033,.037,-.004],[.14,.026,.034,-.012],[.235,.027,.030,0],[.25,.001,.001,0]],64,46,.065), woodStockMat);
   cbStock.position.set(0, -0.022, -0.12);
   const cbRail = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.016, 0.44), gunSteelMat);
   cbRail.position.set(0, 0.018, -0.15);
@@ -1847,7 +1875,7 @@ export function buildGauntletRig(
       new THREE.Vector3(s * 0.16, 0.014, -0.35),
       new THREE.Vector3(s * 0.29, 0.016, -0.26),
     ]);
-    const limb = new THREE.Mesh(new THREE.TubeGeometry(limbCurve, 14, 0.019, 10, false), gunSteelMat);
+    const limb = new THREE.Mesh(new THREE.TubeGeometry(limbCurve, 52, 0.019, 18, false), gunSteelMat);
     const tip = new THREE.Mesh(new THREE.OctahedronGeometry(0.02, 1), trimMat);
     tip.position.set(s * 0.29, 0.016, -0.26);
     const stringCurve = new THREE.CatmullRomCurve3([
@@ -1877,23 +1905,19 @@ export function buildGauntletRig(
 
   // 4. Kadzielnica Płomienia (emberstar) — heavy pierced cast-bronze gothic censer cage housing glowing coal ember core
   const fCenser = mkForm();
-  const censerHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.38, 16), woodStockMat);
+  const censerHandle = new THREE.Mesh(carvedShaft(.38,.028,.022,.09), woodStockMat);
   censerHandle.rotation.x = Math.PI / 2 - 0.35;
   censerHandle.position.set(0, -0.02, -0.07);
   const censerGuard = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.008, 8, 18), trimMat);
   censerGuard.position.set(0, 0.015, -0.2);
   const censerHead = new THREE.Group();
   censerHead.position.set(0, 0.015, -0.31);
-  const censerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.046, 0.07, 16), trimMat);
+  const censerBase = new THREE.Mesh(castRelief([[.043,-.035],[.053,-.028],[.062,-.017],[.078,.002],[.088,.022],[.084,.035],[.067,.035],[.047,-.024],[.043,-.035]],88,4,12,.075), trimMat);
   censerBase.position.y = -0.065;
-  const censerCrown = new THREE.Mesh(new THREE.ConeGeometry(0.082, 0.085, 8), trimMat);
+  const censerCrown = new THREE.Mesh(castRelief([[.082,-.042],[.083,-.035],[.068,-.024],[.057,-.014],[.038,.015],[.021,.026],[.008,.041],[.0001,.043]],88,4,8,.075), trimMat);
   censerCrown.position.y = 0.078;
   const flameCore = new THREE.Mesh(new THREE.SphereGeometry(0.056, 16, 12), runeMat);
-  for (let ri = 0; ri < 4; ri++) {
-    const cageArc = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.0085, 8, 22), gunSteelMat);
-    cageArc.rotation.y = (ri / 4) * Math.PI;
-    censerHead.add(cageArc);
-  }
+  const cage = new THREE.Mesh(makeCenserCage(),gunSteelMat); cage.name='SculptedLancetCage'; censerHead.add(cage);
   const censerBelt = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.011, 10, 24), trimMat);
   censerBelt.rotation.x = Math.PI / 2;
   censerHead.add(censerBase, censerCrown, flameCore, censerBelt);
@@ -1904,16 +1928,16 @@ export function buildGauntletRig(
   const tomePages = new THREE.Group();
   tomePages.position.set(-0.065, -0.02, -0.14);
   tomePages.rotation.set(0.45, 0.25, -0.15);
-  const coverL = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.022, 0.178), leatherMat);
+  const coverL = new THREE.Mesh(new RoundedBoxGeometry(.125,.022,.178,6,.007), leatherMat);
   coverL.position.x = -0.06;
   coverL.rotation.z = 0.28;
-  const coverR = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.022, 0.178), leatherMat);
+  const coverR = new THREE.Mesh(new RoundedBoxGeometry(.125,.022,.178,6,.007), leatherMat);
   coverR.position.x = 0.06;
   coverR.rotation.z = -0.28;
-  const pageBlockL = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.016, 0.158), parchmentMat);
+  const pageBlockL = new THREE.Mesh(makePageLayers(), parchmentMat);
   pageBlockL.position.set(-0.056, 0.014, 0);
   pageBlockL.rotation.z = 0.28;
-  const pageBlockR = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.016, 0.158), parchmentMat);
+  const pageBlockR = new THREE.Mesh(makePageLayers(), parchmentMat);
   pageBlockR.position.set(0.056, 0.014, 0);
   pageBlockR.rotation.z = -0.28;
   const clasp = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.006, 8, 16), trimMat);
@@ -1923,10 +1947,10 @@ export function buildGauntletRig(
   sigilPage.position.set(0.056, 0.024, 0);
   tomePages.add(coverL, coverR, pageBlockL, pageBlockR, clasp, sigilPage);
 
-  const wandShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.028, 0.38, 14), woodStockMat);
+  const wandShaft = new THREE.Mesh(carvedShaft(.38,.028,.016,.12), woodStockMat);
   wandShaft.rotation.x = Math.PI / 2 - 0.15;
   wandShaft.position.set(0.085, 0, -0.16);
-  const wandCage = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.02, 0.06, 8), trimMat);
+  const wandCage = new THREE.Mesh(castRelief([[.02,-.03],[.025,-.024],[.033,.01],[.034,.03],[.026,.03],[.016,-.025],[.02,-.03]],72,4,8,.085), trimMat);
   wandCage.rotation.x = Math.PI / 2;
   wandCage.position.set(0.085, 0.024, -0.33);
   const wandTip = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 1), runeMat);
@@ -1937,26 +1961,15 @@ export function buildGauntletRig(
 
   // 6. Halabarda Katowska (halberd) — heavy oak pole, iron langets, dark gunsteel crescent axe blade + bright forged cutting edge
   const fHalberd = mkForm();
-  const halShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, 0.68, 16), woodStockMat);
+  const halShaft = new THREE.Mesh(carvedShaft(.68,.026,.02,.065), woodStockMat);
   halShaft.rotation.x = Math.PI / 2 - 0.1;
   halShaft.position.set(0, -0.04, -0.18);
-  const halCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.032, 0.12, 16), gunSteelMat);
+  const halCollar = new THREE.Mesh(castRelief([[.031,-.06],[.035,-.054],[.031,-.034],[.035,.034],[.038,.052],[.036,.06],[.025,.06],[.025,-.06],[.031,-.06]],72,4,8,.06), gunSteelMat);
   halCollar.rotation.x = Math.PI / 2 - 0.1;
   halCollar.position.set(0, 0.0, -0.38);
   const halRing = new THREE.Mesh(new THREE.TorusGeometry(0.038, 0.007, 8, 18), trimMat);
   halRing.position.set(0, -0.005, -0.32);
-  const axeShape = new THREE.Shape();
-  axeShape.moveTo(0, -0.075);
-  axeShape.quadraticCurveTo(-0.21, -0.14, -0.25, 0.01);
-  axeShape.quadraticCurveTo(-0.18, 0.17, 0, 0.12);
-  axeShape.lineTo(0, -0.075);
-  const axeGeo = new THREE.ExtrudeGeometry(axeShape, {
-    depth: 0.018,
-    bevelEnabled: true,
-    bevelThickness: 0.01,
-    bevelSize: 0.008,
-    bevelSegments: 3,
-  });
+  const axeGeo=makeForgedBlade();
   const halBlade = new THREE.Mesh(axeGeo, gunSteelMat);
   halBlade.position.set(-0.01, 0.015, -0.36);
   halBlade.rotation.y = Math.PI * 0.5;
@@ -1979,12 +1992,12 @@ export function buildGauntletRig(
   const fMercury = mkForm();
   const pistols: THREE.Group[] = [];
   for (const sx of [-0.11, 0.09]) {
-    const pStock = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.045, 0.22), woodStockMat);
+    const pStock = new THREE.Mesh(sculptStock([[-.11,.001,.001,0],[-.10,.014,.017,0],[-.045,.018,.021,.002],[.04,.018,.023,-.003],[.10,.016,.019,0],[.11,.001,.001,0]],52,32,.065), woodStockMat);
     pStock.position.set(sx, -0.012, -0.14);
     const pFrame = new THREE.Mesh(revFrameGeo, bracerMat);
     pFrame.scale.set(0.82, 0.88, 1.35);
     pFrame.position.set(sx, 0.005, -0.11);
-    const pBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.024, 0.29, 8), gunSteelMat);
+    const pBarrel = new THREE.Mesh(castRelief([[.024,-.145],[.026,-.13],[.023,-.1],[.019,.095],[.022,.126],[.021,.145],[.013,.145],[.013,.127]],72,4,8,.04), gunSteelMat);
     pBarrel.rotation.x = Math.PI / 2;
     pBarrel.position.set(sx, 0.02, -0.26);
     const pInlay = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.005, 0.18), runeMat);
@@ -2006,20 +2019,12 @@ export function buildGauntletRig(
 
   // 8. Dzwon Zarazy (plaguebell) — heavy relief-banded cast-bronze Plague Bell with walnut handle & iron clapper
   const fBell = mkForm();
-  const bellGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.028, 0.31, 16), woodStockMat);
+  const bellGrip = new THREE.Mesh(carvedShaft(.31,.028,.022,.08), woodStockMat);
   bellGrip.rotation.x = Math.PI / 2 - 0.3;
   bellGrip.position.set(0, -0.04, -0.04);
-  const bellYoke = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.03, 0.045), gunSteelMat);
+  const bellYoke = new THREE.Mesh(new RoundedBoxGeometry(.11,.03,.045,5,.009), gunSteelMat);
   bellYoke.position.set(0, 0.075, -0.26);
-  const bellProf = [
-    new THREE.Vector2(0.016, 0.085),
-    new THREE.Vector2(0.056, 0.065),
-    new THREE.Vector2(0.072, -0.01),
-    new THREE.Vector2(0.108, -0.072),
-    new THREE.Vector2(0.132, -0.1),
-    new THREE.Vector2(0.112, -0.106),
-  ];
-  const bellBody = new THREE.Mesh(new THREE.LatheGeometry(bellProf, 32), trimMat);
+  const bellBody = new THREE.Mesh(makeReliquaryShell(),trimMat); bellBody.name='HollowCastReliquary';
   bellBody.position.set(0, 0.0, -0.26);
   const bellWaistBand = new THREE.Mesh(new THREE.TorusGeometry(0.076, 0.008, 10, 28), gunSteelMat);
   bellWaistBand.rotation.x = Math.PI / 2;
@@ -2030,6 +2035,30 @@ export function buildGauntletRig(
   bellRing.position.set(0, -0.09, -0.26);
   bellRing.rotation.x = Math.PI / 2;
   fBell.add(bellGrip, bellYoke, bellBody, bellWaistBand, bellCore, bellRing);
+
+  // Original render meshes baked in Blender, attached to existing animated
+  // components rather than replacing their state or movement logic.
+  // Grip-specific gloves close the visible gap between weapon and wrist.
+  // The twin form has independent hand shells that follow its two moving guns.
+  attachGripGlove(fRevolver,[0,-.083,.084],leatherMat,gunSteelMat);
+  attachGripGlove(fBlunder,[0,-.069,.115],leatherMat,gunSteelMat);
+  attachGripGlove(fCrossbow,[0,-.055,.084],leatherMat,gunSteelMat);
+  attachGripGlove(fCenser,[0,-.045,.077],leatherMat,gunSteelMat);
+  attachGripGlove(fTome,[.085,-.026,.018],leatherMat,gunSteelMat);
+  attachGripGlove(fHalberd,[0,-.041,.103],leatherMat,gunSteelMat);
+  attachGripGlove(pistols[0],[-.11,-.075,-.01],leatherMat,gunSteelMat,true);
+  attachGripGlove(pistols[1],[.09,-.075,-.01],leatherMat,gunSteelMat,true);
+  attachGripGlove(fBell,[0,-.043,.056],leatherMat,gunSteelMat);
+  const ornamentMaterial = makeOrnamentMaterial();
+  attachOrnament(fRevolver,'revolver',ornamentMaterial);
+  attachOrnament(breech,'blunder',ornamentMaterial);
+  attachOrnament(fCrossbow,'crossbow',ornamentMaterial);
+  attachOrnament(censerHead,'censer',ornamentMaterial);
+  attachOrnament(tomePages,'tome',ornamentMaterial);
+  attachOrnament(fHalberd,'halberd',ornamentMaterial);
+  attachOrnament(pistols[0],'mercuryLeft',ornamentMaterial);
+  attachOrnament(pistols[1],'mercuryRight',ornamentMaterial);
+  attachOrnament(fBell,'bell',ornamentMaterial);
 
   const weaponForms: Record<FocusMode, THREE.Group> = {
     daggers: fRevolver,
@@ -2101,13 +2130,13 @@ export function buildGauntletRig(
     if (skinChanged || bracerMat.color.getHex() !== (WEAPON_SKINS[activeSkin] ?? WEAPON_SKINS.bronze).metalHex) {
       const sk = WEAPON_SKINS[activeSkin] ?? WEAPON_SKINS.bronze;
       bracerMat.color.setHex(sk.metalHex);
-      bracerMat.roughness = Math.max(0.28, sk.roughness);
+      bracerMat.roughness = Math.max(0.42, sk.roughness);
       bracerMat.metalness = sk.metalness;
-      bracerMat.clearcoat = Math.min(0.45, sk.clearcoat);
+      bracerMat.clearcoat = Math.min(0.25, sk.clearcoat);
       bracerMat.iridescence = sk.iridescence;
 
       trimMat.color.setHex(sk.trimHex);
-      trimMat.roughness = Math.max(0.24, sk.roughness - 0.04);
+      trimMat.roughness = Math.max(.54,sk.roughness);
       trimMat.metalness = Math.min(0.95, sk.metalness + 0.06);
     }
 
@@ -2129,7 +2158,13 @@ export function buildGauntletRig(
       weaponForms[k].visible = k === mode;
     });
   };
+  function syncMuzzle(mode:FocusMode,parity:number) {
+    const [x,y,z]=visualMuzzle(mode,parity);
+    flare.position.set(x,y,z);
+    flareCore.position.set(x,y,z-.018);
+  }
   function poseWeapon(mode:FocusMode, reload:number, kick:number, parity:number, time:number, motion:number) {
+    syncMuzzle(mode,parity);
     const open = Math.sin(Math.PI * reload);
     const cock = THREE.MathUtils.smoothstep(reload, 0.15, 0.84);
     const stroke = Math.min(1,kick * 3.6);
@@ -2182,6 +2217,7 @@ export function buildGauntletRig(
     }
   }
   setFocusVisual(focus, false, skinId, chromaId);
+  syncMuzzle(focus,0);
 
   return {
     root,
@@ -2199,6 +2235,7 @@ export function buildGauntletRig(
     flareCoreMat,
     weaponForms,
     poseWeapon,
+    syncMuzzle,
     revolverCylinder,
     crossbowWheel,
     censerHead,
@@ -2214,7 +2251,8 @@ export function buildWeaponPreviewRig(
   skinId: WeaponSkinId,
   chromaId: WeaponChromaId
 ): { group: THREE.Group; update: (t: number) => void; dispose: () => void } {
-  const rig = buildGauntletRig(skinId, mode, chromaId);
+  const armoryMaps=createArmorySurfaces(256);
+  const rig = buildGauntletRig(skinId, mode, chromaId, undefined,undefined,armoryMaps);
   const group = new THREE.Group();
   rig.root.position.set(0.05, -0.02, 0.24);
   rig.root.rotation.set(0.08, 0.45, 0);
@@ -2238,6 +2276,7 @@ export function buildWeaponPreviewRig(
       }
     },
     dispose: () => {
+      disposeArmorySurfaces(armoryMaps);
       const seen = new Set<object>();
       rig.root.traverse((obj) => {
         if (obj instanceof THREE.Mesh) {

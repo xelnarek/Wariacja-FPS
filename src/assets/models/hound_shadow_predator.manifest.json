@@ -1,0 +1,31 @@
+{
+  "asset_id": "hound_shadow_predator",
+  "style": "Hand Painted Grimdark Predatory Realism",
+  "format": "GLB",
+  "forward": "+Z",
+  "target_height": 1.25,
+  "target_radius": 0.9,
+  "mesh_objects": 156,
+  "vertices": 604790,
+  "faces": 618936,
+  "triangles": 1208904,
+  "albedo_textures": 7,
+  "texture_resolution": 512,
+  "albedo_format": "JPEG quality 72",
+  "geometry_compression": "Draco level 8",
+  "runtime_lod0_triangles": 153768,
+  "runtime_lod0_triangles_before": 1238424,
+  "source_highpoly_triangles": 1208904,
+  "weakpoint": "WEAKPOINT_SPINE_CORE",
+  "runtime_batching": "static anatomy + four leg meshes + jaw mesh; weak point separate",
+  "leg_pivots": [
+    "RUNTIME_HOUND_LEG_0",
+    "RUNTIME_HOUND_LEG_1",
+    "RUNTIME_HOUND_LEG_2",
+    "RUNTIME_HOUND_LEG_3"
+  ],
+  "jaw_pivot": "HOUND_JAW_PIVOT",
+  "source_blend": "art/blender/source/hound_shadow_predator.blend",
+  "preview": "art/previews/hound_shadow_predator_preview.jpg",
+  "notes": "High-poly anatomical Hound with scarred hide, deep rib cage, layered chitin plates, swept horns, exposed fangs, saliva, dorsal weak point and four animated digitigrade leg pivots. Preserve current ENEMY_INFO gameplay stats."
+}

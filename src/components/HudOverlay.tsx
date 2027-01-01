@@ -1,4 +1,5 @@
-import { TALENTS } from '../game/heroTalents';
+import { relicEvolution, secondaryRecipe } from '../game/combat';
+import { TALENTS,masteryDetail } from '../game/heroTalents';
 import { DROP_KILLS } from '../game/loadout';
 import {
   Brain,
@@ -145,6 +146,10 @@ export function HudOverlay({
   const boss = hud.activeBoss;
   const fMeta = FOCUS_META[hud.focusMode];
   const heroMeta = HERO_META[hud.hero];
+  const activeEvolution = relicEvolution(hud.focusMode,hud.level,hud.amulets);
+  const alternate = secondaryRecipe(hud.focusMode,!!activeEvolution,hud.weaponAmmo,hud.sanity);
+  const alternateLabel = activeEvolution?.label[lang] ?? t.weaponModes[hud.focusMode].mode2;
+  const alternateCost = alternate.sanityCost ? `${alternate.sanityCost} ${lang==='pl'?'POCZYT.':'SANITY'}` : `${alternate.ammoCost} ${lang==='pl'?'AM.':'AMMO'}`;
   const weaponLabel = hud.evolved ? t.evolvedNames[hud.focusMode] : t.focusNames[hud.focusMode];
   const lowAmmo = !hud.reloading && hud.weaponAmmo * 4 <= hud.weaponMagSize;
   const ammoColor = hud.reloading ? '#ffd166' : lowAmmo ? '#ff9468' : fMeta.hex;
@@ -263,7 +268,7 @@ export function HudOverlay({
             <strong className={hud.debugInfo.backend === 'WebGPU' ? 'text-[#52ffa0]' : 'text-[#ffb454]'}>
               {hud.debugInfo.backend}
             </strong>{' '}
-            · three r{hud.debugInfo.threeVersion}
+            · three r{hud.debugInfo.threeVersion} · {hud.debugInfo.software ? 'SW' : 'HW/unknown'}
           </div>
           <div>
             FPS: {hud.fps} · Lights: {hud.debugInfo.lights} · Loc: {hud.debugInfo.locationId}
@@ -272,6 +277,8 @@ export function HudOverlay({
             {hud.debugInfo.width}×{hud.debugInfo.height} · Draws {hud.debugInfo.draws} · Geo {hud.debugInfo.geometries} · Tex {hud.debugInfo.textures}
           </div>
           <div>p95 {hud.debugInfo.p95.toFixed(1)} ms · p99 {hud.debugInfo.p99.toFixed(1)} ms</div>
+          <div>DPR {hud.debugInfo.renderRatio.toFixed(2)}/{hud.debugInfo.renderCeiling.toFixed(2)} · Shadow {hud.debugInfo.shadowResolution || 'OFF'}</div>
+          <div className={hud.debugInfo.postPass==='fallback'?'text-[#ff9367]':''}>Post FX: {hud.debugInfo.postPass}</div>
           <div>
             ACES Exposure: {hud.debugInfo.exposure.toFixed(2)} · Bloom: str{' '}
             {hud.debugInfo.bloomStrength.toFixed(2)} / thr {hud.debugInfo.bloomThreshold.toFixed(2)} / rad{' '}
@@ -361,6 +368,7 @@ export function HudOverlay({
             {hud.talentSeconds > 0
               ? <span className="text-[#ffe099]">{TALENTS[hud.hero].name[lang]} · {hud.talentSeconds}s</span>
               : <>{t.heroes[hud.hero].name}{hud.talentCooldown > 0 && <span className="text-stone-400"> · {hud.talentCooldown}s</span>}</>}
+            <span className="ml-1 text-[#aeb6a1]" title={TALENTS[hud.hero].effect[lang]+' · '+masteryDetail(hud.hero,hud.talentProgress,lang)}>{hud.talentRank>=2?'III MAX':(['I','II'][hud.talentRank]??'I')+' · '+hud.talentProgress+'/'+hud.talentNext}</span>
           </span>
           {hud.pact !== 'none' && (
             <span className="border border-[#d64b33]/55 bg-[#1c0c0a]/88 px-2 py-0.5 text-[#ff9e85]">
@@ -613,6 +621,7 @@ export function HudOverlay({
 
       {/* Center Reticle + hitmarker + Portal / Secret prompts */}
       <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+        {hud.centipedeWarning && <div className="pointer-events-none absolute bottom-12 left-1/2 w-max max-w-[80vw] -translate-x-1/2 border border-[#ff6935]/80 bg-[#160c0a]/95 px-3 py-1 text-center text-xs font-bold tracking-wider text-[#ffbc87]">{lang === 'pl' ? 'SZARŻA · UNIK W BOK' : 'CHARGE · DODGE SIDEWAYS'}</div>}
         {hud.threatDirs.map((ang, idx) => (
           <div
             key={idx}
@@ -1096,8 +1105,8 @@ export function HudOverlay({
                 type="button"
                 disabled={hud.mode2Ready < 0.99}
                 onClick={onTriggerMode2}
-                aria-label={`${t.weaponModes[hud.focusMode].mode2} (PPM)`}
-                title={`${t.weaponModes[hud.focusMode].mode2} (RMB)`}
+                aria-label={`${alternateLabel} (PPM)`}
+                title={`${alternateLabel} · ${alternateCost} (RMB)`}
                 className="relative ml-0.5 flex h-9 min-w-[46px] cursor-pointer flex-col items-center justify-center overflow-hidden border px-1.5 text-[10px] font-bold tracking-[0.06em] transition-colors disabled:cursor-not-allowed"
                 style={{
                   borderColor: hud.mode2Ready >= 0.99 ? '#d47a28' : 'rgba(201,150,78,0.32)',
@@ -1107,7 +1116,7 @@ export function HudOverlay({
               >
                 <span className="leading-none">PPM</span>
                 <span className="mt-0.5 text-[10px] tabular-nums leading-none">
-                  {hud.mode2Ready >= 0.99 ? 'M2' : `${Math.floor(hud.mode2Ready * 100)}%`}
+                  {!alternate.ready ? alternateCost : hud.mode2Ready >= 0.99 ? 'M2' : `${Math.floor(hud.mode2Ready * 100)}%`}
                 </span>
                 <span
                   className="absolute inset-x-0 bottom-0 h-0.5"
@@ -1187,7 +1196,7 @@ export function HudOverlay({
                 />
               </div>
               <div className="flex items-center justify-between text-[11px] font-medium tracking-[0.06em] text-[#bfb09e]">
-                <span className="truncate pr-2">{t.weaponModes[hud.focusMode].mode1}</span>
+                <span className="truncate pr-2" title={activeEvolution?.description[lang]}>{activeEvolution ? alternateLabel : t.weaponModes[hud.focusMode].mode1}</span>
                 <span className="flex shrink-0 items-center gap-1 font-semibold tabular-nums text-[#72f6ff]">
                   <Zap className="h-3 w-3" /> {progress}
                 </span>

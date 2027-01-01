@@ -11,6 +11,7 @@ import {
 } from './types';
 
 export interface BlackHoleEntity {
+  pullRadius?: number;
   group: THREE.Group;
   core: THREE.Mesh;
   ring: THREE.Mesh;

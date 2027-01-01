@@ -1,5 +1,6 @@
 import { Narration, type NarratorLine } from './narration';
 import type { ArenaStyle, FocusMode, Lang, WeatherKind } from './types';
+import { audioLevel, CueBudget } from './audioBudget';
 
 export class ProceduralAudio {
   private ctx: AudioContext | null = null;
@@ -7,7 +8,10 @@ export class ProceduralAudio {
   private pulseTimer = 0;
   private whisperTimer = 0;
   private noiseBuffer: AudioBuffer | null = null;
-  private musicVolume = 0;
+  private ambientVolume = 0.35;
+  private masterVolume = 1;
+  private ambientTimer = 0;
+  private cueBudget = new CueBudget();
   private sfxVolume = 0.78;
   private muted = false;
   private lastShotAt = 0;
@@ -44,7 +48,7 @@ export class ProceduralAudio {
       comp.connect(ctx.destination);
 
       const master = ctx.createGain();
-      master.gain.value = this.muted ? 0 : 1;
+      master.gain.value = this.muted ? 0 : this.masterVolume;
       master.connect(comp);
       this.masterGain = master;
 
@@ -68,35 +72,43 @@ export class ProceduralAudio {
     }
   }
 
-  setVolumes(music: number, sfx: number, muted: boolean): void {
-    this.musicVolume = Math.max(0, Math.min(1, music));
-    this.sfxVolume = Math.max(0, Math.min(1, sfx));
+  setVolumes(ambient: number, sfx: number, muted: boolean, master = 1): void {
+    this.ambientVolume = audioLevel(ambient,0.35);
+    this.sfxVolume = audioLevel(sfx,0.78);
+    this.masterVolume = audioLevel(master);
     this.muted = muted;
     if (this.masterGain && this.ctx) {
-      this.masterGain.gain.setTargetAtTime(muted ? 0 : 1, this.ctx.currentTime, 0.04);
+      this.masterGain.gain.setTargetAtTime(muted ? 0 : this.masterVolume, this.ctx.currentTime, 0.04);
     }
   }
 
   setAtmosphere(
     activeCombat: boolean,
-    _bossActive: boolean,
-    _weather: WeatherKind,
-    _weatherIntensity: number,
+    bossActive: boolean,
+    weather: WeatherKind,
+    weatherIntensity: number,
     dt: number,
     sanity = 100,
     hpFrac = 1,
-    _location: ArenaStyle = 'cathedral'
+    location: ArenaStyle = 'cathedral'
   ): void {
-    // Zero continuous background drones or MIDI loops; only sparse diegetic cues
-    if (!this.ctx || this.muted || this.sfxVolume <= 0.02) return;
-    if (hpFrac < 0.28 && activeCombat) {
+    // Sparse non-musical environmental sounds; no continuous drone or MIDI loop.
+    if (!this.ctx || this.muted || this.masterVolume <= 0.01) return;
+    if (activeCombat && this.ambientVolume > 0.01) {
+      this.ambientTimer -= dt;
+      if (this.ambientTimer <= 0) {
+        this.ambientTimer = (weatherIntensity > 0 ? 4 : bossActive ? 6 : 10) + Math.random()*3;
+        this.playAtmosphericGust(weather, bossActive, location);
+      }
+    }
+    if (hpFrac < 0.28 && activeCombat && this.sfxLevel > 0.02) {
       this.pulseTimer -= dt;
       if (this.pulseTimer <= 0) {
         this.pulseTimer = Math.max(0.45, 0.92 - (0.28 - hpFrac) * 1.2);
         this.playHeartbeat(0.95);
       }
     }
-    if (activeCombat && sanity < 22) {
+    if (activeCombat && sanity < 22 && this.ambientVolume > 0.01) {
       this.whisperTimer -= dt;
       if (this.whisperTimer <= 0) {
         this.whisperTimer = 5.5 + Math.random() * 5.0;
@@ -129,7 +141,7 @@ export class ProceduralAudio {
   }
 
   private get sfxLevel(): number {
-    return this.muted ? 0 : this.sfxVolume;
+    return this.muted || this.masterVolume <= 0.01 ? 0 : this.sfxVolume;
   }
 
   playShot(mode: FocusMode, secondaryMode = false, evolved = false): void {
@@ -824,23 +836,43 @@ export class ProceduralAudio {
     }
   }
 
-  playIncoming(lateral: number, distance: number) {
+  playIncoming(lateral: number, distance: number, kind: 'bolt'|'charge' = 'bolt') {
     const ctx = this.ctx;
-    if (!ctx || !this.masterGain || !this.noiseBuffer || this.sfxLevel <= 0) return;
+    if (!ctx || !this.masterGain || !this.noiseBuffer || this.sfxLevel <= 0 || distance > 36) return;
+    const now=ctx.currentTime;
+    if (!this.cueBudget.tryStart(kind,now)) return;
     const source = ctx.createBufferSource();
     source.buffer = this.noiseBuffer;
     const pan = ctx.createStereoPanner();
     pan.pan.value = Math.max(-1, Math.min(1, lateral / Math.max(distance, 1)));
     const filter = ctx.createBiquadFilter();
     filter.type = 'bandpass';
-    const now = ctx.currentTime;
-    filter.frequency.setValueAtTime(1900, now);
-    filter.frequency.exponentialRampToValueAtTime(450, now + 0.24);
+    const length = kind === 'charge' ? 0.48 : 0.24;
+    filter.frequency.setValueAtTime(kind==='charge'?430:1900, now);
+    filter.frequency.exponentialRampToValueAtTime(kind==='charge'?1250:450, now + length);
+    filter.Q.value=kind==='charge'?2:1.1;
     const gain = ctx.createGain();
-    gain.gain.setValueAtTime(this.sfxLevel * 0.65 / (1 + distance / 16), now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    gain.gain.setValueAtTime(this.sfxLevel * (kind==='charge'?0.58:0.5) / (1 + distance / 16), now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + length);
     source.connect(filter).connect(gain).connect(pan).connect(this.masterGain);
-    source.start(now, 0, 0.25);
+    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();pan.disconnect();this.cueBudget.finish();};
+    source.start(now, 0, length+0.01);
+  }
+
+  private playAtmosphericGust(weather:WeatherKind,boss:boolean,location:ArenaStyle) {
+    const ctx=this.ctx;
+    if(!ctx||!this.masterGain||!this.noiseBuffer||this.ambientVolume<=0.01) return;
+    const now=ctx.currentTime;
+    const source=ctx.createBufferSource();source.buffer=this.noiseBuffer;
+    const filter=ctx.createBiquadFilter();filter.type='bandpass';
+    filter.frequency.value=weather==='ashen'?900:weather==='blood'?540:boss?180:location==='port'?480:270;
+    filter.Q.value=0.8;
+    const gain=ctx.createGain();gain.gain.setValueAtTime(0.001,now);
+    gain.gain.linearRampToValueAtTime(this.ambientVolume*0.095,now+0.28);
+    gain.gain.exponentialRampToValueAtTime(0.001,now+1.05);
+    source.connect(filter).connect(gain).connect(this.masterGain);
+    source.onended=()=>{source.disconnect();filter.disconnect();gain.disconnect();};
+    source.start(now,0,1.08);
   }
 
   playNarratorCue(tone: 'gold' | 'violet' | 'crimson' | 'cyan'): void {
@@ -1000,7 +1032,7 @@ export class ProceduralAudio {
   playSanityWhisper(): void {
     const ctx = this.ctx;
     const master = this.masterGain;
-    if (!ctx || !master || !this.noiseBuffer || this.sfxLevel <= 0.01) return;
+    if (!ctx || !master || !this.noiseBuffer || this.muted || this.ambientVolume <= 0.01) return;
     const now = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
@@ -1011,7 +1043,7 @@ export class ProceduralAudio {
     bp.Q.value = 4.6;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.032 * this.sfxLevel * Math.max(0.25, this.musicVolume || 0.4), now + 0.2);
+    g.gain.linearRampToValueAtTime(0.075 * this.ambientVolume, now + 0.2);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
     src.connect(bp);
     bp.connect(g);

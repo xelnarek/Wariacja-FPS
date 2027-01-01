@@ -85,6 +85,7 @@ function WeaponPreview3D({
   const sceneRef = useRef<THREE.Scene | null>(null);
   const dragRef = useRef<{ down: boolean; x: number; yaw: number }>({ down: false, x: 0, yaw: 0.4 });
   const [fallback, setFallback] = useState(false);
+  const rigKeyRef = useRef('');
 
   useEffect(() => {
     const host = hostRef.current;
@@ -92,6 +93,10 @@ function WeaponPreview3D({
     let disposed = false;
     let frameId = 0;
     let renderer: THREE.WebGPURenderer | null = null;
+    let inView=true;
+    const visibility=new IntersectionObserver(entries=>{inView=entries[0]?.isIntersecting??false;},{threshold:0.05});
+    visibility.observe(host);
+    let sizeObserver:ResizeObserver|null=null;
     let envRt: { dispose: () => void } | null = null;
 
     const w = Math.max(200, host.clientWidth || 320);
@@ -117,6 +122,7 @@ function WeaponPreview3D({
       }
       const nextRig = buildWeaponPreviewRig(mode, skin, chroma);
       rigRef.current = nextRig;
+      rigKeyRef.current=mode+'|'+skin+'|'+chroma;
       scene.add(nextRig.group);
     };
     mountRig();
@@ -153,12 +159,25 @@ function WeaponPreview3D({
         } catch {
           // ignore PMREM fallback
         }
-        const t0 = performance.now();
+        sizeObserver=new ResizeObserver(()=>{
+          if(disposed||!renderer)return;
+          const width=Math.max(1,host.clientWidth),height=Math.max(1,host.clientHeight);
+          camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height,false);
+        });
+        sizeObserver.observe(host);
+        const t0 = performance.now();let lastDraw=0;
         const loop = () => {
           if (disposed || !renderer) return;
-          const t = (performance.now() - t0) / 1000;
+          const now=performance.now();
+          const interval=dragRef.current.down?1000/60:1000/24;
+          if(document.hidden||!inView||now-lastDraw+.5<interval){
+            frameId=requestAnimationFrame(loop);return;
+          }
+          const dt=Math.min(.05,(now-lastDraw)/1000);
+          lastDraw=now;
+          const t = (now - t0) / 1000;
           if (!dragRef.current.down) {
-            dragRef.current.yaw += 0.008;
+            dragRef.current.yaw += .48*dt;
           }
           if (rigRef.current) {
             rigRef.current.group.rotation.y = dragRef.current.yaw;
@@ -182,6 +201,8 @@ function WeaponPreview3D({
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
+      visibility.disconnect();sizeObserver?.disconnect();
+      rigKeyRef.current='';sceneRef.current=null;
       if (rigRef.current) {
         scene.remove(rigRef.current.group);
         rigRef.current.dispose();
@@ -202,7 +223,7 @@ function WeaponPreview3D({
 
   useEffect(() => {
     const scene = sceneRef.current;
-    if (!scene) return;
+    if (!scene||rigKeyRef.current===mode+'|'+skin+'|'+chroma) return;
     if (rigRef.current) {
       scene.remove(rigRef.current.group);
       rigRef.current.dispose();
@@ -210,6 +231,7 @@ function WeaponPreview3D({
     const nextRig = buildWeaponPreviewRig(mode, skin, chroma);
     nextRig.group.rotation.y = dragRef.current.yaw;
     rigRef.current = nextRig;
+    rigKeyRef.current=mode+'|'+skin+'|'+chroma;
     scene.add(nextRig.group);
   }, [mode, skin, chroma]);
 
@@ -220,6 +242,7 @@ function WeaponPreview3D({
     <div
       ref={hostRef}
       onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
         dragRef.current.down = true;
         dragRef.current.x = e.clientX;
       }}
@@ -232,9 +255,9 @@ function WeaponPreview3D({
       onPointerUp={() => {
         dragRef.current.down = false;
       }}
-      onPointerLeave={() => {
-        dragRef.current.down = false;
-      }}
+      onPointerCancel={() => {dragRef.current.down=false;}}
+      onLostPointerCapture={() => {dragRef.current.down=false;}}
+      style={{touchAction:"pan-y"}}
       className="relative h-44 w-full cursor-grab overflow-hidden border border-[#c9964e]/40 bg-[#0b080f] active:cursor-grabbing sm:h-48"
     >
       {fallback && (
@@ -282,8 +305,8 @@ export function ArmoryModal({
   const click = () => onUiClick?.();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 p-3 safe-top safe-bottom safe-x sm:p-5">
-      <div className="gothic-panel relative flex max-h-[90dvh] w-[min(940px,96vw)] flex-col">
+    <div data-menu-dialog role="dialog" aria-modal="true" aria-label={t.armory} className="fixed inset-0 z-40 flex items-center justify-center bg-black/84 p-3 safe-top safe-bottom safe-x sm:p-5">
+      <div className="gothic-panel relative flex max-h-[calc(100dvh-24px)] w-[min(940px,96vw)] flex-col">
         {/* Brass corner filigree */}
         <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
         <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
@@ -320,7 +343,7 @@ export function ArmoryModal({
                 click();
                 onClose();
               }}
-              aria-label={t.close}
+              data-menu-close aria-label={t.close}
               className="gothic-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#dfd0bc] transition-colors hover:text-white"
             >
               <X className="h-5 w-5" />

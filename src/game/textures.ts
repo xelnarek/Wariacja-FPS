@@ -1,9 +1,11 @@
 import panorama from '../assets/images/tide.webp';
+import {createArmorySurfaces,disposeArmorySurfaces,type ArmorySurfaceMaps} from './armoryMaterials';
 import * as THREE from 'three/webgpu';
 import type { ArenaStyle } from './types';
 
 export interface ProceduralTextures {
   skyline: THREE.Texture;
+  armory: ArmorySurfaceMaps;
   basaltMap: THREE.CanvasTexture;
   basaltNormal: THREE.CanvasTexture;
   basaltRough: THREE.CanvasTexture;
@@ -152,17 +154,17 @@ export function buildArenaPalette(style: ArenaStyle): {
       };
     case 'cathedral':
       return {
-        fogHex: 0x140f1f,
+        fogHex: 0x211c30,
         fogDensity: 0.0074,
         skyTop: 0x0a0712,
-        skyBottom: 0x2b1b38,
+        skyBottom: 0x46344d,
         floorTint: 0x786c8a,
         stoneTint: 0x9486a3,
         accentHex: 0xbf2c36,
         secondaryHex: 0xc76a28,
         keyLightHex: 0xebd4b8,
-        hemiSkyHex: 0x755c96,
-        hemiGroundHex: 0x2c2038,
+        hemiSkyHex: 0x9a8aae,
+        hemiGroundHex: 0x524655,
       };
     case 'corridors':
       return {
@@ -311,7 +313,7 @@ export function createProceduralTextures(): ProceduralTextures {
             ctx.lineWidth = 5;
             ctx.strokeRect(-sw * 0.5, -sh * 0.5, sw, sh);
           } else {
-            const rv = r > 0.65 ? 58 : 168 + Math.floor(r2 * 52);
+            const rv = r > 0.65 ? 96 : 168 + Math.floor(r2 * 52);
             ctx.fillStyle = `rgb(${rv},${rv},${rv})`;
             ctx.fillRect(-sw * 0.5, -sh * 0.5, sw, sh);
           }
@@ -329,8 +331,8 @@ export function createProceduralTextures(): ProceduralTextures {
     const py = hash2d(i, 6, 223) * bSize;
     const rad = 28 + hash2d(i, 7, 223) * 58;
     const pg = bRghCtx.createRadialGradient(px, py, 3, px, py, rad);
-    pg.addColorStop(0, 'rgb(14,14,14)');
-    pg.addColorStop(0.65, 'rgb(34,34,34)');
+    pg.addColorStop(0, 'rgb(66,66,66)');
+    pg.addColorStop(0.65, 'rgb(96,96,96)');
     pg.addColorStop(1, 'rgba(130,130,130,0)');
     bRghCtx.fillStyle = pg;
     bRghCtx.beginPath();
@@ -404,11 +406,12 @@ export function createProceduralTextures(): ProceduralTextures {
   }
   const brNrm = heightToNormalCanvas(brHgt, 2.4);
 
-  // 3. 512px Weathered Dark Gothic Masonry & Carved Pillars (matte weathered granite without stripe glare)
-  const [stAlb, stAlbCtx] = createCanvas(512);
-  const [stHgt, stHgtCtx] = createCanvas(512);
-  const [stRgh, stRghCtx] = createCanvas(512);
-  stAlbCtx.fillStyle = '#25202b';
+  // 3. 1024px Weathered Dark Gothic Masonry & Carved Pillars (matte weathered granite without stripe glare)
+  const [stAlb, stAlbCtx] = createCanvas(1024);
+  const [stHgt, stHgtCtx] = createCanvas(1024);
+  const [stRgh, stRghCtx] = createCanvas(1024);
+  for(const ctx of [stAlbCtx,stHgtCtx,stRghCtx])ctx.scale(2,2);
+  stAlbCtx.fillStyle = '#403746';
   stAlbCtx.fillRect(0, 0, 512, 512);
   stHgtCtx.fillStyle = '#6c6c6c';
   stHgtCtx.fillRect(0, 0, 512, 512);
@@ -419,14 +422,14 @@ export function createProceduralTextures(): ProceduralTextures {
     const shift = row % 2 === 0 ? 0 : 42;
     for (let col = -1; col < 8; col++) {
       const x = col * 84 + shift;
-      const v = 50 + Math.floor(hash2d(col + 5, row, 41) * 22);
+      const v = 83 + Math.floor(hash2d(col + 5, row, 41) * 34);
       const sg = stAlbCtx.createLinearGradient(x, y, x + 78, y + 48);
       sg.addColorStop(0, `rgb(${v + 6},${v + 4},${v + 9})`);
       sg.addColorStop(0.55, `rgb(${v},${v - 1},${v + 4})`);
       sg.addColorStop(1, `rgb(${Math.max(18, v - 8)},${Math.max(16, v - 9)},${Math.max(22, v - 5)})`);
       stAlbCtx.fillStyle = sg;
       stAlbCtx.fillRect(x + 2, y + 2, 80, 47);
-      stAlbCtx.strokeStyle = '#141019';
+      stAlbCtx.strokeStyle = '#2c2732';
       stAlbCtx.lineWidth = 2.6;
       stAlbCtx.strokeRect(x + 1.5, y + 1.5, 81, 48);
 
@@ -460,7 +463,26 @@ export function createProceduralTextures(): ProceduralTextures {
     stHgtCtx.fillStyle = hash2d(i, 4, 88) > 0.5 ? 'rgba(220,220,220,0.18)' : 'rgba(20,20,20,0.26)';
     stHgtCtx.fillRect(x, y, sz, sz);
   }
-  const stNrm = heightToNormalCanvas(stHgt, 2.0);
+  // Actual high-frequency pigment, micro-pits and chipped aggregate at the
+  // new native resolution, not merely an enlarged old 512px texture.
+  for(const ctx of [stAlbCtx,stHgtCtx,stRghCtx])ctx.setTransform(1,0,0,1,0,0);
+  for(let i=0;i<14500;i++){
+    const x=hash2d(i,11,811)*1024,y=hash2d(i,12,811)*1024;
+    const bright=hash2d(i,13,811)>.58,r=.6+hash2d(i,14,811)*2.1;
+    stAlbCtx.fillStyle=bright?'rgba(181,170,158,.15)':'rgba(18,16,24,.21)';
+    stHgtCtx.fillStyle=bright?'rgba(212,212,212,.18)':'rgba(25,25,25,.22)';
+    stRghCtx.fillStyle=bright?'rgba(170,170,170,.1)':'rgba(247,247,247,.16)';
+    for(const ctx of [stAlbCtx,stHgtCtx,stRghCtx])ctx.fillRect(x,y,r,r*.75);
+  }
+  for(let i=0;i<65;i++){
+    const x=hash2d(i,7,985)*1024,y=hash2d(i,8,985)*1024;
+    const a=hash2d(i,9,985)*Math.PI*2,l=4+hash2d(i,10,985)*25;
+    for(const ctx of [stAlbCtx,stHgtCtx]){
+      ctx.strokeStyle=ctx===stAlbCtx?'rgba(19,15,20,.25)':'rgba(35,35,35,.29)';
+      ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*l*.48,y+Math.sin(a)*l*.48);ctx.lineTo(x+Math.cos(a+.28)*l,y+Math.sin(a+.28)*l);ctx.stroke();
+    }
+  }
+  const stNrm = heightToNormalCanvas(stHgt, 1.75);
 
   // 4. 512px Necrotic Sinewy Flesh & Scarred Skin (for Horror Enemies)
   const [flAlb, flAlbCtx] = createCanvas(512);
@@ -988,11 +1010,13 @@ export function createProceduralTextures(): ProceduralTextures {
   const sparkHot = new THREE.CanvasTexture(shCanvas);
   sparkHot.colorSpace = THREE.SRGBColorSpace;
 
+  const armory=createArmorySurfaces();
   const skyline = new THREE.TextureLoader().load(panorama);
   skyline.colorSpace = THREE.SRGBColorSpace;
   skyline.wrapS = THREE.MirroredRepeatWrapping;
   return {
     skyline,
+    armory,
     basaltMap,
     basaltNormal,
     basaltRough,
@@ -1027,6 +1051,7 @@ export function createProceduralTextures(): ProceduralTextures {
     sparkHot,
     dispose: () => {
       skyline.dispose();
+      disposeArmorySurfaces(armory);
       basaltMap.dispose();
       basaltNormal.dispose();
       basaltRough.dispose();

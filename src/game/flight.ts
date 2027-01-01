@@ -1,9 +1,12 @@
+import {TRAIL_STYLE,TrailHistory,trailSegmentStyle,cappedTrailDiameter} from './spectralTrail';
+import { WEAPON_FEEDBACK, type WeaponFeedback } from './weaponFeedback';
 import * as THREE from 'three/webgpu';
 import type { FocusMode } from './types';
 
 interface Flight {
   group: THREE.Group;
   halo: THREE.Sprite;
+  core: THREE.Mesh;
   trailAnchor: THREE.Vector3;
   fromPlayer: boolean;
   life: number;
@@ -12,9 +15,17 @@ interface Flight {
   weaponKind?: FocusMode;
 }
 
+const cameraUp=new THREE.Vector3(0,1,0),axisX=new THREE.Vector3(1,0,0),styleColor=new THREE.Color();
+function makeTrailBatch(geometry:THREE.BufferGeometry,capacity:number,opacity:number){
+  const batch=new THREE.InstancedMesh(geometry,new THREE.MeshBasicMaterial({transparent:true,opacity,depthWrite:false,blending:THREE.AdditiveBlending,toneMapped:false}),capacity);
+  batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  batch.setColorAt(0,new THREE.Color());batch.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+  batch.frustumCulled=false;batch.count=0;batch.visible=false;return batch;
+}
+
 // The same two maps are shared by all pooled shots. The hollow enemy diamond
 // stays distinct from a player's split ring even without colour perception.
-function marker(hostile: boolean) {
+function marker(hostile: boolean, style:WeaponFeedback['mark']='needle') {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
@@ -26,18 +37,17 @@ function marker(hostile: boolean) {
   ctx.fillRect(0,0,128,128);
   ctx.translate(64,64);
   ctx.beginPath();
-  for (let i=0; i<4; i++) {
-    if (hostile) {
-      ctx.moveTo(-21,-32);
-      ctx.lineTo(0,-54);
-      ctx.lineTo(21,-32);
-    } else {
-      ctx.moveTo(42 * Math.cos(0.3),42 * Math.sin(0.3));
-      ctx.arc(0,0,42,0.3,Math.PI/2 - 0.3);
-    }
-    ctx.rotate(Math.PI/2);
-  }
-  ctx.lineWidth = hostile ? 9 : 6;
+  if(hostile){
+    for(let i=0;i<4;i++){ctx.moveTo(-21,-32);ctx.lineTo(0,-54);ctx.lineTo(21,-32);ctx.rotate(Math.PI/2);}
+  }else if(style==='needle'){ctx.moveTo(-25,0);ctx.lineTo(0,-40);ctx.lineTo(25,0);ctx.lineTo(0,40);ctx.closePath();}
+  else if(style==='scatter'){for(let i=0;i<3;i++){ctx.moveTo(-39,0);ctx.lineTo(-25,0);ctx.rotate(2*Math.PI/3);}}
+  else if(style==='fletch'){ctx.moveTo(-20,25);ctx.lineTo(0,-42);ctx.lineTo(20,25);ctx.moveTo(-20,5);ctx.lineTo(20,5);}
+  else if(style==='flame'){ctx.moveTo(0,-43);ctx.bezierCurveTo(40,0,26,38,0,40);ctx.bezierCurveTo(-28,35,-34,3,0,-43);}
+  else if(style==='eye'){ctx.moveTo(-44,0);ctx.quadraticCurveTo(0,-44,44,0);ctx.quadraticCurveTo(0,44,-44,0);ctx.moveTo(0,-18);ctx.lineTo(0,18);}
+  else if(style==='crescent'){ctx.arc(4,0,38,-Math.PI*.78,Math.PI*.78);ctx.moveTo(10,-22);ctx.quadraticCurveTo(42,0,10,22);}
+  else if(style==='twin'){ctx.moveTo(-29,-28);ctx.lineTo(-13,28);ctx.moveTo(13,-28);ctx.lineTo(29,28);}
+  else {ctx.arc(0,0,31,0,Math.PI*2);ctx.moveTo(46,0);ctx.arc(0,0,46,0,Math.PI*2);}
+  ctx.lineWidth = hostile ? 9 : 4.5;
   ctx.lineCap = 'round';
   ctx.strokeStyle = '#fff';
   ctx.stroke();
@@ -48,10 +58,26 @@ function marker(hostile: boolean) {
 // never at a predicted point beyond a wall or an enemy.
 export class FlightVisuals {
   readonly friendly = marker(false);
+  private readonly weaponMarkers = Object.fromEntries(Object.entries(WEAPON_FEEDBACK).map(([k,p])=>[k,marker(false,p.mark)])) as Record<FocusMode,THREE.CanvasTexture>;
+  markerFor(kind?:FocusMode){return kind?this.weaponMarkers[kind]:this.friendly;}
   readonly hostile = marker(true);
   private readonly matrix = new THREE.Matrix4();
   private readonly direction = new THREE.Vector3();
   private readonly color = new THREE.Color();
+  private readonly histories=new WeakMap<Flight,TrailHistory>();
+  private readonly lastPoint=new THREE.Vector3();
+  private readonly samplePoint=new THREE.Vector3();
+  private readonly axis=new THREE.Vector3();
+  private readonly side=new THREE.Vector3();
+  private readonly midpoint=new THREE.Vector3();
+  private readonly offset=new THREE.Vector3();
+  private readonly quat=new THREE.Quaternion();
+  private readonly forward=new THREE.Vector3(0,0,1);
+  private readonly scaleVec=new THREE.Vector3();
+  private readonly accentColor=new THREE.Color();
+  private readonly outer=makeTrailBatch(new THREE.CylinderGeometry(.5,.32,1,8,1,true).rotateX(Math.PI/2),768,.44);
+  private readonly inner=makeTrailBatch(new THREE.CylinderGeometry(.5,.5,1,6,1,true).rotateX(Math.PI/2),768,.75);
+  private readonly accents=makeTrailBatch(new THREE.TorusGeometry(.45,.065,5,16),384,.66);
   private readonly tails = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.043, 0.005, 1, 6, 1, true).rotateX(Math.PI / 2),
     new THREE.MeshBasicMaterial({transparent:true, opacity:0.72, depthWrite:false,
@@ -63,12 +89,84 @@ export class FlightVisuals {
     this.tails.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     this.tails.frustumCulled = false;
     this.tails.count = 0;
-    scene.add(this.tails);
+    scene.add(this.tails,this.outer,this.inner,this.accents);
   }
 
-  update(shots: readonly Flight[], camera: THREE.PerspectiveCamera, height: number, reduced: boolean) {
+  /** Record just the last completed point before integrating, so the render
+   * head can interpolate without the trail running ahead of the actual shot. */
+  record(p:Flight,position:THREE.Vector3,time:number){
+    if(!p.fromPlayer||!p.weaponKind)return;
+    let h=this.histories.get(p);
+    if(!h){h=new TrailHistory();this.histories.set(p,h);}
+    h.push(time,position.x,position.y,position.z);
+  }
+
+  private addSegment(batch:THREE.InstancedMesh,a:THREE.Vector3,b:THREE.Vector3,w:number,tint:THREE.Color,brightness:number,yScale=1){
+    if(batch.count>=batch.instanceMatrix.count || brightness<=.015)return;
+    this.axis.subVectors(b,a);const len=this.axis.length();if(len<.025)return;
+    this.axis.divideScalar(len);
+    this.quat.setFromUnitVectors(this.forward,this.axis);
+    this.midpoint.copy(a).lerp(b,.5);
+    this.matrix.compose(this.midpoint,this.quat,this.scaleVec.set(w,w*yScale,len));
+    batch.setMatrixAt(batch.count,this.matrix);
+    batch.setColorAt(batch.count++,this.color.copy(tint).multiplyScalar(brightness));
+  }
+
+  private renderPlayerTrail(p:Flight,tip:THREE.Vector3,camera:THREE.Camera,pixel:number,low:boolean,reduced:boolean){
+    const kind=p.weaponKind;if(!kind)return;
+    const style=TRAIL_STYLE[kind],h=this.histories.get(p);
+    this.lastPoint.copy(tip);
+    const tint=this.accentColor.setHex(p.color).lerp(styleColor.setHex(style.tint),.32);
+    let sampled=0,lastAge=0;
+    const maxSegments=low?8:16;
+    const visit=(x:number,y:number,z:number,age:number,index:number)=>{
+      if(sampled>=maxSegments || (low && index%2===1))return;
+      this.samplePoint.set(x,y,z);
+      if(this.lastPoint.distanceToSquared(this.samplePoint)<.001)return;
+      const shape=style.shape,look=trailSegmentStyle(style,age);
+      const stepBrightness=shape==='shards'&&index%3===2?.33:1;
+      const distance=this.samplePoint.distanceTo(camera.position);
+      const cap=Math.max(.006,distance*pixel*(kind==='plaguebell'?12:8));
+      const width=Math.min(look.width,cap)*(reduced?.75:1);
+      const strength=look.brightness*stepBrightness;
+      this.addSegment(this.outer,this.samplePoint,this.lastPoint,width*2.7,tint,strength,shape==='blade'?.26:1);
+      this.addSegment(this.inner,this.samplePoint,this.lastPoint,width*style.inner*2.7,tint,strength*.94);
+      if(!low&&!reduced&&(shape==='helix'||shape==='twin')){
+        this.axis.subVectors(this.lastPoint,this.samplePoint).normalize();
+        this.side.crossVectors(this.axis,cameraUp);
+        if(this.side.lengthSq()<.001)this.side.crossVectors(this.axis,axisX);
+        this.side.normalize();
+        const shift=width*(shape==='helix'?Math.sin(index*1.35+p.life*9)*1.6:1.35);
+        this.offset.copy(this.side).multiplyScalar(shift);
+        // Twin/helix filaments are local to the same actual segment, not a second projectile.
+        this.samplePoint.add(this.offset);this.lastPoint.add(this.offset);
+        this.addSegment(this.inner,this.samplePoint,this.lastPoint,width*.48,tint,strength*.72);
+        this.samplePoint.addScaledVector(this.offset,-2);this.lastPoint.addScaledVector(this.offset,-2);
+        this.addSegment(this.inner,this.samplePoint,this.lastPoint,width*.48,tint,strength*.72);
+        this.samplePoint.add(this.offset);this.lastPoint.add(this.offset);
+      }
+      if(!reduced&&(shape==='rings'||shape==='embers'||shape==='feather')&&index%(low?4:2)===0&&this.accents.count<this.accents.instanceMatrix.count){
+        this.axis.subVectors(this.lastPoint,this.samplePoint).normalize();
+        this.quat.setFromUnitVectors(this.forward,this.axis);
+        const r=cappedTrailDiameter(width*(shape==='rings'?3.1:shape==='embers'?1.5:1.8),distance,pixel,shape==='rings'?34:16,.42);
+        this.matrix.compose(this.samplePoint,this.quat,this.scaleVec.set(r,r,shape==='feather'?.5:1));
+        this.accents.setMatrixAt(this.accents.count,this.matrix);
+        this.accents.setColorAt(this.accents.count++,this.color.setHex(style.accent).multiplyScalar(strength*.8));
+      }
+      this.lastPoint.copy(this.samplePoint);
+      sampled++;lastAge=age;
+    };
+    h?.visit(p.life,style.seconds,visit);
+    // Initial lead-in uses the actual muzzle; once the history matures no
+    // old muzzle point is retained. A restored shot starts with a short tail.
+    if(!sampled&&p.life<.05&&p.trailAnchor.distanceToSquared(tip)<2.25)
+      visit(p.trailAnchor.x,p.trailAnchor.y,p.trailAnchor.z,Math.min(.7,lastAge+.25),0);
+  }
+
+  update(shots: readonly Flight[], camera: THREE.PerspectiveCamera, height: number, reduced: boolean, low=false) {
     const tails = this.tails;
     tails.count = 0;
+    this.outer.count=this.inner.count=this.accents.count=0;
     const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, height);
     for (const p of shots) {
       const tip = p.group.position;
@@ -76,26 +174,37 @@ export class FlightVisuals {
       const hostile = !p.fromPlayer;
       const scatter = p.weaponKind === 'lance' || p.weaponKind === 'emberstar';
       const scale = d * pixel;
-      const minPixels = hostile ? 29 : scatter ? 9 : 15;
+      const profile=p.weaponKind?WEAPON_FEEDBACK[p.weaponKind]:undefined;
+      const minPixels = hostile ? 29 : profile?.minPixels ?? (scatter ? 9 : 15);
       const pulse = hostile && !reduced ? 1 + 0.08 * Math.sin(p.life * 11) : 1;
       const size = THREE.MathUtils.clamp(p.radius * (hostile ? 5.2 : 3.2),
-        minPixels * scale, (hostile ? 86 : scatter ? 23 : 38) * scale);
+        minPixels * scale, (hostile ? 86 : profile?.maxPixels ?? (scatter ? 23 : 38)) * scale);
       p.halo.scale.setScalar(size * pulse);
-      p.halo.material.opacity = hostile ? 1 : scatter ? 0.64 : 0.9;
+      p.halo.material.opacity = hostile ? 1 : scatter ? .36 : .49;
       // Let the muzzle flash own the first few frames instead of filling the
       // centre of the display with a full-size mesh right in front of the lens.
       const wide = p.weaponKind === 'halberd' || p.weaponKind === 'plaguebell';
-      const scaleLimit = size * (wide ? 0.52 : 0.22) / Math.max(0.18,p.radius);
+      const coreRadius=p.core.geometry.boundingSphere?.radius??.5;
+      const coreScale=Math.max(p.core.scale.x,p.core.scale.y,p.core.scale.z);
+      const scaleLimit = hostile ? size*.22/Math.max(.18,p.radius) : size*(wide?.43:.26)/Math.max(.18,coreRadius*coreScale);
       p.group.scale.setScalar(Math.max(0.01,Math.min(1,scaleLimit)));
       p.halo.scale.divideScalar(p.group.scale.x);
+      if(p.fromPlayer && p.weaponKind){
+        continue;
+      }
       const len = this.direction.subVectors(tip,p.trailAnchor).length();
       if (len < 0.04 || tails.count >= tails.instanceMatrix.count) continue;
-      const width = Math.min(1.7, d * 0.22, Math.max(hostile ? 1.35 : scatter ? 0.52 : 0.95, scale * 18));
+      const width = Math.min(1.7, d * 0.22, Math.max(hostile ? 1.35 : profile?.trail ?? (scatter ? 0.52 : 0.95), scale * 18));
       this.matrix.lookAt(tip,p.trailAnchor,camera.up);
       this.matrix.scale(this.direction.set(width,width,len));
       this.matrix.setPosition(this.direction.lerpVectors(tip,p.trailAnchor,0.5));
       tails.setMatrixAt(tails.count,this.matrix);
       tails.setColorAt(tails.count++,this.color.setHex(hostile ? 0xff532a : p.color));
+    }
+    for(let i=shots.length-1;i>=0;i--){const p=shots[i];if(p.fromPlayer&&p.weaponKind)this.renderPlayerTrail(p,p.group.position,camera,pixel,low,reduced);}
+    for(const batch of [this.outer,this.inner,this.accents]){
+      batch.visible=batch.count>0;
+      if(batch.visible){batch.instanceMatrix.needsUpdate=true;batch.instanceColor!.needsUpdate=true;}
     }
     tails.visible = tails.count > 0;
     if (tails.visible) {
@@ -106,6 +215,7 @@ export class FlightVisuals {
 
   dispose() {
     this.friendly.dispose();
+    for(const tex of Object.values(this.weaponMarkers))tex.dispose();
     this.hostile.dispose();
     // Scene disposal owns the batch mesh and its material.
   }

@@ -13,11 +13,11 @@ import {
 import { COPY } from '../game/i18n';
 import { isHeroUnlocked } from '../game/storage';
 
-import heroHunterImg from '../assets/images/hero_hunter_1798807860617.jpg';
-import heroInquisitorImg from '../assets/images/hero_inquisitor_1798807861435.jpg';
-import heroSurgeonImg from '../assets/images/hero_surgeon_1798807861664.jpg';
-import heroMaidenImg from '../assets/images/hero_maiden_1798807861513.jpg';
-import heroPenitentImg from '../assets/images/hero_penitent_1798807863368.jpg';
+import heroHunterImg from '../assets/images/hero_hunter_1798807860617.webp';
+import heroInquisitorImg from '../assets/images/hero_inquisitor_1798807861435.webp';
+import heroSurgeonImg from '../assets/images/hero_surgeon_1798807861664.webp';
+import heroMaidenImg from '../assets/images/hero_maiden_1798807861513.webp';
+import heroPenitentImg from '../assets/images/hero_penitent_1798807863368.webp';
 
 const HERO_PORTRAITS: Record<HeroId, string> = {
   hunter: heroHunterImg,
@@ -52,7 +52,6 @@ function CharacterCard({
   onSelect: () => void;
   onUnlock: () => void;
 }) {
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [imgFailed, setImgFailed] = useState(false);
   const t = COPY[lang];
   const info = t.heroes[heroId];
@@ -63,18 +62,20 @@ function CharacterCard({
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setTilt({ rx: -ny * 6, ry: nx * 8 });
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+    e.currentTarget.style.setProperty('--tilt-x',(-ny*6)+'deg');
+    e.currentTarget.style.setProperty('--tilt-y',(nx*8)+'deg');
   };
 
   return (
     <div
       onMouseMove={handleMove}
-      onMouseLeave={() => setTilt({ rx: 0, ry: 0 })}
+      onMouseLeave={e=>{e.currentTarget.style.setProperty('--tilt-x','0deg');e.currentTarget.style.setProperty('--tilt-y','0deg');}}
       onClick={() => {
         if (unlocked) onSelect();
       }}
       style={{
-        transform: `perspective(760px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+        transform: 'perspective(760px) rotateX(var(--tilt-x,0deg)) rotateY(var(--tilt-y,0deg))',
         borderColor: selected ? meta.accentHex : unlocked ? 'rgba(201,150,78,0.34)' : 'rgba(120,100,90,0.25)',
         boxShadow: selected
           ? `0 0 24px ${meta.accentHex}38, inset 0 0 20px ${meta.accentHex}16`
@@ -98,6 +99,8 @@ function CharacterCard({
           <img
             src={HERO_PORTRAITS[heroId]}
             alt={info.name}
+            loading={selected?'eager':'lazy'}
+            decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
             className={`h-full w-full object-cover object-top transition-transform duration-300 group-hover:scale-[1.06] ${
@@ -181,8 +184,8 @@ function CharacterCard({
       {/* Footer / Unlock CTA */}
       <div className="mt-3 pt-1">
         {unlocked ? (
-          <div
-            className="flex min-h-[38px] w-full items-center justify-center border py-1.5 text-center font-display text-xs font-bold tracking-[0.12em]"
+          <button type="button" aria-pressed={selected} onClick={e=>{e.stopPropagation();onSelect();}}
+            className="flex min-h-[44px] w-full items-center justify-center border py-1.5 text-center font-display text-xs font-bold tracking-[0.12em]"
             style={{
               borderColor: selected ? meta.accentHex : 'rgba(201,150,78,0.34)',
               backgroundColor: selected ? `${meta.accentHex}30` : 'rgba(18,13,24,0.9)',
@@ -190,7 +193,7 @@ function CharacterCard({
             }}
           >
             {selected ? t.equipped : lang === 'pl' ? 'WYBIERZ POSTAĆ' : 'SELECT HERO'}
-          </div>
+          </button>
         ) : (
           <button
             type="button"

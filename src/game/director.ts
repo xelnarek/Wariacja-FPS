@@ -4,11 +4,13 @@ const shooters: readonly EnemyKind[] = ['squid', 'gargoyle', 'arachnid', 'oracle
 export function isShooter(kind: EnemyKind) { return shooters.includes(kind); }
 
 // Limit overlapping ranged windups, especially when surrounded or recovering.
-export function pressure(wave: number, mode: GameMode, hpRatio: number, nearby: number, boss: boolean) {
+export function pressure(wave: number, mode: GameMode, hpRatio: number, nearby: number, boss: boolean, elapsed = 0) {
   const relief = hpRatio < 0.28 || nearby >= 4;
   const siege = mode === 'siege';
+  // Pace escalates after the introductory seconds, not by inflating HP.
+  const ramp = relief || boss ? 1 : 1 - 0.22 * Math.min(1, Math.max(0,(elapsed-8)/8));
   return {
-    interval: Math.max(0.65, (siege ? 1.5 : 2.25) - (wave - 1) * 0.19)
+    interval: Math.max(0.65, ((siege ? 1.5 : 2.25) - (wave - 1) * 0.19) * ramp)
       * (relief ? 1.8 : 1) * (boss || mode === 'bossrush' ? 1.35 : 1),
     volleyGap: relief ? 1.25 : Math.max(0.36, 0.95 - wave * 0.055 - (siege ? 0.12 : 0)),
     shooters: relief ? 1 : Math.min(5, 1 + Math.floor(wave / 2) + Number(siege)),
@@ -49,4 +51,22 @@ export function cardinalAttack(t: number, enraged: boolean) {
     length: duration * rate,
     rate,
   };
+}
+
+// Candidate types come from the current biome's actual table. Prefer an
+// under-represented role, never grant extra attack tokens or bypass the cap.
+export function threatRole(kind: EnemyKind): 'ranged'|'flank'|'heavy'|'support'|'chase' {
+  if (isShooter(kind)) return 'ranged';
+  if (kind === 'hound' || kind === 'wraith' || kind === 'ripper' || kind === 'centipede') return 'flank';
+  if (kind === 'brute' || kind === 'paladin' || kind === 'rlyeh') return 'heavy';
+  if (kind === 'prophet' || kind === 'mimic') return 'support';
+  return 'chase';
+}
+export function chooseThreat(candidates: readonly EnemyKind[], foes: readonly {kind: EnemyKind}[], cap: number, tieRoll: number): EnemyKind {
+  const legal = [...new Set(candidates.map(k => balanceSpawn(k,foes,cap)))];
+  if (!legal.length) return 'cultist';
+  const score = (kind: EnemyKind) => foes.reduce((n,f)=>n+Number(threatRole(f.kind)===threatRole(kind))*2+Number(f.kind===kind),0);
+  const min = Math.min(...legal.map(score));
+  const best = legal.filter(k=>score(k)===min);
+  return best[Math.min(best.length-1,Math.max(0,Math.floor(tieRoll*best.length)))];
 }

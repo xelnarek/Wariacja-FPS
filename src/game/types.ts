@@ -207,6 +207,11 @@ export interface CampBuffSummary {
 }
 
 export interface DebugTelemetry {
+  postPass: 'idle'|'active'|'direct'|'fallback';
+  renderRatio:number;
+  renderCeiling:number;
+  shadowResolution:number;
+  software: boolean;
   width: number;
   height: number;
   draws: number;
@@ -973,6 +978,7 @@ export interface SaveData {
 export interface GameSettings {
   bindings?: Record<string, string>;
   volume: number;
+  masterVolume: number;
   sfxVolume: number;
   sensitivity: number;
   fov: number;
@@ -987,6 +993,7 @@ export interface GameSettings {
   showDamageNumbers: boolean;
   quality: GraphicsQuality;
   autoDpr: boolean;
+  renderScale:number;
   arenaStyle: ArenaStyle;
   lang: Lang;
   muted: boolean;
@@ -995,7 +1002,8 @@ export interface GameSettings {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
-  volume: 0,
+  volume: 0.35,
+  masterVolume: 1,
   sfxVolume: 0.78,
   sensitivity: 1.0,
   fov: 84,
@@ -1010,6 +1018,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showDamageNumbers: true,
   quality: 'ultra',
   autoDpr: true,
+  renderScale:1,
   arenaStyle: 'cathedral',
   lang: 'pl',
   muted: false,
@@ -1084,6 +1093,7 @@ export interface HudSnapshot {
   headshotFlash: number;
   pickupFlash: number;
   enemyCount: number;
+  centipedeWarning?: boolean;
   activeBoss: {
     kind: EnemyKind;
     hp: number;
@@ -1167,6 +1177,9 @@ export interface HudSnapshot {
   activeSynergies: SynergyId[];
   trainingMode: boolean;
   specialization: import('./heroTalents').Specialization | null;
+  talentRank:number;
+  talentProgress:number;
+  talentNext:number;
   talentSeconds: number;
   talentCooldown: number;
   reserveAmmo: number[];

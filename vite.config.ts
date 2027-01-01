@@ -46,7 +46,7 @@ export default defineConfig({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        globPatterns: ['*.{js,html,svg,png}', 'assets/*.{js,css,jpg,webp,glb,ktx2,woff2,mp3}'],
+        globPatterns: ['*.{js,html,svg,png}', 'assets/*.{js,css,jpg,webp,glb,ktx2,woff2,mp3}', 'draco/*.{js,wasm}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
       },
