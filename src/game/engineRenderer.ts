@@ -1,6 +1,9 @@
 import * as THREE from 'three/webgpu';
 import {
   float,
+  textureSize,
+  vec3,
+  clamp,
   length,
   mix,
   pass,
@@ -153,7 +156,14 @@ export function attachPostProcessing(
     const centered = screenUV.sub(vec2(0.5, 0.5));
     const dist = length(centered);
     const caMask = smoothstep(float(0.22), float(0.76), dist);
-    const aberratedRgb = mix(sceneColor.rgb, shiftNode.rgb, caMask);
+    const invTex=vec2(1).div(vec2(textureSize(sceneColor)));
+    const uv=screenUV;
+    const average=sceneColor.sample(uv.add(vec2(invTex.x,0))).rgb
+      .add(sceneColor.sample(uv.sub(vec2(invTex.x,0))).rgb)
+      .add(sceneColor.sample(uv.add(vec2(0,invTex.y))).rgb)
+      .add(sceneColor.sample(uv.sub(vec2(0,invTex.y))).rgb).mul(.25);
+    const fineDetail=clamp(sceneColor.rgb.sub(average),vec3(-.065),vec3(.065)).mul(.16);
+    const aberratedRgb = mix(sceneColor.rgb, shiftNode.rgb, caMask).add(fineDetail);
 
     // Subtle gothic edge vignette preserving central combat clarity and stone detail
     const vignette = float(1.0).sub(smoothstep(float(0.42), float(0.84), dist).mul(0.22));

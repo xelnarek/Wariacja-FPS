@@ -1,3 +1,4 @@
+import {normalizeRenderScale} from './renderBudget';
 import { readCheckpoint, writeCheckpoint } from './checkpointStore';
 import { audioLevel } from './audioBudget';
 import { ALL_WEAPON_MODES } from './worldRules';
@@ -184,6 +185,7 @@ export function loadSaveData(): SaveData {
         volume: audioLevel(parsed.settings?.volume, base.settings.volume),
         sfxVolume: audioLevel(parsed.settings?.sfxVolume, base.settings.sfxVolume),
         arenaStyle: normalizeArenaStyle(parsed.settings?.arenaStyle),
+        renderScale:normalizeRenderScale(parsed.settings?.renderScale),
         autoDpr:
           typeof parsed.settings?.autoDpr === 'boolean'
             ? parsed.settings.autoDpr

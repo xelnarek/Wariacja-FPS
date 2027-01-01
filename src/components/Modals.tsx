@@ -1,3 +1,4 @@
+import { TALENTS,masteryDetail } from '../game/heroTalents';
 import { BindingsEditor } from './Bindings';
 import { EVOLUTION, relicEvolution } from '../game/combat';
 import { AMULET_MAP } from '../game/synergies';
@@ -6,6 +7,7 @@ import {
   FOCUS_ORDER,
   BESTIARY_ORDER,
   HERO_META,
+  HERO_ORDER,
   bestiaryNext,
   bestiaryRank,
   type ArenaStyle,
@@ -290,6 +292,14 @@ export function GameModal({
                 </div>
               </div>
 
+              <div className="gothic-card p-4">
+                <div className="mb-2 text-xs font-bold tracking-wider text-[#e6b162]">{lang==='pl'?'SKALA RENDEROWANIA':'RENDER SCALE'}</div>
+                <div className="grid grid-cols-5 gap-1">
+                  {[.7,.85,1,1.25,1.5].map(scale=><button key={scale} type="button" className={'min-h-[40px] border text-xs font-semibold '+(Math.abs(save.settings.renderScale-scale)<.01?'gothic-card-active text-[#fff3de]':'gothic-inset text-[#cbbca7]')} onClick={()=>{click();onUpdateSettings({renderScale:scale});}}>{Math.round(scale*100)}%</button>)}
+                </div>
+                <p className="mt-2 text-xs text-[#b8a795]">{lang==='pl'?'125–150%: ostrzejszy obraz kosztem GPU. Automat ogranicza skalę dla telefonu i przy wolnych klatkach. F3 pokazuje faktyczny rozmiar renderu.':'125–150%: sharper image at higher GPU cost. Auto caps mobile and slow frames. F3 shows actual render dimensions.'}</p>
+              </div>
+
               {/* Control Mode (PC / Telefon / Auto) */}
               <div className="gothic-card p-4">
                 <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
@@ -534,6 +544,11 @@ export function GameModal({
                     <span className="text-right text-[#e2d6c5]">{desc}</span>
                   </div>
                 ))}
+              </div>
+              <div className="gothic-card p-4 text-sm text-[#dfd3c2]">
+                <h3 className="mb-2 text-[#efba76]">{lang==='pl'?'Mistrzostwo klas w podejściu':'Class mastery during a run'}</h3>
+                <p className="mb-2 text-xs text-[#b8a795]">{lang==='pl'?'Ranga II po 3, III po 7 naturalnych aktywacjach talentu. Relikty mogą odnowić efekt, ale nie podnoszą rangi.':'Rank II at 3 and III at 7 natural triggers. Relics can refresh the effect but do not grant rank.'}</p>
+                {HERO_ORDER.map(hero=><div key={hero} className="border-t border-[#594435]/60 py-2"><strong className="text-[#e7c58c]">{TALENTS[hero].name[lang]}</strong><div className="text-xs">{TALENTS[hero].effect[lang]}</div><div className="text-xs text-[#92f5dc]">I: {masteryDetail(hero,0,lang)} → III: {masteryDetail(hero,7,lang)}</div></div>)}
               </div>
               <div className="gothic-card p-4 text-sm leading-relaxed text-[#dfd3c2]">
                 <h3 className="mb-2 text-[#efba76]">{lang === 'pl' ? 'Ewolucje od poziomu 2' : 'Evolutions at level 2'}</h3>

@@ -202,6 +202,9 @@ export interface CampBuffSummary {
 
 export interface DebugTelemetry {
   postPass: 'idle'|'active'|'direct'|'fallback';
+  renderRatio:number;
+  renderCeiling:number;
+  shadowResolution:number;
   software: boolean;
   width: number;
   height: number;
@@ -984,6 +987,7 @@ export interface GameSettings {
   showDamageNumbers: boolean;
   quality: GraphicsQuality;
   autoDpr: boolean;
+  renderScale:number;
   arenaStyle: ArenaStyle;
   lang: Lang;
   muted: boolean;
@@ -1007,6 +1011,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showDamageNumbers: true,
   quality: 'ultra',
   autoDpr: true,
+  renderScale:1,
   arenaStyle: 'cathedral',
   lang: 'pl',
   muted: false,
@@ -1162,6 +1167,9 @@ export interface HudSnapshot {
   markedCount: number;
   activeSynergies: SynergyId[];
   trainingMode: boolean;
+  talentRank:number;
+  talentProgress:number;
+  talentNext:number;
   talentSeconds: number;
   talentCooldown: number;
   reserveAmmo: number[];

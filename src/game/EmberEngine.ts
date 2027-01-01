@@ -1,9 +1,10 @@
+import {renderBounds,governResolution,shadowMapSize} from './renderBudget';
 import {loadBruteAsset,attachBruteAsset} from './bruteAsset';
 import {WeaponImpactVisuals} from './weaponImpact';
 import {makeSpellCore} from './weaponSculpt';
 import { WEAPON_FEEDBACK } from './weaponFeedback';
 import { canUpgrade, giftOffers, EXHAUSTED_GIFT_OBOLS } from './gifts';
-import { TALENTS } from './heroTalents';
+import { TALENTS,talentMastery,creditNaturalTalent } from './heroTalents';
 import { FlightVisuals } from './flight';
 import { attachCentipedeAsset, followHead, hitsSpine, type Spine } from './centipede';
 import { loadCentipedeAsset } from './centipedeAsset';
@@ -367,6 +368,7 @@ export class EmberEngine {
   private contextLost = false;
   private dynamicDpr = 1.5;
   private maxDynamicDpr = 1.5;
+  private minDynamicDpr = .65;
   private lowFpsAccum = 0;
   private highFpsAccum = 0;
   private bellCooldown = 0;
@@ -447,11 +449,19 @@ export class EmberEngine {
   private lastCamera = new THREE.Vector3();
   private currentCamera = new THREE.Vector3();
   private cameraPrimed = false;
+  private weaponPrimed=false;
+  private previousWeaponPos=new THREE.Vector3();
+  private currentWeaponPos=new THREE.Vector3();
+  private previousWeaponRot=new THREE.Quaternion();
+  private currentWeaponRot=new THREE.Quaternion();
+  private lookLagX=0;
+  private lookLagY=0;
 
   private resetClock() {
     this.frames.reset();
     this.clock.reset();
     this.cameraPrimed = false;
+    this.weaponPrimed=false;this.lookLagX=this.lookLagY=0;
     this.lastTime = performance.now();
   }
 
@@ -459,7 +469,11 @@ export class EmberEngine {
     if (this.phase !== 'playing') return;
     this.bellCooldown = Math.max(0, this.bellCooldown - dt);
     this.lastCamera.copy(this.camera.position);
+    this.previousWeaponPos.copy(this.gauntlet.root.position);
+    this.previousWeaponRot.copy(this.gauntlet.root.quaternion);
     this.updateGameplay(dt);
+    if(!this.weaponPrimed){this.previousWeaponPos.copy(this.gauntlet.root.position);this.previousWeaponRot.copy(this.gauntlet.root.quaternion);}
+    this.weaponPrimed=true;
     if (this.phase !== 'playing' || this.elapsed >= this.checkpointAt) {
       this.saveMidRun();
       this.checkpointAt = this.elapsed + 10;
@@ -565,12 +579,14 @@ export class EmberEngine {
   private execTargetId: number | null = null;
   private execRing: THREE.Mesh;
   private veilActive = false;
+  private talentActivations=0;
   private talentUntil = 0;
   private talentReadyAt = 0;
 
   private activateTalent(hero: RunConfig['hero'], relic = false) {
     if (hero !== this.runConfig.hero || (!relic && this.talentReadyAt > this.elapsed)) return;
-    this.talentUntil = this.elapsed + TALENTS[hero].duration;
+    this.talentActivations=creditNaturalTalent(this.talentActivations,!relic);
+    this.talentUntil = this.elapsed + talentMastery(hero,this.talentActivations).duration;
     this.talentReadyAt = this.talentUntil + 3;
     this.spawnShockwave(this.playerPos, Number.parseInt(HERO_META[hero].accentHex.slice(1),16), 3.4, 0.32);
   }
@@ -800,7 +816,7 @@ export class EmberEngine {
     this.keyLight.position.set(16, 30, 12);
     if (!this.isSoftwareGl) {
       this.keyLight.castShadow = true;
-      const sMap = this.settings.quality === 'ultra' ? 2048 : 1024;
+      const sMap=shadowMapSize(this.settings.quality,this.effectiveTouch,this.isSoftwareGl);
       this.keyLight.shadow.mapSize.set(sMap, sMap);
       const d = 32;
       this.keyLight.shadow.camera.left = -d;
@@ -1200,19 +1216,13 @@ export class EmberEngine {
     return 1.0;
   }
 
-  private applyQualityPixelRatio(q: GraphicsQuality): void {
-    if (this.isSoftwareGl) {
-      this.maxDynamicDpr = Math.min(1, Math.sqrt(480000 / Math.max(1, this.container.clientWidth * this.container.clientHeight)));
-      this.dynamicDpr = this.maxDynamicDpr;
-      this.renderer.setPixelRatio(this.dynamicDpr);
-      return;
-    }
-    const mobileCap = this.effectiveTouch ? 2.0 : 2.5;
-    const cap = Math.min(mobileCap, q === 'low' ? 1.15 : q === 'medium' ? 1.65 : q === 'high' ? 2.0 : 2.5);
-    this.maxDynamicDpr = Math.min(window.devicePixelRatio || 1, cap);
-    this.dynamicDpr = this.maxDynamicDpr;
-    this.lowFpsAccum = 0;
-    this.highFpsAccum = 0;
+  private applyQualityPixelRatio(q: GraphicsQuality,preserve=false): void {
+    const bounds=renderBounds(q,this.effectiveTouch,this.isSoftwareGl,
+      this.container.clientWidth||window.innerWidth,this.container.clientHeight||window.innerHeight,
+      window.devicePixelRatio||1,this.settings.renderScale);
+    this.maxDynamicDpr=bounds.max;this.minDynamicDpr=bounds.min;
+    this.dynamicDpr=preserve&&this.settings.autoDpr?Math.max(bounds.min,Math.min(bounds.max,this.dynamicDpr)):bounds.max;
+    this.lowFpsAccum=this.highFpsAccum=0;
     this.renderer.setPixelRatio(this.dynamicDpr);
   }
 
@@ -1405,7 +1415,8 @@ export class EmberEngine {
     const h = Math.max(1, this.container.clientHeight || window.innerHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h, false);
+    this.renderer.setSize(w,h,false);
+    this.applyQualityPixelRatio(this.settings.quality,true);
   };
 
   private onContextMenu = (e: MouseEvent): void => {
@@ -1606,6 +1617,8 @@ export class EmberEngine {
     const fovChanged = next.fov !== this.settings.fov;
     const qualChanged = next.quality !== this.settings.quality;
     const autoDprChanged = next.autoDpr !== this.settings.autoDpr;
+    const scaleChanged=next.renderScale!==this.settings.renderScale;
+    const controlChanged=next.controlMode!==this.settings.controlMode;
     this.settings = { ...next };
     this.paletteId = paletteId;
     if ((next.muted || next.narratorMuted) && 'speechSynthesis' in window) speechSynthesis.cancel();
@@ -1615,8 +1628,12 @@ export class EmberEngine {
       this.camera.fov = next.fov;
       this.camera.updateProjectionMatrix();
     }
-    if (qualChanged || (autoDprChanged && !next.autoDpr)) {
+    if (qualChanged || scaleChanged || controlChanged || autoDprChanged) {
       this.applyQualityPixelRatio(next.quality);
+    }
+    if(qualChanged||controlChanged){
+      const size=shadowMapSize(next.quality,this.effectiveTouch,this.isSoftwareGl);
+      this.keyLight.shadow.mapSize.set(size,size);this.keyLight.shadow.needsUpdate=true;
     }
     if (qualChanged) {
       this.renderer.shadowMap.enabled = !this.isSoftwareGl && next.quality !== 'low';
@@ -1657,6 +1674,7 @@ export class EmberEngine {
     this.settings = { ...this.settings, controlMode: mode };
     if (mode === 'touch') this.exitPointerLock();
     this.applyQualityPixelRatio(this.settings.quality);
+    const size=shadowMapSize(this.settings.quality,this.effectiveTouch,this.isSoftwareGl);this.keyLight.shadow.mapSize.set(size,size);this.keyLight.shadow.needsUpdate=true;
     this.emitHud();
   }
 
@@ -1915,6 +1933,8 @@ export class EmberEngine {
   applyLook(dx: number, dy: number): void {
     const sens = 0.0024 * this.settings.sensitivity;
     this.yaw -= dx * sens;
+    this.lookLagX=THREE.MathUtils.clamp(this.lookLagX+dx*sens*.32,-.085,.085);
+    this.lookLagY=THREE.MathUtils.clamp(this.lookLagY+dy*sens*.24,-.065,.065);
     const yDir = this.settings.invertY ? -1 : 1;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sens * yDir, -1.35, 1.35);
   }
@@ -2050,6 +2070,7 @@ export class EmberEngine {
     this.mode2Cooldown = Math.max(0,(next?.secondaryAt ?? 0) - this.elapsed);
     this.fireCooldown = Math.max(0,(next?.primaryAt ?? 0) - this.elapsed);
     this.drawTime = 0.19;
+    this.weaponPrimed=false;
     this.recoil = this.muzzleFlash = this.slashRibbonTimer = 0;
     this.reloadingTimer = 0;
   }
@@ -2073,7 +2094,7 @@ export class EmberEngine {
     const cogBoost = this.amulets.includes('clockworkCog') ? 0.72 : 1.0;
     const stigma = this.runConfig.hero === 'inquisitor' && this.talentUntil > this.elapsed;
     const reloadSpeed = Math.max(1, this.campReloadMult) * (1 + 0.16 * (this.perks.quickfire ?? 0));
-    this.reloadTotal = (meta.reloadTime * cogBoost * (stigma ? 0.7 : 1)) / reloadSpeed;
+    this.reloadTotal = (meta.reloadTime * cogBoost * (stigma ? talentMastery('inquisitor',this.talentActivations).reload : 1)) / reloadSpeed;
     this.reloadingTimer = this.reloadTotal;
     this.audio.playReload(false);
     this.emitHud();
@@ -2884,6 +2905,7 @@ export class EmberEngine {
   private resetWeaponAmmoAndStage(): void {
     this.drawTime = this.fireCooldown = 0;
     this.talentReadyAt = this.talentUntil = 0;
+    this.talentActivations=0;
     this.ammoMap = {
       daggers: FOCUS_META.daggers.magSize,
       lance: FOCUS_META.lance.magSize,
@@ -3360,6 +3382,7 @@ export class EmberEngine {
       lastStyleTag: this.lastStyleTag,
       styleDecayDelay: this.styleDecayDelay,
       veilActive: this.veilActive,
+      talentActivations:this.talentActivations,
       talentUntil:this.talentUntil,
       talentReadyAt:this.talentReadyAt,
       hasteRemaining: this.hasteRemaining,
@@ -3455,6 +3478,7 @@ export class EmberEngine {
       if (Object.hasOwn(c.state, key)) Object.assign(state, { [key]: c.state[key] });
     }
     Object.assign(this, state);
+    this.talentActivations=creditNaturalTalent(Number(c.state.talentActivations??0),false);
     // Legacy grounded checkpoints may store a height from the old uneven disc.
     if(this.grounded) {this.playerPos.y=0;this.playerVel.y=0;}
     this.arena.setSecretBroken(c.secretBroken);
@@ -3876,26 +3900,10 @@ export class EmberEngine {
         this.fpsSamples = 0;
         this.fpsTimer = 0;
         if (!this.isSoftwareGl && this.settings.autoDpr && this.phase === 'playing') {
-          if (this.currentFps < 46 && this.dynamicDpr > 0.7) {
-            this.lowFpsAccum += 0.5;
-            this.highFpsAccum = 0;
-            if (this.lowFpsAccum >= 2.0) {
-              this.dynamicDpr = Math.max(0.7, Math.round((this.dynamicDpr - 0.15) * 20) / 20);
-              this.renderer.setPixelRatio(this.dynamicDpr);
-              this.lowFpsAccum = 0;
-            }
-          } else if (this.currentFps >= 57 && this.dynamicDpr < this.maxDynamicDpr) {
-            this.highFpsAccum += 0.5;
-            this.lowFpsAccum = 0;
-            if (this.highFpsAccum >= 3.5) {
-              this.dynamicDpr = Math.min(this.maxDynamicDpr, Math.round((this.dynamicDpr + 0.1) * 20) / 20);
-              this.renderer.setPixelRatio(this.dynamicDpr);
-              this.highFpsAccum = 0;
-            }
-          } else {
-            this.lowFpsAccum = Math.max(0, this.lowFpsAccum - 0.25);
-            this.highFpsAccum = Math.max(0, this.highFpsAccum - 0.25);
-          }
+          const next=governResolution({ratio:this.dynamicDpr,bad:this.lowFpsAccum,good:this.highFpsAccum},
+            {min:this.minDynamicDpr,max:this.maxDynamicDpr},1000/Math.max(1,this.currentFps),this.frames.p95);
+          this.lowFpsAccum=next.bad;this.highFpsAccum=next.good;
+          if(Math.abs(next.ratio-this.dynamicDpr)>.005){this.dynamicDpr=next.ratio;this.renderer.setPixelRatio(next.ratio);}
         }
       }
 
@@ -3932,9 +3940,11 @@ export class EmberEngine {
       if (this.rendererReady && !this.contextLost) {
         this.renderer.info.reset();
         this.currentCamera.copy(this.camera.position);
+        this.currentWeaponPos.copy(this.gauntlet.root.position);this.currentWeaponRot.copy(this.gauntlet.root.quaternion);
         if (this.phase === 'playing' && this.cameraPrimed) {
           this.camera.position.lerpVectors(this.lastCamera, this.currentCamera, alpha);
           for (const p of this.projectiles) p.group.position.lerpVectors(p.prevPos, p.pos, alpha);
+          if(this.weaponPrimed){this.gauntlet.root.position.lerpVectors(this.previousWeaponPos,this.currentWeaponPos,alpha);this.gauntlet.root.quaternion.slerpQuaternions(this.previousWeaponRot,this.currentWeaponRot,alpha);}
         }
         try {
           this.flight.update(this.projectiles, this.camera, this.renderer.domElement.height, this.settings.reduceMotion,this.isSoftwareGl||this.settings.quality==='low');
@@ -3942,6 +3952,7 @@ export class EmberEngine {
           this.renderFrame();
         } finally {
           this.camera.position.copy(this.currentCamera);
+          this.gauntlet.root.position.copy(this.currentWeaponPos);this.gauntlet.root.quaternion.copy(this.currentWeaponRot);
           for (const p of this.projectiles) p.group.position.copy(p.pos);
         }
       }
@@ -3966,9 +3977,9 @@ export class EmberEngine {
           this.rgbShiftNode,
           this.filmIntensityNode,
           this.bloomStrength,
-          0.0004,
           0,
-          0.04
+          0,
+          0
         );
       } else {
         const isPlaying = this.phase === 'playing';
@@ -3982,19 +3993,19 @@ export class EmberEngine {
         const afflictionBoost = isPlaying && this.mindState === 'affliction' ? 0.25 : 0;
         const totalMadness = Math.min(1, madness + afflictionBoost);
         const caAmount = Math.min(
-          0.0085,
-          0.0008 +
-            totalMadness * 0.0024 +
-            this.damageFlash * 0.004 +
-            this.critFlash * 0.0022 +
-            heartbeat * 0.0036
+          .0032,
+          .00035 +
+            totalMadness*.0012 +
+            this.damageFlash*.0015 +
+            this.critFlash*.0009 +
+            heartbeat*.0012
         );
         const caAngle =
           this.damageFlash > 0.1 || inDd ? this.clockTime * 3.8 : this.clockTime * 0.35;
         const bloodMoonBoost = this.activeEvent?.id === 'bloodMoon' ? 0.025 : 0;
         const filmIntensity = Math.min(
-          0.19,
-          0.065 + totalMadness * 0.075 + bloodMoonBoost + (inDd ? 0.03 : 0)
+          .09,
+          .022 + totalMadness*.033 + bloodMoonBoost*.4 + (inDd ? .012 : 0)
         );
         const bloomTarget =
           this.bloomStrength +
@@ -5450,12 +5461,13 @@ export class EmberEngine {
       this.perks, this.skillTree, this.inLight, this.mindState, this.bloodfuryRemaining > 0,
       this.campCritBonus, this.bonusCritBonus, this.bonusDmgMult, this.hasSynergy('cryoVolley'));
     if (fromPlayer && !restored && this.talentUntil > this.elapsed) {
+      const mastery=talentMastery(this.runConfig.hero,this.talentActivations);
       switch (this.runConfig.hero) {
-        case 'hunter': effects.critChance = Math.min(1, effects.critChance + 0.35); break;
-        case 'inquisitor': effects.burn += 1.6; break;
-        case 'surgeon': effects.bleed += 1.8; pierce++; break;
+        case 'hunter': effects.critChance = Math.min(1, effects.critChance + mastery.crit); break;
+        case 'inquisitor': effects.burn += mastery.burn; break;
+        case 'surgeon': effects.bleed += mastery.bleed; pierce++; break;
         case 'maiden': chainArc = true; break;
-        case 'penitent': damage *= 1.3; knockback *= 2; break;
+        case 'penitent': damage *= 1.3; knockback *= mastery.knockback; break;
       }
     }
     this.projectiles.push({
@@ -5616,8 +5628,11 @@ export class EmberEngine {
 
     const idleBreathX = Math.sin(this.clockTime * 1.4) * 0.004;
     const idleBreathY = Math.cos(this.clockTime * 1.8) * 0.005;
-    const swayX = Math.sin(this.bobPhase * 0.5) * 0.018 + idleBreathX;
-    const swayY = Math.abs(Math.cos(this.bobPhase * 0.5)) * 0.014 + idleBreathY;
+    const moving=Math.min(1,Math.hypot(this.playerVel.x,this.playerVel.z)/8);
+    this.lookLagX=THREE.MathUtils.damp(this.lookLagX,0,13,dt);
+    this.lookLagY=THREE.MathUtils.damp(this.lookLagY,0,13,dt);
+    const swayX = Math.sin(this.bobPhase*.5)*.018*moving+idleBreathX+this.lookLagX*.24;
+    const swayY = Math.abs(Math.cos(this.bobPhase*.5))*.014*moving+idleBreathY+this.lookLagY*.18;
     const reload = this.reloadingTimer > 0 ? 1 - this.reloadingTimer / this.reloadTotal : 0;
     const loading = Math.sin(Math.PI * reload);
     const tilt = this.settings.reduceMotion ? 0.25 : 1;
@@ -5630,7 +5645,7 @@ export class EmberEngine {
       -0.52 + kick * 0.21 + draw * 0.09 * tilt);
     root.scale.setScalar(0.86);
     root.rotation.set(kick * 0.52 + (loading * 0.25 - draw * 0.62) * tilt,
-      (-loading * 0.31 - draw * 0.19) * tilt, (-swayX * 1.2 + loading * 0.46 + draw * 0.24) * tilt);
+      (-loading*.31-draw*.19-this.lookLagX*.75)*tilt,(-swayX*1.2+loading*.46+draw*.24-this.lookLagX*.5)*tilt);
     this.gauntlet.poseWeapon(this.focusMode, reload, this.recoil, this.shotParity, this.elapsed, tilt);
 
     if (this.slashRibbonTimer > 0) {
@@ -5665,7 +5680,7 @@ export class EmberEngine {
 
     const activeColor = this.getActiveWeaponColor();
     this.handLight.color.setHex(activeColor);
-    this.handLight.intensity = this.muzzleFlash * 4.0 + (firing ? 0.9 : 0.32) + (this.combo >= 10 ? 0.35 : 0);
+    this.handLight.intensity = this.muzzleFlash * 2.6 + (firing ? .54 : .24) + (this.combo >= 10 ? .20 : 0);
   }
 
   private updateSpawnDirector(dt: number): void {
@@ -7339,7 +7354,7 @@ export class EmberEngine {
       this.kills++;
       this.stageKills++;
       if (e.burnTimer > 0) this.activateTalent('inquisitor');
-      if (this.runConfig.hero === 'maiden' && this.talentUntil > this.elapsed) this.sanity = Math.min(100,this.sanity + 3);
+      if (this.runConfig.hero === 'maiden' && this.talentUntil > this.elapsed) this.sanity = Math.min(100,this.sanity + talentMastery('maiden',this.talentActivations).sanity);
       if (!this.trainingMode && ++this.dropKills >= DROP_KILLS) this.dropWeaponReward(pos, info.isBoss);
       this.combo++;
       this.comboTimer = 3.2;
@@ -8566,6 +8581,8 @@ export class EmberEngine {
       debugInfo: {
         backend: this.backendLabel,
         postPass: this.postPass,
+        renderRatio:this.dynamicDpr,renderCeiling:this.maxDynamicDpr,
+        shadowResolution:this.renderer.shadowMap.enabled?this.keyLight.shadow.mapSize.x:0,
         software: this.isSoftwareGl,
         p95: this.frames.p95,
         p99: this.frames.p99,
@@ -8628,6 +8645,9 @@ export class EmberEngine {
       markedCount: this.enemies.reduce((acc, e) => acc + (e.markStacks > 0 ? 1 : 0), 0),
       activeSynergies: [...this.activeSynergies],
       trainingMode: this.trainingMode,
+      talentRank:talentMastery(this.runConfig.hero,this.talentActivations).rank,
+      talentProgress:this.talentActivations,
+      talentNext:talentMastery(this.runConfig.hero,this.talentActivations).next,
       talentSeconds: Math.max(0, Math.ceil(this.talentUntil - this.elapsed)),
       talentCooldown: Math.max(0, Math.ceil(this.talentReadyAt - this.elapsed)),
       reserveAmmo: this.slots.map(s => this.ammoMap[s.weapon]),

@@ -404,10 +404,11 @@ export function createProceduralTextures(): ProceduralTextures {
   }
   const brNrm = heightToNormalCanvas(brHgt, 2.4);
 
-  // 3. 512px Weathered Dark Gothic Masonry & Carved Pillars (matte weathered granite without stripe glare)
-  const [stAlb, stAlbCtx] = createCanvas(512);
-  const [stHgt, stHgtCtx] = createCanvas(512);
-  const [stRgh, stRghCtx] = createCanvas(512);
+  // 3. 1024px Weathered Dark Gothic Masonry & Carved Pillars (matte weathered granite without stripe glare)
+  const [stAlb, stAlbCtx] = createCanvas(1024);
+  const [stHgt, stHgtCtx] = createCanvas(1024);
+  const [stRgh, stRghCtx] = createCanvas(1024);
+  for(const ctx of [stAlbCtx,stHgtCtx,stRghCtx])ctx.scale(2,2);
   stAlbCtx.fillStyle = '#403746';
   stAlbCtx.fillRect(0, 0, 512, 512);
   stHgtCtx.fillStyle = '#6c6c6c';
@@ -460,7 +461,26 @@ export function createProceduralTextures(): ProceduralTextures {
     stHgtCtx.fillStyle = hash2d(i, 4, 88) > 0.5 ? 'rgba(220,220,220,0.18)' : 'rgba(20,20,20,0.26)';
     stHgtCtx.fillRect(x, y, sz, sz);
   }
-  const stNrm = heightToNormalCanvas(stHgt, 2.0);
+  // Actual high-frequency pigment, micro-pits and chipped aggregate at the
+  // new native resolution, not merely an enlarged old 512px texture.
+  for(const ctx of [stAlbCtx,stHgtCtx,stRghCtx])ctx.setTransform(1,0,0,1,0,0);
+  for(let i=0;i<14500;i++){
+    const x=hash2d(i,11,811)*1024,y=hash2d(i,12,811)*1024;
+    const bright=hash2d(i,13,811)>.58,r=.6+hash2d(i,14,811)*2.1;
+    stAlbCtx.fillStyle=bright?'rgba(181,170,158,.15)':'rgba(18,16,24,.21)';
+    stHgtCtx.fillStyle=bright?'rgba(212,212,212,.18)':'rgba(25,25,25,.22)';
+    stRghCtx.fillStyle=bright?'rgba(170,170,170,.1)':'rgba(247,247,247,.16)';
+    for(const ctx of [stAlbCtx,stHgtCtx,stRghCtx])ctx.fillRect(x,y,r,r*.75);
+  }
+  for(let i=0;i<65;i++){
+    const x=hash2d(i,7,985)*1024,y=hash2d(i,8,985)*1024;
+    const a=hash2d(i,9,985)*Math.PI*2,l=4+hash2d(i,10,985)*25;
+    for(const ctx of [stAlbCtx,stHgtCtx]){
+      ctx.strokeStyle=ctx===stAlbCtx?'rgba(19,15,20,.25)':'rgba(35,35,35,.29)';
+      ctx.lineWidth=.9;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+Math.cos(a)*l*.48,y+Math.sin(a)*l*.48);ctx.lineTo(x+Math.cos(a+.28)*l,y+Math.sin(a+.28)*l);ctx.stroke();
+    }
+  }
+  const stNrm = heightToNormalCanvas(stHgt, 1.75);
 
   // 4. 512px Necrotic Sinewy Flesh & Scarred Skin (for Horror Enemies)
   const [flAlb, flAlbCtx] = createCanvas(512);

@@ -1,5 +1,5 @@
 import { relicEvolution, secondaryRecipe } from '../game/combat';
-import { TALENTS } from '../game/heroTalents';
+import { TALENTS,masteryDetail } from '../game/heroTalents';
 import { DROP_KILLS } from '../game/loadout';
 import {
   Brain,
@@ -282,6 +282,7 @@ export function HudOverlay({
             {hud.debugInfo.width}×{hud.debugInfo.height} · Draws {hud.debugInfo.draws} · Geo {hud.debugInfo.geometries} · Tex {hud.debugInfo.textures}
           </div>
           <div>p95 {hud.debugInfo.p95.toFixed(1)} ms · p99 {hud.debugInfo.p99.toFixed(1)} ms</div>
+          <div>DPR {hud.debugInfo.renderRatio.toFixed(2)}/{hud.debugInfo.renderCeiling.toFixed(2)} · Shadow {hud.debugInfo.shadowResolution || 'OFF'}</div>
           <div className={hud.debugInfo.postPass==='fallback'?'text-[#ff9367]':''}>Post FX: {hud.debugInfo.postPass}</div>
           <div>
             ACES Exposure: {hud.debugInfo.exposure.toFixed(2)} · Bloom: str{' '}
@@ -371,6 +372,7 @@ export function HudOverlay({
             {hud.talentSeconds > 0
               ? <span className="text-[#ffe099]">{TALENTS[hud.hero].name[lang]} · {hud.talentSeconds}s</span>
               : <>{t.heroes[hud.hero].name}{hud.talentCooldown > 0 && <span className="text-stone-400"> · {hud.talentCooldown}s</span>}</>}
+            <span className="ml-1 text-[#aeb6a1]" title={TALENTS[hud.hero].effect[lang]+' · '+masteryDetail(hud.hero,hud.talentProgress,lang)}>{hud.talentRank>=2?'III MAX':(['I','II'][hud.talentRank]??'I')+' · '+hud.talentProgress+'/'+hud.talentNext}</span>
           </span>
           {hud.pact !== 'none' && (
             <span className="border border-[#d64b33]/55 bg-[#1c0c0a]/88 px-2 py-0.5 text-[#ff9e85]">
