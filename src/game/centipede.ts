@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { segmentVsPointDistSq } from './physics';
+import { segmentVsVerticalCapsuleDistSq } from './physics';
 import { groundHeightAt } from './worldRules';
 import type { ArenaStyle } from './types';
 
@@ -25,11 +25,21 @@ export function followHead(spine: Spine, head: Point, radius: number, style: Are
   }
 }
 
+// Match the visible instanced shell with a swept vertical capsule. A point-only
+// test made shots pass through the shoulders of the ellipsoidal armor segments.
 export function hitsSpine(spine: Spine, from: Point, to: Point, radius: number) {
   for (let i = 0; i < spine.length; i++) {
     const p = spine[i];
-    if (segmentVsPointDistSq(from.x, from.y, from.z, to.x, to.y, to.z, p.x, p.y + 0.44, p.z)
-        <= (radius + 0.49 - 0.021 * i) ** 2) return true;
+    const scale = 1 - i * 0.052;
+    const shellRadius = 0.52 * scale;
+    const shellHalfHeight = 0.41 * scale;
+    if (
+      segmentVsVerticalCapsuleDistSq(
+        from.x, from.y, from.z,
+        to.x, to.y, to.z,
+        p.x, p.y + 0.44 - shellHalfHeight, p.y + 0.44 + shellHalfHeight, p.z
+      ) <= (radius + shellRadius) ** 2
+    ) return true;
   }
   return false;
 }
