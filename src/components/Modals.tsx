@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import { TALENTS,masteryDetail } from '../game/heroTalents';
 import { BindingsEditor } from './Bindings';
 import { EVOLUTION, relicEvolution } from '../game/combat';
@@ -48,6 +49,10 @@ export function GameModal({
   onResetData,
   onUiClick,
 }: ModalProps) {
+  const [optionsPage,setOptionsPage]=useState<'graphics'|'controls'|'audio'|'general'>('graphics');
+  const [confirmReset,setConfirmReset]=useState(false);
+  const bodyRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{setConfirmReset(false);if(bodyRef.current)bodyRef.current.scrollTop=0;},[tab,optionsPage]);
   if (tab === 'none') return null;
   const lang: Lang = save.settings.lang;
   const t = COPY[lang];
@@ -74,8 +79,8 @@ export function GameModal({
   const click = () => onUiClick?.();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 p-3 safe-top safe-bottom safe-x sm:p-5">
-      <div className="gothic-panel relative flex max-h-[90dvh] w-[min(900px,96vw)] flex-col">
+    <div data-menu-dialog role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 p-3 safe-top safe-bottom safe-x sm:p-5">
+      <div className="gothic-panel relative flex max-h-[calc(100dvh-24px)] w-[min(900px,96vw)] flex-col">
         {/* Brass corner filigree */}
         <span className="pointer-events-none absolute left-1.5 top-1.5 h-3 w-3 border-l border-t border-[#f0c478]/85" />
         <span className="pointer-events-none absolute right-1.5 top-1.5 h-3 w-3 border-r border-t border-[#f0c478]/85" />
@@ -96,15 +101,21 @@ export function GameModal({
               click();
               onClose();
             }}
-            aria-label={t.close}
+            data-menu-close aria-label={t.close}
             className="gothic-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#dfd0bc] transition-colors hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
+        {tab==='options'&&<div className="grid shrink-0 grid-cols-4 gap-1 border-b border-[#c9964e]/35 px-3 py-2" role="group" aria-label={lang==='pl'?'Kategorie ustawień':'Settings categories'}>
+          {(['graphics','controls','audio','general'] as const).map(page=><button type="button" key={page} aria-pressed={optionsPage===page} data-options-page={page}
+            onClick={()=>{click();setOptionsPage(page);}} className={`min-h-[44px] px-1 text-[11px] font-bold sm:text-sm ${optionsPage===page?'gothic-card-active text-[#fff3de]':'gothic-btn text-[#cbbca7]'}`}>
+            {({graphics:lang==='pl'?'Grafika':'Graphics',controls:lang==='pl'?'Sterowanie':'Controls',audio:lang==='pl'?'Dźwięk':'Audio',general:lang==='pl'?'Ogólne':'General'})[page]}
+          </button>)}
+        </div>}
         {/* Body */}
-        <div className="ember-scroll flex-1 overflow-y-auto px-5 py-4 sm:px-6 sm:py-5">
+        <div ref={bodyRef} className="ember-scroll min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5">
           {tab === 'bestiary' && (
             <div className="grid gap-3.5 sm:grid-cols-2">
               {BESTIARY_ORDER.map((kind) => {
@@ -213,7 +224,7 @@ export function GameModal({
           {tab === 'options' && (
             <div className="space-y-4">
               {/* Language & Arena style */}
-              <div className="grid gap-3.5 sm:grid-cols-2">
+              {optionsPage==='general'&&<div className="grid gap-3.5 sm:grid-cols-2">
                 <div className="gothic-card p-4">
                   <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                     {t.language}
@@ -264,8 +275,9 @@ export function GameModal({
                     ))}
                   </div>
                 </div>
-              </div>
+              </div>}
 
+              {optionsPage==='graphics'&&<>
               {/* Graphics Quality */}
               <div className="gothic-card p-4">
                 <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
@@ -300,8 +312,9 @@ export function GameModal({
                 <p className="mt-2 text-xs text-[#b8a795]">{lang==='pl'?'125–150%: ostrzejszy obraz kosztem GPU. Automat ogranicza skalę dla telefonu i przy wolnych klatkach. F3 pokazuje faktyczny rozmiar renderu.':'125–150%: sharper image at higher GPU cost. Auto caps mobile and slow frames. F3 shows actual render dimensions.'}</p>
               </div>
 
+              </>}
               {/* Control Mode (PC / Telefon / Auto) */}
-              <div className="gothic-card p-4">
+              {optionsPage==='controls'&&<div className="gothic-card p-4">
                 <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                   {lang === 'pl' ? 'STEROWANIE (PC / TELEFON)' : 'CONTROLS (PC / TOUCH)'}
                 </div>
@@ -332,16 +345,17 @@ export function GameModal({
                 </div>
               </div>
 
+              }
               {/* Sliders */}
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <label className="gothic-card p-4">
+              {(optionsPage!=='general')&&<div className="grid gap-3.5 sm:grid-cols-2">
+                <label hidden={optionsPage!=='audio'} className="gothic-card p-4">
                   <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{lang === 'pl' ? 'Głośność główna' : 'Master volume'}</span>
                     <span className="font-mono-num text-[#f0c578]">{Math.round(save.settings.masterVolume * 100)}%</span>
                   </div>
                   <input type="range" min={0} max={1} step={0.05} value={save.settings.masterVolume} onChange={(e) => onUpdateSettings({masterVolume:Number(e.target.value)})} className="ember-range" />
                 </label>
-                <label className="gothic-card p-4">
+                <label hidden={optionsPage!=='audio'} className="gothic-card p-4">
                   <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{lang === 'pl' ? 'Tło / Ambient' : 'Ambient'}</span>
                     <span className="font-mono-num text-[#f0c578]">
@@ -359,7 +373,7 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="gothic-card p-4">
+                <label hidden={optionsPage!=='audio'} className="gothic-card p-4">
                   <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.sfxVolume}</span>
                     <span className="font-mono-num text-[#f0c578]">
@@ -377,7 +391,7 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="gothic-card p-4">
+                <label hidden={optionsPage!=='controls'} className="gothic-card p-4">
                   <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.sensitivity}</span>
                     <span className="font-mono-num text-[#f0c578]">
@@ -395,7 +409,7 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="gothic-card p-4">
+                <label hidden={optionsPage!=='graphics'} className="gothic-card p-4">
                   <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.fov}</span>
                     <span className="font-mono-num text-[#f0c578]">{save.settings.fov}°</span>
@@ -411,7 +425,7 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="gothic-card p-4">
+                <label hidden={optionsPage!=='graphics'} className="gothic-card p-4">
                   <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.screenShake}</span>
                     <span className="font-mono-num text-[#f0c578]">
@@ -429,7 +443,7 @@ export function GameModal({
                   />
                 </label>
 
-                <label className="gothic-card p-4">
+                <label hidden={optionsPage!=='graphics'} className="gothic-card p-4">
                   <div className="mb-2.5 flex justify-between text-sm font-medium text-[#f2e6d4] tabular-nums">
                     <span>{t.critShake}</span>
                     <span className="font-mono-num text-[#f0c578]">
@@ -446,9 +460,9 @@ export function GameModal({
                     className="ember-range"
                   />
                 </label>
-              </div>
+              </div>}
 
-              <BindingsEditor pl={lang === 'pl'} bindings={save.settings.bindings} update={bindings => onUpdateSettings({bindings})} />
+              {optionsPage==='controls'&&<BindingsEditor pl={lang === 'pl'} bindings={save.settings.bindings} update={bindings => onUpdateSettings({bindings})} />}
               {/* Toggles */}
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {[
@@ -480,7 +494,9 @@ export function GameModal({
                     label: t.narratorLabel,
                     val: !save.settings.narratorMuted,
                   },
-                ].map((item) => (
+                ].filter(item=>optionsPage===(
+                  item.key==='narratorMuted'?'audio':item.key==='autoDpr'||item.key==='reduceMotion'||item.key==='showRadar'||item.key==='showDamageNumbers'?'graphics':'controls'
+                )).map((item) => (
                   <button
                     key={item.key}
                     type="button"
@@ -505,6 +521,7 @@ export function GameModal({
               </div>
 
               {/* Unlocked gauntlet skins quick summary */}
+              {optionsPage==='general'&&<>
               <div className="gothic-card p-4 text-sm text-[#d6c6b2]">
                 <div className="text-xs font-bold tracking-[0.18em] text-[#e6b162]">
                   {t.palette}
@@ -522,13 +539,19 @@ export function GameModal({
                   type="button"
                   onClick={() => {
                     click();
-                    onResetData();
+                    setConfirmReset(true);
                   }}
                   className="min-h-[42px] cursor-pointer border border-[#c94a38]/60 bg-[#230e0d] px-4 py-2 text-xs sm:text-sm font-semibold text-[#ffa08e] transition-colors hover:bg-[#381613]"
                 >
                   {t.resetScores}
                 </button>
               </div>
+              {confirmReset&&<div className="gothic-card border-[#c94a38] p-3" role="alert">
+                <p className="text-sm text-[#ffc3af]">{lang==='pl'?'Usunąć cały lokalny postęp, rekordy i zapis próby? Tego nie można cofnąć.':'Delete local progress, records and checkpoint? This cannot be undone.'}</p>
+                <div className="mt-2 flex gap-2"><button type="button" onClick={()=>setConfirmReset(false)} className="gothic-btn min-h-[44px] flex-1">{lang==='pl'?'Anuluj':'Cancel'}</button>
+                  <button type="button" onClick={()=>{setConfirmReset(false);onResetData();}} className="gothic-btn-primary min-h-[44px] flex-1">{lang==='pl'?'Usuń zapis':'Delete save'}</button></div>
+              </div>}
+              </>}
             </div>
           )}
 

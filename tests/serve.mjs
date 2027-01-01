@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 
 const types = { '.js': 'application/javascript', '.css': 'text/css', '.html': 'text/html',
-  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.wasm':'application/wasm', '.glb':'model/gltf-binary' };
+  '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.png': 'image/png', '.wasm':'application/wasm', '.glb':'model/gltf-binary' };
 createServer(async (req, res) => {
   const path = new URL(req.url, 'http://localhost').pathname;
   const file = path.slice('/Wariacja-FPS/'.length) || 'index.html';
