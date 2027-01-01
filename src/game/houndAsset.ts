@@ -40,7 +40,17 @@ export function attachHoundAsset(parent:THREE.Group,model:THREE.Group,authoritat
   if(!body||!weakPoint||!jaw||legs.some(x=>!x)||!standardMaterial(body)||!standardMaterial(weakPoint))return null;
   const all=meshes(model), lowGeometry=all.map(m=>m.geometry);
   const copies=new Map<THREE.Material,THREE.Material>();
-  const own=(m:THREE.Material)=>{let c=copies.get(m);if(!c){c=m.clone();copies.set(m,c);}return c;};
+  const own=(m:THREE.Material)=>{
+    let c=copies.get(m);if(!c){
+      c=m.clone();copies.set(m,c);
+      const mat=c as THREE.MeshStandardMaterial;
+      if(mat.isMeshStandardMaterial){
+        // Worn organic surfaces, not shiny toy plastic. Keep Codex's painted maps.
+        const rough=/Hide|Bone|Ivory/.test(mat.name) ? .68 : /Muscle/.test(mat.name) ? .48 : .56;
+        if(!/WEAKPOINT/.test(mat.name)){mat.roughness=Math.max(mat.roughness,rough);mat.metalness=Math.min(mat.metalness,.20);}
+      }
+    }return c;
+  };
   for(const m of all){m.material=Array.isArray(m.material)?m.material.map(own):own(m.material);m.castShadow=true;m.receiveShadow=true;}
   const bodyMat=standardMaterial(body)!,weakMat=standardMaterial(weakPoint)!;
   // Preserve authoritative hit point from the existing combat model.

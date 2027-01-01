@@ -1,3 +1,4 @@
+import {animateEnemyVisuals} from './enemyAnimation';
 import {attachHoundAsset,loadHoundAsset,loadHoundHighTemplate,warmHoundAsset,type HoundVisualRig} from './houndAsset';
 import {houndHighBudget,selectHoundDetail} from './houndBudget';
 import {backgroundDue, TopScores} from './menuBudget';
@@ -5920,6 +5921,7 @@ export class EmberEngine {
       enemy.bundle.weakMat = rig.weakMat;
       // Keep authoritative weakpoint stable; the visible GLB eye is aligned to it.
       enemy.bundle.parts.spine = rig.update;
+      if(rig.mandibles.length===2){enemy.bundle.parts.mandibles=rig.mandibles;enemy.bundle.parts.jaw=undefined;}
 
       if (enemy.spine) {
         rig.update(enemy.spine, enemy.age);
@@ -6369,11 +6371,6 @@ export class EmberEngine {
           this.playerPos.y + 3.2 + Math.sin(e.age * 2.8 + e.bobSeed) * 1.25,
           dt * 2.4
         );
-        if (e.bundle.parts.wings) {
-          const flap = Math.sin(e.age * 7.2 + e.bobSeed) * 0.55;
-          e.bundle.parts.wings[0].rotation.z = flap;
-          e.bundle.parts.wings[1].rotation.z = -flap;
-        }
         if (e.actionTimer > 0 && e.actionTimer <= 0.6) {
           const charge = 1 - e.actionTimer / 0.6;
           if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.4 + charge * 3.4;
@@ -6471,24 +6468,19 @@ export class EmberEngine {
         if (e.kind === 'oracleboss') e.bundle.parts.ring.rotation.z = e.age * 0.62;
         else e.bundle.parts.ring.rotation.z += dt * 1.5;
       }
-      if (e.bundle.parts.tentacles) {
-        e.bundle.parts.tentacles.forEach((t, idx) => {
-          t.rotation.x = Math.sin(e.age * 4.2 + idx * 0.9) * 0.34;
-          t.rotation.z = Math.cos(e.age * 3.4 + idx * 1.1) * 0.22;
-        });
-      }
-      if (e.bundle.parts.legs) {
-        e.bundle.parts.legs.forEach((l, idx) => {
-          l.rotation.y = Math.sin(e.age * 11 + idx * 1.3) * 0.24;
-        });
-      }
       if (e.bundle.parts.petals) {
         const openAmt = e.shielded ? -0.45 : 0.28;
         e.bundle.parts.petals.forEach((p, idx) => {
           p.rotation.x = THREE.MathUtils.lerp(p.rotation.x, openAmt + Math.sin(e.age * 2 + idx) * 0.08, dt * 4);
         });
       }
-      if (e.bundle.parts.jaw) e.bundle.parts.jaw.rotation.x = Math.abs(Math.sin(e.age * 4.5)) * 0.35;
+      animateEnemyVisuals(e.bundle,e.kind,{
+        age:e.age,bobSeed:e.bobSeed,moveFactor:e.speed/Math.max(.1,info.speed),
+        hitFlash:e.hitFlash,staggerTimer:e.staggerTimer,staggerDirX:e.staggerDirX,staggerDirZ:e.staggerDirZ,
+        chargeState:e.chargeState,phaseCycle:e.phaseCycle,enraged:e.enraged,
+        // Existing lookAt/stagger already handles root motion and authoritative hit points.
+        preserveRoot:true
+      });
 
       const dy = Math.abs(e.pos.y - (this.playerPos.y + 1.0));
       const canStrike = e.staggerTimer <= 0 && e.chargeState !== 1 &&
@@ -7294,9 +7286,12 @@ export class EmberEngine {
   }
 
   private enemyBloodColor(kind: EnemyKind): number {
-    if (kind === 'squid' || kind === 'prophet') return 0x2e8f7b;
+    if (kind === 'squid' || kind === 'prophet' || kind === 'wraith') return 0x2e8f7b;
     if (kind === 'rlyeh' || kind === 'oracleboss') return 0x5c2e82;
     if (kind === 'mimic') return 0xcc1b24;
+    if(kind==='arachnid')return 0x59a84b;
+    if(kind==='centipede')return 0x9b6940;
+    if(kind==='paladin'||kind==='gargoyle')return 0x837d73;
     return 0x8a0f18;
   }
 
@@ -7483,6 +7478,26 @@ export class EmberEngine {
         this.spawnFireWisps(pos, 0xff6e24, 3, 0.72);
         this.spawnSmokeBurst(pos, bloodColor, 3, 1.1);
         this.pulseImpactLight(pos, 0xff6222, 5.8, 20, 20);
+      }
+
+      // Distinct death signatures, pooled and capped by existing emitters.
+      if (!info.isBoss) {
+        if (e.kind==='ripper'||e.kind==='brute') {
+          this.spawnSparks(pos,0xd7b08d,20,1.35,hitDir);this.spawnShockwave(pos,0xa92b31,3.8,.3);
+        } else if (['arachnid','squid','rlyeh','centipede'].includes(e.kind)) {
+          const ichor=e.kind==='rlyeh'?0x8d55bd:e.kind==='centipede'?0xc57932:0x55c98d;
+          this.spawnFireWisps(pos,ichor,6,.82);this.spawnShockwave(pos,ichor,2.6,.24);
+        } else if(e.kind==='wraith') {
+          this.spawnFireWisps(pos,0x56d8bd,8,.92);this.spawnSmokeBurst(pos,0x172b32,4,1.25);this.spawnShockwave(pos,0x2e8f7b,3.2,.3);
+        } else if(e.kind==='paladin'||e.kind==='gargoyle') {
+          this.spawnSparks(pos,0xb5a98e,20,1.15,hitDir);this.spawnSmokeBurst(pos,0x4d4b50,4,1.1);this.spawnShockwave(pos,0x9c8562,3.1,.28);
+        } else if(e.kind==='mimic') {
+          this.spawnSparks(pos,0xb77a36,18,1.1,hitDir);this.spawnSmokeBurst(pos,0x43332a,4,.9);
+        } else if(e.kind==='flagellant') {
+          this.spawnFireWisps(pos,0xff6e24,5,.82);this.spawnShockwave(pos,0xff5a1f,2.8,.25);
+        } else if(e.kind==='hound'){
+          this.spawnSparks(pos,0x9f4338,7,.9,hitDir);this.spawnSmokeBurst(pos,0x39211f,3,.72);
+        }
       }
 
       if (isCrit) {
