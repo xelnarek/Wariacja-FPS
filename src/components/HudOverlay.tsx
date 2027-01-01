@@ -708,23 +708,27 @@ export function HudOverlay({
           <button
             type="button"
             onClick={onPickupWeaponDrop}
-            className="pointer-events-auto absolute left-1/2 top-28 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border px-3.5 py-1.5 text-xs font-bold tracking-[0.12em] shadow-xl transition-all hover:scale-105"
+            className="pointer-events-auto absolute left-1/2 top-28 flex w-max max-w-[92vw] -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-normal border px-3.5 py-1.5 text-xs font-bold tracking-[0.12em] shadow-xl transition-all hover:scale-105"
             style={{
               borderColor: RARITY_HEX[hud.nearWeaponDrop.rarity],
               backgroundColor: 'rgba(14, 10, 18, 0.96)',
               color: RARITY_HEX[hud.nearWeaponDrop.rarity],
               boxShadow: `0 0 18px ${RARITY_HEX[hud.nearWeaponDrop.rarity]}48`,
             }}
-            aria-label={`Podnieś ${t.focusNames[hud.nearWeaponDrop.weapon]}`}
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>
               {!hud.effectiveTouch ? '[T] ' : ''}
               {hud.pickedWeapons.length === 2
-                ? (lang === 'pl' ? `Wymień broń ${currentSlot} na ` : `Replace slot ${currentSlot} with `)
-                : (lang === 'pl' ? 'Podnieś ' : 'Take ')}
-              {t.rarities[hud.nearWeaponDrop.rarity]} {t.focusNames[hud.nearWeaponDrop.weapon]} (
-              {t.affixes[hud.nearWeaponDrop.affix].name})
+                ? (lang === 'pl' ? 'Wymień' : 'Replace')
+                : (lang === 'pl' ? 'Podnieś' : 'Take')}
+              {hud.pickedWeapons.length === 2 && (
+                <span className="text-stone-200"> {currentSlot}/2 · {weaponLabel} ({hud.weaponAmmo}/{hud.weaponMagSize})</span>
+              )}
+              <span className="block">
+                {hud.pickedWeapons.length === 2 && '→ '}
+                {t.rarities[hud.nearWeaponDrop.rarity]} {t.focusNames[hud.nearWeaponDrop.weapon]} ({t.affixes[hud.nearWeaponDrop.affix].name})
+              </span>
             </span>
           </button>
         )}
