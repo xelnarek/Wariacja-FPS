@@ -100,6 +100,7 @@ export function createConfiguredRenderer(
     powerPreference: 'high-performance',
     forceWebGL,
   });
+  Object.assign(renderer.domElement.style, { width: '100%', height: '100%' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;

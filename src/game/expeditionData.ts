@@ -1337,9 +1337,9 @@ export const CAMP_RITUAL_POOL: CampRitualDef[] = [
   },
 ];
 
-export function pickWeighted<T extends { weight: number }>(list: T[]): T {
+export function pickWeighted<T extends { weight: number }>(list: T[], random = Math.random): T {
   const total = list.reduce((s, it) => s + Math.max(0.01, it.weight), 0);
-  let r = Math.random() * total;
+  let r = random() * total;
   for (const it of list) {
     r -= Math.max(0.01, it.weight);
     if (r <= 0) return it;
@@ -1347,22 +1347,22 @@ export function pickWeighted<T extends { weight: number }>(list: T[]): T {
   return list[list.length - 1];
 }
 
-export function rollCurios(count = 3): CurioId[] {
+export function rollCurios(count = 3, random = Math.random): CurioId[] {
   const pool = CURIO_POOL.map((c) => c.id);
   const out: CurioId[] = [];
   while (out.length < count && pool.length > 0) {
-    const idx = Math.floor(Math.random() * pool.length);
+    const idx = Math.floor(random() * pool.length);
     out.push(pool.splice(idx, 1)[0]);
   }
   return out;
 }
 
-export function rollCampRituals(count = 6): CampRitualId[] {
+export function rollCampRituals(count = 6, random = Math.random): CampRitualId[] {
   const guaranteed: CampRitualId[] = ['stitchWounds', 'emberPrayer', 'nightWatch'];
   const rest = CAMP_RITUAL_POOL.map((r) => r.id).filter((id) => !guaranteed.includes(id));
   const out = [...guaranteed];
   while (out.length < count && rest.length > 0) {
-    const idx = Math.floor(Math.random() * rest.length);
+    const idx = Math.floor(random() * rest.length);
     out.push(rest.splice(idx, 1)[0]);
   }
   return out;
@@ -1417,12 +1417,13 @@ export function rollCampEnding(
   nightWatchActive: boolean,
   ambushRisk: number,
   sanity: number,
-  lang: Lang
+  lang: Lang,
+  random = Math.random
 ): { ending: CampEndingResult; effect: ExpeditionEffect } {
   const effectiveAmbush = nightWatchActive
     ? 0
     : Math.max(10, Math.min(85, ambushRisk + (sanity < 40 ? 15 : 0)));
-  const roll = Math.random() * 100;
+  const roll = random() * 100;
 
   if (roll < effectiveAmbush) {
     return {

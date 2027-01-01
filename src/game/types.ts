@@ -201,6 +201,13 @@ export interface CampBuffSummary {
 }
 
 export interface DebugTelemetry {
+  width: number;
+  height: number;
+  draws: number;
+  textures: number;
+  geometries: number;
+  p95: number;
+  p99: number;
   backend: 'WebGPU' | 'WebGL2' | 'WebGLRenderer';
   threeVersion: string;
   lights: number;
@@ -1102,6 +1109,7 @@ export interface HudSnapshot {
   controlMode: ControlMode;
   effectiveTouch: boolean;
   rendererReady: boolean;
+  rendererFailed: boolean;
   bellReady: number; // 0..1
   showDebug: boolean;
   debugInfo: DebugTelemetry;

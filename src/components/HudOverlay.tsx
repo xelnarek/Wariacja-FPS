@@ -261,6 +261,10 @@ export function HudOverlay({
             FPS: {hud.fps} · Lights: {hud.debugInfo.lights} · Loc: {hud.debugInfo.locationId}
           </div>
           <div>
+            {hud.debugInfo.width}×{hud.debugInfo.height} · Draws {hud.debugInfo.draws} · Geo {hud.debugInfo.geometries} · Tex {hud.debugInfo.textures}
+          </div>
+          <div>p95 {hud.debugInfo.p95.toFixed(1)} ms · p99 {hud.debugInfo.p99.toFixed(1)} ms</div>
+          <div>
             ACES Exposure: {hud.debugInfo.exposure.toFixed(2)} · Bloom: str{' '}
             {hud.debugInfo.bloomStrength.toFixed(2)} / thr {hud.debugInfo.bloomThreshold.toFixed(2)} / rad{' '}
             {hud.debugInfo.bloomRadius.toFixed(2)}

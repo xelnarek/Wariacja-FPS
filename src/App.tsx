@@ -433,7 +433,11 @@ export default function App() {
             <div className="h-full w-2/3 animate-pulse bg-gradient-to-r from-[#9e141c] via-[#e07c2e] to-[#ffbe66]" />
           </div>
           <div className="text-xs tracking-[0.18em] text-[#b9ab99]">
-            {save.settings.lang === 'pl'
+            {hud?.rendererFailed ? (
+              <button className="border p-3" onClick={() => window.location.reload()}>
+                {save.settings.lang === 'pl' ? 'Brak WebGL 2. Sprawdź akcelerację sprzętową i spróbuj ponownie.' : 'WebGL 2 unavailable. Check hardware acceleration and retry.'}
+              </button>
+            ) : save.settings.lang === 'pl'
               ? 'Ładowanie katedry i tekstur PBR…'
               : 'Loading cathedral & PBR textures…'}
           </div>

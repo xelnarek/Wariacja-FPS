@@ -221,12 +221,9 @@ export function buildArenaPalette(style: ArenaStyle): {
   }
 }
 
-export function createProceduralTextures(renderer: unknown): ProceduralTextures {
-  const rObj = renderer as {
-    getMaxAnisotropy?: () => number;
-    capabilities?: { getMaxAnisotropy?: () => number };
-  };
-  const maxAniso = rObj.getMaxAnisotropy?.() ?? rObj.capabilities?.getMaxAnisotropy?.() ?? 8;
+export function createProceduralTextures(): ProceduralTextures {
+  // Canvas generation is synchronous. The device limit is applied after renderer.init().
+  const maxAniso = 1;
 
   // 1. 1024px Multi-Layer Ancient Mud, Forgotten Cobblestones, Bone Shards & Eclipse Puddles
   const bSize = 1024;

@@ -210,18 +210,18 @@ export function pickLocationEnemy(location: ArenaStyle, elapsed: number, roll: n
   }
 }
 
-export function pickAmuletChoices(owned: AmuletId[], count = 3): AmuletId[] {
+export function pickAmuletChoices(owned: AmuletId[], count = 3, random = Math.random): AmuletId[] {
   const pool = ALL_AMULETS.filter((id) => !owned.includes(id));
   const picked: AmuletId[] = [];
   while (picked.length < count && pool.length > 0) {
-    picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    picked.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
   }
   return picked;
 }
 
-export function pickRandomHorrorEvent(prev?: HorrorEventId): HorrorEventId {
+export function pickRandomHorrorEvent(prev?: HorrorEventId, random = Math.random): HorrorEventId {
   const pool = prev ? ALL_HORROR_EVENTS.filter((id) => id !== prev) : ALL_HORROR_EVENTS;
-  return pool[Math.floor(Math.random() * pool.length)];
+  return pool[Math.floor(random() * pool.length)];
 }
 
 export function buildBlackHoleMesh(): { group: THREE.Group; core: THREE.Mesh; ring: THREE.Mesh } {
