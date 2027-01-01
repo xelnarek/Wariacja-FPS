@@ -17,12 +17,10 @@ test('Draco centipede GLB exposes all runtime pivots and the weak point', async 
     let meshCount = 0;
     let eyeWorldZ = 0;
     const eye = model.getObjectByName('WEAKPOINT_EYE');
-    if (eye) {
-      const eyeWorld = new THREE.Vector3();
-      eye.getWorldPosition(eyeWorld);
-      eyeWorldZ = eyeWorld.z;
-    }
-    const parent = new THREE.Group();
+    model.updateMatrixWorld(true);
+    if (eye) eyeWorldZ = eye.matrixWorld.elements[14];
+    const GroupConstructor = model.constructor as new () => typeof model;
+    const parent = new GroupConstructor();
     const rig = attachCentipedeAsset(parent, model);
     if (!rig) throw new Error('Blender centipede pivots/materials were not accepted by the runtime adapter.');
     const spine = Array.from({ length: 9 }, (_, i) => ({ x: 0, y: 0, z: -0.68 * (i + 1) }));
