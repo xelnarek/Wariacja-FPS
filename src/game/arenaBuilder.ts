@@ -42,6 +42,7 @@ export interface ArenaSceneRig {
   giantTentacles: THREE.Object3D[];
   crows: CrowEntity[];
   chains: ChainEntity[];
+  swayingBells: THREE.Object3D[];
   trackingEye: THREE.Object3D | null;
   portalGroup: THREE.Group;
   portalCore: THREE.Mesh;
@@ -125,6 +126,7 @@ export function buildArenaEnvironment(
   let giantTentacles: THREE.Object3D[] = [];
   let crows: CrowEntity[] = [];
   let chains: ChainEntity[] = [];
+  let swayingBells: THREE.Object3D[] = [];
   let trackingEye: THREE.Object3D | null = null;
   let secretBroken = false;
 
@@ -482,6 +484,70 @@ export function buildArenaEnvironment(
     dynamicRoot.add(g);
   };
 
+  const addDeadTree = (x: number, z: number, radius: number, scale = 1.0, rotY = 0) => {
+    const y = groundHeightAt(x, z, radius);
+    const tree = new THREE.Group();
+    tree.position.set(x, y - 0.1, z);
+    tree.rotation.y = rotY;
+    tree.scale.setScalar(scale);
+
+    const trunkCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(0.28, 1.8, 0.15),
+      new THREE.Vector3(-0.22, 3.8, -0.18),
+      new THREE.Vector3(0.18, 5.9, 0.1),
+    ]);
+    const trunk = new THREE.Mesh(new THREE.TubeGeometry(trunkCurve, 12, 0.24, 7, false), woodMat);
+    tree.add(trunk);
+
+    const branches = [
+      [new THREE.Vector3(0.1, 3.0, 0), new THREE.Vector3(1.2, 4.1, 0.4), new THREE.Vector3(2.1, 4.8, 0.2)],
+      [new THREE.Vector3(-0.15, 3.8, -0.1), new THREE.Vector3(-1.3, 4.9, -0.3), new THREE.Vector3(-2.1, 5.7, 0.25)],
+      [new THREE.Vector3(0.1, 4.8, 0.05), new THREE.Vector3(0.95, 6.2, -0.7), new THREE.Vector3(1.5, 7.1, -1.1)],
+      [new THREE.Vector3(-0.05, 5.1, 0.05), new THREE.Vector3(-0.85, 6.5, 0.7), new THREE.Vector3(-1.25, 7.2, 1.15)],
+    ];
+    for (const pts of branches) {
+      const bCurve = new THREE.CatmullRomCurve3(pts);
+      const bMesh = new THREE.Mesh(new THREE.TubeGeometry(bCurve, 8, 0.09, 5, false), woodMat);
+      tree.add(bMesh);
+    }
+    dynamicRoot.add(tree);
+  };
+
+  const addOverheadBell = (x: number, y: number, z: number, scale = 1.0) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+    pivot.scale.setScalar(scale);
+
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 6.0, 6), ironMat);
+    chain.position.y = -3.0;
+    pivot.add(chain);
+
+    const yoke = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.28, 0.42), woodMat);
+    yoke.position.y = -6.0;
+    pivot.add(yoke);
+
+    const bellProfile = [
+      new THREE.Vector2(0.15, 0.0),
+      new THREE.Vector2(0.62, -0.22),
+      new THREE.Vector2(0.76, -0.95),
+      new THREE.Vector2(0.95, -1.65),
+      new THREE.Vector2(1.22, -2.05),
+      new THREE.Vector2(1.06, -2.08),
+    ];
+    const bellGeo = new THREE.LatheGeometry(bellProfile, 20);
+    const bellMesh = new THREE.Mesh(bellGeo, bronzeMat);
+    bellMesh.position.y = -6.1;
+    pivot.add(bellMesh);
+
+    const clapper = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), ironMat);
+    clapper.position.y = -8.1;
+    pivot.add(clapper);
+
+    dynamicRoot.add(pivot);
+    swayingBells.push(pivot);
+  };
+
   const rebuildLayout = (style: ArenaStyle, size: ArenaSize) => {
     while (dynamicRoot.children.length > 0) {
       dynamicRoot.remove(dynamicRoot.children[0]);
@@ -491,6 +557,7 @@ export function buildArenaEnvironment(
     giantTentacles = [];
     crows = [];
     chains = [];
+    swayingBells = [];
     trackingEye = null;
 
     const radius = size === 'wide' ? ARENA_CONSTANTS.wideRadius : ARENA_CONSTANTS.radius;
@@ -685,6 +752,11 @@ export function buildArenaEnvironment(
       }
       addCage(-11, 7.5, -8);
       addCage(11, 8.2, 7);
+      addDeadTree(-radius * 0.72, -radius * 0.42, radius, 1.05, 0.7);
+      addDeadTree(radius * 0.74, -radius * 0.36, radius, 0.96, -1.1);
+      addDeadTree(-radius * 0.56, radius * 0.64, radius, 0.88, 2.2);
+      addDeadTree(radius * 0.6, radius * 0.58, radius, 0.92, -2.4);
+      addOverheadBell(0, 21.5, -9.5, 1.15);
 
       const eyeGrp = new THREE.Group();
       eyeGrp.position.set(0, 26, -12);
@@ -965,6 +1037,9 @@ export function buildArenaEnvironment(
     },
     get chains() {
       return chains;
+    },
+    get swayingBells() {
+      return swayingBells;
     },
     get trackingEye() {
       return trackingEye;

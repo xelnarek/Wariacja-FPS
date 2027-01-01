@@ -5,6 +5,7 @@ import {
   bestiaryNext,
   bestiaryRank,
   type ArenaStyle,
+  type ControlMode,
   type Difficulty,
   type GameMode,
   type GameSettings,
@@ -67,8 +68,8 @@ export function GameModal({
   const click = () => onUiClick?.();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/75 p-3 sm:p-4">
-      <div className="flex max-h-[88vh] w-[min(700px,96vw)] flex-col border border-[#c9964e]/55 bg-[#0e0a12] shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/78 p-3 safe-top safe-bottom safe-x sm:p-4">
+      <div className="flex max-h-[90dvh] w-[min(720px,96vw)] flex-col border border-[#c9964e]/55 bg-[#0e0a12] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-[#c9964e]/30 px-4 py-3 sm:px-5 sm:py-3.5">
           <div className="flex items-center gap-2.5">
@@ -282,11 +283,43 @@ export function GameModal({
                 </div>
               </div>
 
+              {/* Control Mode (PC / Telefon / Auto) */}
+              <div className="border border-[#c9964e]/25 bg-[#15101b] p-3">
+                <div className="mb-2 text-[10px] font-semibold tracking-[0.16em] text-[#c9964e]">
+                  {lang === 'pl' ? 'STEROWANIE (PC / TELEFON)' : 'CONTROLS (PC / TOUCH)'}
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(
+                    [
+                      { id: 'auto', label: lang === 'pl' ? 'Auto' : 'Auto' },
+                      { id: 'pc', label: 'PC' },
+                      { id: 'touch', label: lang === 'pl' ? 'Telefon' : 'Touch' },
+                    ] as Array<{ id: ControlMode; label: string }>
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        click();
+                        onUpdateSettings({ controlMode: opt.id });
+                      }}
+                      className={`cursor-pointer border py-1.5 text-xs font-semibold tracking-wider transition-colors ${
+                        save.settings.controlMode === opt.id
+                          ? 'border-[#e3a858] bg-[#2a1d14] text-[#f5e7ce]'
+                          : 'border-[#c9964e]/20 text-[#a99a8a] hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               {/* Sliders */}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="border border-[#c9964e]/25 bg-[#15101b] p-3">
                   <div className="mb-2 flex justify-between text-xs text-[#e0d4c2] tabular-nums">
-                    <span>{t.volume}</span>
+                    <span>{lang === 'pl' ? 'Tło / Ambient' : 'Ambient'}</span>
                     <span>{Math.round(save.settings.volume * 100)}%</span>
                   </div>
                   <input
@@ -385,6 +418,11 @@ export function GameModal({
               <div className="grid gap-2 sm:grid-cols-3">
                 {[
                   { key: 'autoFire' as const, label: t.autoFire, val: save.settings.autoFire },
+                  {
+                    key: 'aimAssist' as const,
+                    label: lang === 'pl' ? 'Aim-Assist (dotyk)' : 'Aim-Assist (touch)',
+                    val: save.settings.aimAssist,
+                  },
                   { key: 'showRadar' as const, label: t.showRadar, val: save.settings.showRadar },
                   {
                     key: 'showDamageNumbers' as const,

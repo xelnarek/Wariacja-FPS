@@ -4,12 +4,15 @@ export class ProceduralAudio {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private pulseTimer = 0;
+  private whisperTimer = 0;
   private noiseBuffer: AudioBuffer | null = null;
-  private musicVolume = 0.65;
-  private sfxVolume = 0.82;
+  private musicVolume = 0;
+  private sfxVolume = 0.78;
   private muted = false;
   private lastShotAt = 0;
   private lastHitAt = 0;
+  private lastStepAt = 0;
+  private lastRicochetAt = 0;
 
   unlock(): void {
     if (this.ctx) {
@@ -66,22 +69,29 @@ export class ProceduralAudio {
   }
 
   setAtmosphere(
-    _activeCombat: boolean,
+    activeCombat: boolean,
     _bossActive: boolean,
     _weather: WeatherKind,
     _weatherIntensity: number,
     dt: number,
-    _sanity = 100,
+    sanity = 100,
     hpFrac = 1,
     _location: ArenaStyle = 'cathedral'
   ): void {
-    // Zero continuous background drones or ambient noise loops; only critical low-HP heartbeat
+    // Zero continuous background drones or MIDI loops; only sparse diegetic cues
     if (!this.ctx || this.muted || this.sfxVolume <= 0.02) return;
-    if (hpFrac < 0.28) {
+    if (hpFrac < 0.28 && activeCombat) {
       this.pulseTimer -= dt;
       if (this.pulseTimer <= 0) {
-        this.pulseTimer = Math.max(0.45, 0.9 - (0.28 - hpFrac) * 1.2);
+        this.pulseTimer = Math.max(0.45, 0.92 - (0.28 - hpFrac) * 1.2);
         this.playHeartbeat(0.95);
+      }
+    }
+    if (activeCombat && sanity < 22) {
+      this.whisperTimer -= dt;
+      if (this.whisperTimer <= 0) {
+        this.whisperTimer = 5.5 + Math.random() * 5.0;
+        this.playSanityWhisper();
       }
     }
   }
@@ -92,15 +102,15 @@ export class ProceduralAudio {
     if (!ctx || !master) return;
     const now = ctx.currentTime;
     for (const [offset, freq, amp] of [
-      [0, 56, 0.17],
-      [0.18, 46, 0.11],
+      [0, 56, 0.14],
+      [0.18, 46, 0.09],
     ] as const) {
       const osc = ctx.createOscillator();
       const g = ctx.createGain();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq, now + offset);
       osc.frequency.exponentialRampToValueAtTime(26, now + offset + 0.16);
-      g.gain.setValueAtTime(amp * intensity * Math.max(0.35, this.musicVolume), now + offset);
+      g.gain.setValueAtTime(amp * intensity * this.sfxLevel, now + offset);
       g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.18);
       osc.connect(g);
       g.connect(master);
@@ -779,6 +789,122 @@ export class ProceduralAudio {
     g.connect(master);
     osc.start(now);
     osc.stop(now + 0.09);
+  }
+
+  playFootstep(surface: ArenaStyle = 'cathedral'): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || !this.noiseBuffer || this.sfxLevel <= 0.01) return;
+    const now = ctx.currentTime;
+    if (now - this.lastStepAt < 0.22) return;
+    this.lastStepAt = now;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    const baseFreq = surface === 'port' ? 320 : surface === 'crypt' ? 420 : 540;
+    bp.frequency.setValueAtTime(baseFreq * (0.88 + Math.random() * 0.24), now);
+    bp.Q.value = surface === 'port' ? 1.2 : 2.1;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.055 * this.sfxLevel, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.075);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(master);
+    src.start(now);
+    src.stop(now + 0.085);
+  }
+
+  playRicochet(shield = false): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || this.sfxLevel <= 0.01) return;
+    const now = ctx.currentTime;
+    if (now - this.lastRicochetAt < 0.05) return;
+    this.lastRicochetAt = now;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = shield ? 'square' : 'triangle';
+    const startF = shield ? 1680 + Math.random() * 340 : 2100 + Math.random() * 550;
+    osc.frequency.setValueAtTime(startF, now);
+    osc.frequency.exponentialRampToValueAtTime(shield ? 620 : 480, now + (shield ? 0.14 : 0.095));
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'bandpass';
+    lp.frequency.value = shield ? 1400 : 1950;
+    lp.Q.value = 3.2;
+    g.gain.setValueAtTime((shield ? 0.11 : 0.07) * this.sfxLevel, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + (shield ? 0.16 : 0.11));
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(master);
+    osc.start(now);
+    osc.stop(now + 0.17);
+  }
+
+  playBloodSplash(): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || !this.noiseBuffer || this.sfxLevel <= 0.01) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'lowpass';
+    bp.frequency.setValueAtTime(1150 + Math.random() * 400, now);
+    bp.frequency.exponentialRampToValueAtTime(280, now + 0.14);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.11 * this.sfxLevel, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(master);
+    src.start(now);
+    src.stop(now + 0.16);
+  }
+
+  playSlash(): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || !this.noiseBuffer || this.sfxLevel <= 0.01) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(1800, now);
+    bp.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+    bp.Q.value = 1.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.16 * this.sfxLevel, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(master);
+    src.start(now);
+    src.stop(now + 0.17);
+  }
+
+  playSanityWhisper(): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || !this.noiseBuffer || this.sfxLevel <= 0.01) return;
+    const now = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(640 + Math.random() * 240, now);
+    bp.frequency.exponentialRampToValueAtTime(340, now + 0.72);
+    bp.Q.value = 4.6;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.032 * this.sfxLevel * Math.max(0.25, this.musicVolume || 0.4), now + 0.2);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(master);
+    src.start(now);
+    src.stop(now + 0.78);
   }
 
   dispose(): void {

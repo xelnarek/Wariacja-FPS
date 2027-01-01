@@ -261,7 +261,7 @@ export function HudOverlay({
             {hud.debugInfo.nearestEnemyDist < 900
               ? `${hud.debugInfo.nearestEnemyDist.toFixed(1)}u`
               : '—'}{' '}
-            · Touch: {hud.isTouchDevice ? 'YES' : 'NO'}
+            · Touch: {hud.effectiveTouch ? 'YES' : 'NO'} ({hud.controlMode})
           </div>
           <div className="text-[9px] text-[#8eb8ae]">Toggle WebGL2: ?forceWebGL=true</div>
         </div>
@@ -351,7 +351,8 @@ export function HudOverlay({
               className="pointer-events-auto inline-flex cursor-pointer items-center gap-1 border border-[#b975ff]/75 bg-[#1d102b]/92 px-2 py-0.5 text-[#e6c4ff] transition-colors hover:bg-[#2f1a45] tabular-nums"
               title={`${t.blackAltar} (B)`}
             >
-              <Store className="h-3 w-3 text-[#d096ff]" /> [B] {t.altar} ×{hud.altarTokens}
+              <Store className="h-3 w-3 text-[#d096ff]" />{' '}
+              {hud.effectiveTouch ? `${t.altar} ×${hud.altarTokens}` : `[B] ${t.altar} ×${hud.altarTokens}`}
             </button>
           )}
           {hud.cursedRelics > 0 && (
@@ -628,7 +629,7 @@ export function HudOverlay({
             className="pointer-events-auto absolute left-1/2 top-10 flex -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-nowrap border border-[#ffd166]/85 bg-[#2a1a08]/94 px-2.5 py-1 text-[10px] font-bold tracking-[0.18em] text-[#ffe48f] shadow-lg transition-colors hover:bg-[#3f260c]"
           >
             <Skull className="h-3 w-3 text-[#ffd166]" />
-            <span>[F] {t.execute}</span>
+            <span>{hud.effectiveTouch ? t.execute : `[F] ${t.execute}`}</span>
           </button>
         )}
 
@@ -665,7 +666,8 @@ export function HudOverlay({
           >
             <Sparkles className="h-3 w-3" />
             <span>
-              [T] {t.rarities[hud.nearWeaponDrop.rarity]} {t.focusNames[hud.nearWeaponDrop.weapon]} (
+              {!hud.effectiveTouch ? '[T] ' : ''}
+              {t.rarities[hud.nearWeaponDrop.rarity]} {t.focusNames[hud.nearWeaponDrop.weapon]} (
               {t.affixes[hud.nearWeaponDrop.affix].name})
             </span>
           </button>
@@ -694,7 +696,7 @@ export function HudOverlay({
       )}
 
       {/* Desktop Pointer lock subtle hint (NEVER shown on touch devices!) */}
-      {!hud.pointerLocked && !hud.isTouchDevice && hud.phase === 'playing' && (
+      {!hud.pointerLocked && !hud.effectiveTouch && hud.phase === 'playing' && (
         <div className="fixed inset-x-0 bottom-28 flex justify-center sm:bottom-[156px]">
           <div className="border border-[#c9964e]/35 bg-[#0b080e]/88 px-3 py-1 text-[11px] tracking-[0.1em] text-[#d9ccb8]">
             {t.clickToLock}
@@ -703,7 +705,10 @@ export function HudOverlay({
       )}
 
       {/* Bottom slim HUD bar */}
-      <div className="fixed inset-x-0 bottom-2.5 mx-auto flex w-[min(860px,96vw)] flex-col gap-1">
+      <div
+        className="fixed inset-x-0 mx-auto flex w-[min(860px,96vw)] flex-col gap-1"
+        style={{ bottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}
+      >
         {/* Amulets & Relic status row */}
         {(hud.amulets.length > 0 ||
           hud.activeWeaponDrop ||
@@ -818,7 +823,7 @@ export function HudOverlay({
                 />
               </div>
               <span className={hud.dashReady >= 0.99 ? 'text-[#e8c37c]' : ''}>
-                {hud.dashReady >= 0.99 ? 'Shift' : '...'}
+                {hud.dashReady >= 0.99 ? (hud.effectiveTouch ? 'OK' : 'Shift') : '…'}
               </span>
             </div>
           </div>
@@ -867,9 +872,9 @@ export function HudOverlay({
                 color: hud.mode2Ready >= 0.99 ? '#ffd9a8' : '#8e8074',
               }}
             >
-              <span className="leading-none">PPM</span>
+              <span className="leading-none">{hud.effectiveTouch ? 'M2' : 'PPM'}</span>
               <span className="mt-0.5 text-[8px] tabular-nums leading-none">
-                {hud.mode2Ready >= 0.99 ? 'M2' : `${Math.floor(hud.mode2Ready * 100)}%`}
+                {hud.mode2Ready >= 0.99 ? (hud.effectiveTouch ? 'OK' : 'M2') : `${Math.floor(hud.mode2Ready * 100)}%`}
               </span>
               <span
                 className="absolute inset-x-0 bottom-0 h-0.5"
@@ -906,7 +911,7 @@ export function HudOverlay({
             >
               <span className="relative z-10 flex items-center gap-0.5 leading-none">
                 <Hammer className="h-2.5 w-2.5" />
-                {hud.weaponForgeLevel > 0 ? `+${hud.weaponForgeLevel}` : 'E'}
+                {hud.weaponForgeLevel > 0 ? `+${hud.weaponForgeLevel}` : hud.effectiveTouch ? 'ALT' : 'E'}
               </span>
               <span className="relative z-10 mt-0.5 text-[8px] tabular-nums leading-none">
                 {`${Math.floor(hud.altCharge * 100)}%`}
@@ -935,7 +940,7 @@ export function HudOverlay({
             >
               <span className="relative z-10 flex items-center gap-0.5 leading-none">
                 <Sparkles className="h-2.5 w-2.5" />
-                V
+                {hud.effectiveTouch ? 'ULT' : 'V'}
               </span>
               <span className="relative z-10 mt-0.5 text-[8px] tabular-nums leading-none">
                 {hud.novaReady ? 'MAX' : `${Math.floor(hud.novaCharge * 100)}%`}

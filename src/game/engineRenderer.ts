@@ -19,9 +19,9 @@ export interface RendererBundle {
 
 export function bloomStrengthFor(q: GraphicsQuality): number {
   if (q === 'low') return 0;
-  if (q === 'medium') return 0.16;
-  if (q === 'high') return 0.21;
-  return 0.24;
+  if (q === 'medium') return 0.14;
+  if (q === 'high') return 0.19;
+  return 0.22;
 }
 
 export function shouldForceWebGL(): boolean {
@@ -38,16 +38,16 @@ export function shouldForceWebGL(): boolean {
 
 export function buildGothicEnvScene(): THREE.Scene {
   const env = new THREE.Scene();
-  env.background = new THREE.Color(0x130e1c);
+  env.background = new THREE.Color(0x16121f);
 
-  // Studio reflection panels: warm amber/crimson vs cool teal/slate so iron, bronze, wet stone & chitin read clearly
+  // Studio reflection panels: warm eclipse amber/crimson vs cool slate/teal so iron, bronze, wet stone & chitin read clearly at exposure 1.04
   const panels: Array<{ pos: [number, number, number]; scale: [number, number, number]; color: number }> = [
-    { pos: [0, 9, -11], scale: [14, 6, 1], color: 0x6f4b8c },
-    { pos: [11, 6, 0], scale: [1, 7, 12], color: 0xa64038 },
-    { pos: [-11, 6, 0], scale: [1, 7, 12], color: 0x3b8f82 },
-    { pos: [0, 13, 0], scale: [16, 1, 16], color: 0x5c4272 },
-    { pos: [0, -7, 0], scale: [18, 1, 18], color: 0x261d2e },
-    { pos: [0, 5, 11], scale: [11, 4.5, 1], color: 0xb8763e },
+    { pos: [0, 9, -11], scale: [14, 6, 1], color: 0x7b5699 },
+    { pos: [11, 6, 0], scale: [1, 7, 12], color: 0xb85240 },
+    { pos: [-11, 6, 0], scale: [1, 7, 12], color: 0x459c8f },
+    { pos: [0, 13, 0], scale: [16, 1, 16], color: 0x6b4d82 },
+    { pos: [0, -7, 0], scale: [18, 1, 18], color: 0x2c2234 },
+    { pos: [0, 5, 11], scale: [11, 4.5, 1], color: 0xd08948 },
   ];
 
   const geo = new THREE.BoxGeometry(1, 1, 1);
@@ -75,19 +75,19 @@ export function createConfiguredRenderer(
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.32;
+  renderer.toneMappingExposure = 1.04;
   renderer.shadowMap.enabled = !isSoftware && quality !== 'low';
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setSize(w, h);
+  renderer.setSize(w, h, false);
   const cap = isSoftware
     ? 1
     : quality === 'low'
       ? 1
       : quality === 'medium'
-        ? 1.4
+        ? 1.35
         : quality === 'high'
-          ? 1.85
-          : 2.2;
+          ? 1.75
+          : 2.0;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
   return renderer;
 }
@@ -106,7 +106,7 @@ export function attachPostProcessing(
   threshold: number;
 } {
   const strength = bloomStrengthFor(quality);
-  const radius = 0.3;
+  const radius = 0.32;
   const threshold = 0.9;
   if (isSoftware || quality === 'low') {
     return { postProcessing: null, bloomNode: null, strength: 0, radius, threshold };

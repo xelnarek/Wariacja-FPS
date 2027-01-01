@@ -16,6 +16,7 @@ export type ArenaStyle = 'hub' | 'cathedral' | 'corridors' | 'port' | 'crypt' | 
 export type ArenaSize = 'classic' | 'wide';
 export type WeatherPreference = 'dynamic' | 'clear' | 'ashen' | 'blood';
 export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
+export type ControlMode = 'auto' | 'pc' | 'touch';
 export type Lang = 'pl' | 'en';
 
 import type { FocusModeId, WeaponAffix, WeaponRarity } from './worldRules';
@@ -863,6 +864,8 @@ export interface GameSettings {
   invertY: boolean;
   reduceMotion: boolean;
   autoFire: boolean;
+  aimAssist: boolean;
+  controlMode: ControlMode;
   showRadar: boolean;
   showDamageNumbers: boolean;
   quality: GraphicsQuality;
@@ -873,8 +876,8 @@ export interface GameSettings {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
-  volume: 0.65,
-  sfxVolume: 0.82,
+  volume: 0,
+  sfxVolume: 0.78,
   sensitivity: 1.0,
   fov: 84,
   screenShake: 1.0,
@@ -882,6 +885,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   invertY: false,
   reduceMotion: false,
   autoFire: false,
+  aimAssist: true,
+  controlMode: 'auto',
   showRadar: true,
   showDamageNumbers: true,
   quality: 'ultra',
@@ -989,6 +994,10 @@ export interface HudSnapshot {
   } | null;
   pointerLocked: boolean;
   isTouchDevice: boolean;
+  controlMode: ControlMode;
+  effectiveTouch: boolean;
+  rendererReady: boolean;
+  bellReady: number; // 0..1
   showDebug: boolean;
   debugInfo: DebugTelemetry;
   banner: {

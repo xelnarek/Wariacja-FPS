@@ -23,6 +23,8 @@ export interface ProceduralTextures {
   muzzleStar: THREE.CanvasTexture;
   shockRing: THREE.CanvasTexture;
   smokePuff: THREE.CanvasTexture;
+  slashRibbon: THREE.CanvasTexture;
+  sparkStreak: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -687,6 +689,46 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
     smCtx.fill();
   }
 
+  // 15. Crescent Slash Ribbon (Halabarda & executions — sharp outer edge, crimson/steel trail)
+  const [slCanvas, slCtx] = createCanvas(256);
+  slCtx.clearRect(0, 0, 256, 256);
+  slCtx.save();
+  slCtx.translate(128, 138);
+  for (let pass = 0; pass < 3; pass++) {
+    const startA = -Math.PI * 0.88 + pass * 0.06;
+    const endA = -Math.PI * 0.12 - pass * 0.04;
+    const outerR = 112 - pass * 7;
+    const innerR = 72 + pass * 10;
+    const grad = slCtx.createRadialGradient(0, 0, innerR, 0, 0, outerR);
+    grad.addColorStop(0, 'rgba(130, 12, 22, 0)');
+    grad.addColorStop(0.5, pass === 2 ? 'rgba(255, 228, 196, 0.82)' : 'rgba(217, 40, 50, 0.65)');
+    grad.addColorStop(0.82, pass === 2 ? 'rgba(255, 244, 225, 0.96)' : 'rgba(235, 96, 52, 0.9)');
+    grad.addColorStop(1, 'rgba(255, 210, 160, 0)');
+    slCtx.fillStyle = grad;
+    slCtx.beginPath();
+    slCtx.arc(0, 0, outerR, startA, endA, false);
+    slCtx.arc(0, 0, innerR, endA, startA, true);
+    slCtx.closePath();
+    slCtx.fill();
+  }
+  slCtx.restore();
+
+  // 16. Soft Ember Spark Streak (no boxy squares/diamonds)
+  const [spCanvas, spCtx] = createCanvas(64);
+  spCtx.clearRect(0, 0, 64, 64);
+  const spGrad = spCtx.createRadialGradient(32, 32, 1, 32, 32, 30);
+  spGrad.addColorStop(0, 'rgba(255,248,225,1)');
+  spGrad.addColorStop(0.32, 'rgba(255,190,102,0.86)');
+  spGrad.addColorStop(0.68, 'rgba(217,76,38,0.32)');
+  spGrad.addColorStop(1, 'rgba(160,24,12,0)');
+  spCtx.save();
+  spCtx.translate(32, 32);
+  spCtx.scale(0.55, 1.0);
+  spCtx.translate(-32, -32);
+  spCtx.fillStyle = spGrad;
+  spCtx.fillRect(0, 0, 64, 64);
+  spCtx.restore();
+
   const basaltMap = configureTexture(bAlb, true, maxAniso, 5);
   const basaltNormal = configureTexture(bNrm, false, maxAniso, 5);
   const basaltRough = configureTexture(bRgh, false, maxAniso, 5);
@@ -725,6 +767,12 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
   const smokePuff = new THREE.CanvasTexture(smCanvas);
   smokePuff.colorSpace = THREE.SRGBColorSpace;
 
+  const slashRibbon = new THREE.CanvasTexture(slCanvas);
+  slashRibbon.colorSpace = THREE.SRGBColorSpace;
+
+  const sparkStreak = new THREE.CanvasTexture(spCanvas);
+  sparkStreak.colorSpace = THREE.SRGBColorSpace;
+
   return {
     basaltMap,
     basaltNormal,
@@ -747,6 +795,8 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
     muzzleStar,
     shockRing,
     smokePuff,
+    slashRibbon,
+    sparkStreak,
     dispose: () => {
       basaltMap.dispose();
       basaltNormal.dispose();
@@ -769,6 +819,8 @@ export function createProceduralTextures(renderer: unknown): ProceduralTextures 
       muzzleStar.dispose();
       shockRing.dispose();
       smokePuff.dispose();
+      slashRibbon.dispose();
+      sparkStreak.dispose();
     },
   };
 }

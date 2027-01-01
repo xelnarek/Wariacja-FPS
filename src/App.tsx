@@ -416,9 +416,35 @@ export default function App() {
   }, [phase, modal, armoryOpen, altarOpen, loreOpen, startTrial]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#070609]">
-      {/* Dedicated WebGL container isolated from React HUD re-renders */}
-      <div ref={mountRef} className="absolute inset-0" />
+    <div className="relative h-[100dvh] min-h-[100svh] w-full overflow-hidden bg-[#08070a]">
+      {/* Dedicated WebGL/WebGPU container isolated from React HUD re-renders */}
+      <div ref={mountRef} className="absolute inset-0" style={{ touchAction: 'none' }} />
+
+      {/* Minimal Asset & Renderer Loading Screen */}
+      {(!hud || !hud.rendererReady) && (
+        <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-[#08070a] px-6 text-center">
+          <div className="font-display text-2xl font-bold tracking-[0.22em] text-[#f5ebd8] sm:text-3xl">
+            EMBER ABYSS
+          </div>
+          <div className="h-1 w-48 overflow-hidden bg-[#1e1824]">
+            <div className="h-full w-2/3 animate-pulse bg-gradient-to-r from-[#9e141c] via-[#e07c2e] to-[#ffbe66]" />
+          </div>
+          <div className="text-xs tracking-[0.18em] text-[#b9ab99]">
+            {save.settings.lang === 'pl'
+              ? 'Ładowanie katedry i tekstur PBR…'
+              : 'Loading cathedral & PBR textures…'}
+          </div>
+        </div>
+      )}
+
+      {/* Portrait Phone Rotate Hint (never blocks desktop/landscape) */}
+      <div className="pointer-events-none fixed inset-x-0 top-2 z-50 hidden justify-center px-3 max-sm:portrait:flex">
+        <div className="border border-[#e07c2e]/65 bg-[#1a110b]/94 px-3 py-1 text-[11px] font-semibold tracking-wider text-[#ffdfaa]">
+          {save.settings.lang === 'pl'
+            ? 'Obróć telefon do poziomu dla najlepszego pola widzenia'
+            : 'Rotate phone to landscape for best field of view'}
+        </div>
+      </div>
 
       {/* Active gameplay HUD */}
       {hud && phase === 'playing' && (
@@ -448,7 +474,7 @@ export default function App() {
 
       {/* Title Screen — 3-tab gothic editorial deck leaving the live 3D Oracle unobstructed */}
       {phase === 'title' && (
-        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-7">
+        <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between p-3 safe-top safe-bottom safe-x sm:p-6">
           {/* Top bar */}
           <div className="flex items-start justify-between gap-3">
             <div className="relative pl-3 sm:pl-4">
@@ -518,7 +544,32 @@ export default function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  playClick();
+                  const nextMode =
+                    save.settings.controlMode === 'auto'
+                      ? 'pc'
+                      : save.settings.controlMode === 'pc'
+                        ? 'touch'
+                        : 'auto';
+                  updateSettings({ controlMode: nextMode });
+                  engineRef.current?.setControlMode(nextMode);
+                }}
+                className="pointer-events-auto cursor-pointer border border-[#c9964e]/45 bg-[#0c0910]/88 px-2.5 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-[#e6d6bc] transition-colors hover:border-[#e3a858] hover:text-white"
+              >
+                {save.settings.controlMode === 'pc'
+                  ? 'PC'
+                  : save.settings.controlMode === 'touch'
+                    ? save.settings.lang === 'pl'
+                      ? 'TELEFON'
+                      : 'TOUCH'
+                    : save.settings.lang === 'pl'
+                      ? 'AUTO'
+                      : 'AUTO'}
+              </button>
               <PWAInstallButton lang={save.settings.lang} />
               <button
                 type="button"
@@ -618,7 +669,7 @@ export default function App() {
                         }`}
                       >
                         <span className="text-xs font-bold tracking-wide">{t.modes[m].label}</span>
-                        <span className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[#a59684]">
+                        <span className="mt-0.5 text-[10px] leading-snug text-[#a59684]">
                           {t.modes[m].desc}
                         </span>
                       </button>
@@ -694,7 +745,7 @@ export default function App() {
                             }`}
                           >
                             <span className="text-[11px] font-bold">{t.pacts[p].name}</span>
-                            <span className="mt-0.5 line-clamp-2 text-[9.5px] leading-snug text-[#aa9b8b]">
+                            <span className="mt-0.5 text-[9.5px] leading-snug text-[#aa9b8b]">
                               {t.pacts[p].desc}
                             </span>
                           </button>
@@ -792,7 +843,7 @@ export default function App() {
                           }`}
                         >
                           <span className="text-[11px] font-bold">{t.arenas[style].label}</span>
-                          <span className="mt-0.5 line-clamp-1 text-[9.5px] text-[#a59684]">
+                          <span className="mt-0.5 text-[9.5px] leading-snug text-[#a59684]">
                             {t.arenas[style].desc}
                           </span>
                         </button>
@@ -996,7 +1047,7 @@ export default function App() {
               </div>
             </div>
 
-            <div className="mt-5 grid gap-3.5 sm:grid-cols-3">
+            <div className="ember-scroll mt-4 grid max-h-[68dvh] gap-2.5 overflow-y-auto pr-0.5 sm:mt-5 sm:grid-cols-3 sm:gap-3">
               {hud.giftChoices.map((perk: PerkKind, idx) => {
                 const info = t.perks[perk];
                 const rank = hud.perks[perk] ?? 0;
@@ -1290,8 +1341,8 @@ export default function App() {
 
       {/* Game Over / Zero-Scrollbar Compact 4x2 Post-Mortem Report */}
       {phase === 'gameover' && hud && (
-        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/82 p-2 sm:p-4">
-          <div className="flex max-h-[96dvh] w-[min(680px,96vw)] flex-col justify-between gap-2 overflow-hidden border border-[#c9964e]/60 bg-[#0d0911] p-2.5 text-center shadow-2xl sm:gap-3 sm:p-5">
+        <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/84 p-2 safe-top safe-bottom safe-x sm:p-4">
+          <div className="flex max-h-[94dvh] w-[min(680px,96vw)] flex-col justify-between gap-1.5 overflow-hidden border border-[#c9964e]/60 bg-[#0d0911] p-2.5 text-center shadow-2xl sm:gap-2.5 sm:p-4">
             {/* Compact Header + Killer + Essence */}
             <div>
               <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-[#c9964e]/25 pb-1.5">

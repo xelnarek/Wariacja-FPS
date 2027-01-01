@@ -157,7 +157,7 @@ export function CircleMapModal({ hud, lang, onSelectNode, onClose }: CircleMapMo
                     {nodeLabel(node.nodeType)}
                   </span>
                 </div>
-                <div className="font-display mt-1 line-clamp-1 text-[10.5px] font-bold text-[#f5ebd8]">
+                <div className="font-display mt-1 text-[10.5px] leading-tight font-bold text-[#f5ebd8]">
                   {t.arenas[node.location].label}
                 </div>
                 <div className="mt-0.5 text-[8.5px] text-[#9c8d80]">

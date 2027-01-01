@@ -1,4 +1,6 @@
-import { Check, Lock, Sparkles, Swords, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three/webgpu';
+import { Check, Lock, RotateCw, Sparkles, Swords, X } from 'lucide-react';
 import {
   FOCUS_META,
   FOCUS_ORDER,
@@ -17,6 +19,8 @@ import {
   type WeaponSkinId,
 } from '../game/types';
 import { COPY } from '../game/i18n';
+import { buildWeaponPreviewRig } from '../game/models';
+import { buildGothicEnvScene } from '../game/engineRenderer';
 import {
   isChromaUnlocked,
   isSigilUnlocked,
@@ -65,6 +69,199 @@ function SigilGlyph({ id, color }: { id: ProjectileSigilId; color: string }) {
   );
 }
 
+function WeaponPreview3D({
+  mode,
+  skin,
+  chroma,
+  lang,
+}: {
+  mode: FocusMode;
+  skin: WeaponSkinId;
+  chroma: WeaponChromaId;
+  lang: Lang;
+}) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const rigRef = useRef<{ group: THREE.Group; update: (t: number) => void; dispose: () => void } | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const dragRef = useRef<{ down: boolean; x: number; yaw: number }>({ down: false, x: 0, yaw: 0.4 });
+  const [fallback, setFallback] = useState(false);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    let disposed = false;
+    let frameId = 0;
+    let renderer: THREE.WebGPURenderer | null = null;
+    let envRt: { dispose: () => void } | null = null;
+
+    const w = Math.max(200, host.clientWidth || 320);
+    const h = Math.max(150, host.clientHeight || 190);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0c0910);
+    sceneRef.current = scene;
+
+    const camera = new THREE.PerspectiveCamera(42, w / h, 0.05, 10);
+    camera.position.set(0, 0.14, 1.55);
+
+    const hemi = new THREE.HemisphereLight(0x8a70b0, 0x302226, 1.6);
+    const key = new THREE.DirectionalLight(0xffe0b5, 2.2);
+    key.position.set(2.5, 3, 2.5);
+    const rim = new THREE.DirectionalLight(0x4b9e96, 1.6);
+    rim.position.set(-2.5, 1.5, -2.0);
+    scene.add(hemi, key, rim);
+
+    const mountRig = () => {
+      if (rigRef.current) {
+        scene.remove(rigRef.current.group);
+        rigRef.current.dispose();
+      }
+      const nextRig = buildWeaponPreviewRig(mode, skin, chroma);
+      rigRef.current = nextRig;
+      scene.add(nextRig.group);
+    };
+    mountRig();
+
+    const init = async () => {
+      try {
+        renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'low-power' });
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.08;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+        renderer.setSize(w, h, false);
+        renderer.domElement.style.width = '100%';
+        renderer.domElement.style.height = '100%';
+        host.appendChild(renderer.domElement);
+        await renderer.init();
+        if (disposed) {
+          renderer.dispose();
+          return;
+        }
+        try {
+          const pmrem = new THREE.PMREMGenerator(renderer);
+          const envScene = buildGothicEnvScene();
+          const rt = pmrem.fromScene(envScene, 0.04);
+          scene.environment = rt.texture;
+          envRt = rt;
+          envScene.traverse((o) => {
+            if (o instanceof THREE.Mesh) {
+              o.geometry.dispose();
+              (o.material as THREE.Material).dispose();
+            }
+          });
+          pmrem.dispose();
+        } catch {
+          // ignore PMREM fallback
+        }
+        const t0 = performance.now();
+        const loop = () => {
+          if (disposed || !renderer) return;
+          const t = (performance.now() - t0) / 1000;
+          if (!dragRef.current.down) {
+            dragRef.current.yaw += 0.008;
+          }
+          if (rigRef.current) {
+            rigRef.current.group.rotation.y = dragRef.current.yaw;
+            rigRef.current.update(t);
+          }
+          try {
+            renderer.render(scene, camera);
+          } catch {
+            setFallback(true);
+            return;
+          }
+          frameId = requestAnimationFrame(loop);
+        };
+        loop();
+      } catch {
+        if (!disposed) setFallback(true);
+      }
+    };
+    void init();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frameId);
+      if (rigRef.current) {
+        scene.remove(rigRef.current.group);
+        rigRef.current.dispose();
+        rigRef.current = null;
+      }
+      envRt?.dispose();
+      if (renderer) {
+        const dom = renderer.domElement;
+        try {
+          renderer.dispose();
+        } catch {
+          // ignore
+        }
+        if (dom.parentNode) dom.parentNode.removeChild(dom);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    if (rigRef.current) {
+      scene.remove(rigRef.current.group);
+      rigRef.current.dispose();
+    }
+    const nextRig = buildWeaponPreviewRig(mode, skin, chroma);
+    nextRig.group.rotation.y = dragRef.current.yaw;
+    rigRef.current = nextRig;
+    scene.add(nextRig.group);
+  }, [mode, skin, chroma]);
+
+  const meta = FOCUS_META[mode];
+  const chColor = WEAPON_CHROMAS[chroma]?.swatch ?? meta.hex;
+
+  return (
+    <div
+      ref={hostRef}
+      onPointerDown={(e) => {
+        dragRef.current.down = true;
+        dragRef.current.x = e.clientX;
+      }}
+      onPointerMove={(e) => {
+        if (!dragRef.current.down) return;
+        const dx = e.clientX - dragRef.current.x;
+        dragRef.current.x = e.clientX;
+        dragRef.current.yaw += dx * 0.012;
+      }}
+      onPointerUp={() => {
+        dragRef.current.down = false;
+      }}
+      onPointerLeave={() => {
+        dragRef.current.down = false;
+      }}
+      className="relative h-44 w-full cursor-grab overflow-hidden border border-[#c9964e]/40 bg-[#0b080f] active:cursor-grabbing sm:h-48"
+    >
+      {fallback && (
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2"
+          style={{ background: `radial-gradient(circle, ${chColor}28, #0b080f 75%)` }}
+        >
+          <Swords className="h-10 w-10" style={{ color: chColor }} />
+          <span className="font-display text-xs tracking-widest text-[#e6d6bc]">
+            {COPY[lang].focusNames[mode]}
+          </span>
+        </div>
+      )}
+      <div className="pointer-events-none absolute left-2 top-1.5 flex items-center gap-1.5 text-[10px] tracking-[0.12em] text-[#cbbca7]">
+        <RotateCw className="h-3 w-3 text-[#e07c2e]" />
+        <span>{lang === 'pl' ? 'OBRÓĆ MYSZĄ / PALCEM' : 'DRAG TO ROTATE'}</span>
+      </div>
+      <div
+        className="pointer-events-none absolute bottom-1.5 left-2 font-display text-[11px] font-bold tracking-wider"
+        style={{ color: chColor }}
+      >
+        {COPY[lang].focusNames[mode]}
+      </div>
+    </div>
+  );
+}
+
 export function ArmoryModal({
   open,
   save,
@@ -73,6 +270,7 @@ export function ArmoryModal({
   onUpdateWeaponMod,
   onUiClick,
 }: ArmoryModalProps) {
+  const [previewMode, setPreviewMode] = useState<FocusMode>('daggers');
   if (!open) return null;
   const lang: Lang = save.settings.lang;
   const t = COPY[lang];
@@ -84,10 +282,10 @@ export function ArmoryModal({
   const click = () => onUiClick?.();
 
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/78 p-4">
-      <div className="flex max-h-[88vh] w-[min(860px,96vw)] flex-col border border-[#c9964e]/60 bg-[#0e0a12] shadow-2xl">
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/82 p-3 safe-top safe-bottom safe-x">
+      <div className="flex max-h-[90dvh] w-[min(920px,96vw)] flex-col border border-[#c9964e]/60 bg-[#0e0a12] shadow-2xl">
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9964e]/30 px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#c9964e]/30 px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Swords className="h-4 w-4 text-[#e3a858]" />
             <h2 className="font-display text-lg font-bold tracking-[0.18em] text-[#f5ebd8]">
@@ -95,15 +293,14 @@ export function ArmoryModal({
             </h2>
           </div>
 
-          {/* Progress summary badges */}
-          <div className="flex flex-wrap items-center gap-3 text-[11px] tabular-nums">
-            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2.5 py-1 text-[#d6c8b6]">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
+            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2 py-0.5 text-[#d6c8b6]">
               {t.armorySections.totalKills}: <strong className="text-[#f5ebd8]">{kills}</strong>
             </span>
-            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2.5 py-1 text-[#d6c8b6]">
+            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2 py-0.5 text-[#d6c8b6]">
               {t.armorySections.bossKills}: <strong className="text-[#6ef6ff]">{bosses}</strong>
             </span>
-            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2.5 py-1 text-[#d6c8b6]">
+            <span className="border border-[#c9964e]/28 bg-[#15101b] px-2 py-0.5 text-[#d6c8b6]">
               {t.armorySections.highScore}:{' '}
               <strong className="text-[#ffd268]">{save.bestScore.toLocaleString()}</strong>
             </span>
@@ -121,7 +318,39 @@ export function ArmoryModal({
         </div>
 
         {/* Body */}
-        <div className="ember-scroll flex-1 space-y-5 overflow-y-auto px-5 py-4">
+        <div className="ember-scroll flex-1 space-y-4 overflow-y-auto px-4 py-3">
+          {/* Live 3D Weapon Turntable */}
+          <div className="grid gap-3 md:grid-cols-[1.25fr_1fr]">
+            <WeaponPreview3D
+              mode={previewMode}
+              skin={armory.skin}
+              chroma={armory.chroma}
+              lang={lang}
+            />
+            <div className="grid grid-cols-2 gap-1.5 content-start">
+              {FOCUS_ORDER.map((m) => {
+                const active = previewMode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => {
+                      click();
+                      setPreviewMode(m);
+                    }}
+                    className={`cursor-pointer border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors ${
+                      active
+                        ? 'border-[#e07c2e] bg-[#2a1a12] text-[#ffe9be]'
+                        : 'border-[#c9964e]/22 bg-[#140f19] text-[#cbbca7] hover:border-[#c9964e]/55 hover:text-white'
+                    }`}
+                  >
+                    {t.focusNames[m]}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* 1. Gauntlet Skins */}
           <section>
             <div className="mb-2 text-[11px] font-semibold tracking-[0.18em] text-[#c9964e]">
@@ -216,7 +445,7 @@ export function ArmoryModal({
                       <span className="mt-1.5 text-[11px] font-bold text-[#f3e5cd]">
                         {copy.name}
                       </span>
-                      <span className="mt-0.5 text-[9.5px] leading-snug text-[#a99a8a]">
+                      <span className="mt-0.5 text-[10px] leading-snug text-[#a99a8a]">
                         {copy.req}
                       </span>
                     </button>
@@ -283,11 +512,12 @@ export function ArmoryModal({
                 return (
                   <div
                     key={mode}
-                    className="grid gap-2 border border-[#c9964e]/22 bg-[#140f19] p-2.5 sm:grid-cols-[160px_1fr_1fr]"
+                    onClick={() => setPreviewMode(mode)}
+                    className="grid gap-2 border border-[#c9964e]/22 bg-[#140f19] p-2.5 sm:grid-cols-[170px_1fr_1fr]"
                   >
                     <div className="flex items-center gap-2">
                       <span
-                        className="h-2.5 w-2.5 rounded-full"
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
                         style={{ backgroundColor: meta.hex }}
                       />
                       <span
@@ -304,8 +534,10 @@ export function ArmoryModal({
                         <button
                           key={choice}
                           type="button"
-                          onClick={() => {
+                          onClick={(e) => {
+                            e.stopPropagation();
                             click();
+                            setPreviewMode(mode);
                             onUpdateWeaponMod(mode, choice);
                           }}
                           className={`flex cursor-pointer flex-col items-start border px-3 py-1.5 text-left transition-colors ${

@@ -178,6 +178,16 @@ export function loadSaveData(): SaveData {
         ...base.settings,
         ...(parsed.settings ?? {}),
         arenaStyle: normalizeArenaStyle(parsed.settings?.arenaStyle),
+        controlMode:
+          parsed.settings?.controlMode === 'pc' ||
+          parsed.settings?.controlMode === 'touch' ||
+          parsed.settings?.controlMode === 'auto'
+            ? parsed.settings.controlMode
+            : base.settings.controlMode,
+        aimAssist:
+          typeof parsed.settings?.aimAssist === 'boolean'
+            ? parsed.settings.aimAssist
+            : base.settings.aimAssist,
         screenShake:
           typeof parsed.settings?.screenShake === 'number' && Number.isFinite(parsed.settings.screenShake)
             ? Math.max(0, Math.min(2, parsed.settings.screenShake))
