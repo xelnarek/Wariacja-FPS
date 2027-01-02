@@ -3802,7 +3802,7 @@ export class EmberEngine {
     this.camera.position.copy(this.eyePosition());
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     for (const {pos, chargeDir, ...e} of c.enemies) {
-      const bundle = buildEnemyModel(e.kind, this.tex);
+      const bundle = buildEnemyModel(e.kind, this.tex, e.id);
       bundle.group.position.fromArray(pos);
       bundle.shadow.position.set(pos[0], groundHeightAt(pos[0], pos[2], this.arenaRadius, this.settings.arenaStyle) + 0.04, pos[2]);
       bundle.parts.orbitEyes?.forEach((eye, i) => { eye.visible = e.eyeState?.[i] ?? true; });
@@ -6168,7 +6168,9 @@ export class EmberEngine {
   private spawnEnemy(kind: EnemyKind, customPos?: THREE.Vector3, exact = false): void {
     const info = ENEMY_INFO[kind];
     const diffMod = DIFFICULTY_MODS[this.difficulty];
-    const bundle = buildEnemyModel(kind, this.tex);
+    // Use the enemy's stable ID as its visual seed; this does not consume RNG.
+    const visualSeed = this.nextEnemyId;
+    const bundle = buildEnemyModel(kind, this.tex, visualSeed);
 
     let pos: THREE.Vector3;
     if (customPos) {

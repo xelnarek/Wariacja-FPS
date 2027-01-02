@@ -27,6 +27,7 @@ import { skinBossTentacle } from './bossMotion';
 import { attachOrnament, makeOrnamentMaterial } from './weaponFinish';
 import { attachArmoryRelief } from './armoryRelief';
 import { sculptEnemyDetails } from './enemySculpt';
+import { attachEnemyMorphology } from './enemyMorphology';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface EnemyMeshBundle {
@@ -168,7 +169,7 @@ function makeTentacleChain(
   return root;
 }
 
-export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): EnemyMeshBundle {
+export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures, visualSeed = 0): EnemyMeshBundle {
   const group = new THREE.Group();
   const parts: EnemyMeshBundle['parts'] = {};
   let weakPoint: THREE.Object3D | null = null;
@@ -1457,6 +1458,15 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
   sculptEnemyDetails(kind,group,parts,{
     body:bodyMat,cloth:darkRobeMat,bone:boneMat,flesh:bloodFleshMat,bronze:bronzeMat,iron:ironArmorMat,socket:socketMat,weak:weakMat!,
   });
+  const morphology = attachEnemyMorphology(kind, group, {
+    body: bodyMat,
+    bone: boneMat,
+    flesh: bloodFleshMat,
+    cloth: darkRobeMat,
+    bronze: bronzeMat,
+    iron: ironArmorMat,
+  }, visualSeed);
+  group.userData.enemyMorphology = morphology;
 
   // Enable shadow casting & receiving across all enemy solid meshes for crisp grounding
   group.traverse((obj) => {
