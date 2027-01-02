@@ -46,7 +46,21 @@ for (const backend of ['WebGL2','WebGPU']) {
       expect(saved.checkpoint.state.shotParity).toBeGreaterThan(0);
       expect(saved.checkpoint.enemies.length).toBeGreaterThan(0);
       if (touch) {
-        // Force the recovery path using only the IndexedDB backup.
+        // Only simulate deliberate journal deletion after the asynchronous
+        // IndexedDB transaction is observable. A normal reload still keeps the
+        // synchronous journal; deletion before commit is not a valid recovery test.
+        await page.waitForFunction(async(expected)=>{
+          const db=await new Promise<IDBDatabase>((resolve,reject)=>{
+            const r=indexedDB.open('ember-abyss',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+          });
+          try{
+            const raw=await new Promise<string|undefined>((resolve,reject)=>{
+              const r=db.transaction('checkpoints').objectStore('checkpoints').get('ember_midrun_v2');
+              r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);
+            });
+            return !!raw&&JSON.parse(raw).runId===expected.runId&&JSON.parse(raw).checkpoint.state.shotParity===expected.parity;
+          }finally{db.close();}
+        },{runId:saved.runId,parity:saved.checkpoint.state.shotParity}, {timeout:30000,polling:200});
         await page.evaluate(() => localStorage.removeItem('ember_midrun_v2'));
       }
       await context.setOffline(true);

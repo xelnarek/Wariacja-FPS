@@ -2,6 +2,7 @@
 // keeps a second copy, and handles browsers with a small localStorage quota.
 const key = 'ember_midrun_v2';
 let database: Promise<IDBDatabase> | undefined;
+let openedDatabase: IDBDatabase | undefined;
 let fallback: string | null = null;
 let revision = 0;
 let localWriteFailed = false;
@@ -11,7 +12,7 @@ function openDatabase() {
   return database ??= new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open('ember-abyss', 1);
     req.onupgradeneeded = () => req.result.createObjectStore('checkpoints');
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => { openedDatabase=req.result; resolve(req.result); };
     req.onerror = req.onblocked = () => reject(req.error);
   });
 }
@@ -53,9 +54,19 @@ export function writeCheckpoint(raw: string | null) {
     localWriteFailed=true;
     try { localStorage.removeItem(key); } catch { /* storage disabled */ }
   }
-  void openDatabase().then(db => {
-    const store = db.transaction('checkpoints', 'readwrite').objectStore('checkpoints');
-    // Retain a persistent tombstone even if localStorage was cleared.
-    store.put(raw ?? '', key);
-  }).catch(() => { /* Synchronous journal remains available. */ });
+  const writeRevision=revision;
+  const persist=(db:IDBDatabase)=>{
+    // If opening the database took time, do not enqueue stale snapshots.
+    if(writeRevision!==revision)return;
+    try{
+      const tx=db.transaction('checkpoints','readwrite');
+      // Retain a persistent tombstone even if localStorage was cleared.
+      tx.objectStore('checkpoints').put(raw??'',key);
+      // Start committing immediately when supported. The journal is still the
+      // authoritative synchronous write if the tab closes during this backup.
+      tx.commit?.();
+    }catch{ /* Synchronous journal remains available. */ }
+  };
+  if(openedDatabase)persist(openedDatabase);
+  else void openDatabase().then(persist).catch(()=>{ /* Synchronous journal remains available. */ });
 }

@@ -35,3 +35,12 @@ test('local tombstone beats stale IndexedDB even after delayed recovery',async()
   finishRead('stale-run');await recovery;expect(store.readCheckpoint()).toBe('');
   journal.delete('ember_midrun_v2');expect(store.readCheckpoint()).toBe('');
 });
+test('rapid writes while the database opens persist only the latest checkpoint',async()=>{
+  const store=await import('./checkpointStore');
+  store.writeCheckpoint('first');
+  store.writeCheckpoint('second');
+  store.writeCheckpoint('last');
+  await Promise.resolve();await Promise.resolve();await Promise.resolve();
+  expect(store.readCheckpoint()).toBe('last');
+  expect(writes).toEqual(['last']);
+});
