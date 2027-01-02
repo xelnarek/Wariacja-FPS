@@ -1,3 +1,5 @@
+import {meleeProfile} from './meleeAttack';
+import {ENEMY_INFO} from './types';
 import {createArmorySurfaces,disposeArmorySurfaces,type ArmorySurfaceMaps} from './armoryMaterials';
 import {sculptStock,castRelief,carvedShaft} from './relicCraft';
 import {makeReliquaryShell,makeCenserCage,makeForgedBlade,makePageLayers} from './weaponSculpt';
@@ -1428,6 +1430,26 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     group.add(crown);
     parts.crown = crown;
     telegraphRing = makeTelegraphRing(4.2, 0x2e8f7b);
+  }
+
+  const intent=meleeProfile(kind);
+  if(intent){
+    // Ground marker shares the exact radius and angular sector used by damage.
+    // Replace old decorative permanent ring; no extra per-frame allocation.
+    if(telegraphRing){telegraphRing.geometry.dispose();(telegraphRing.material as THREE.Material).dispose();}
+    const r=ENEMY_INFO[kind].radius+intent.reach,half=Math.acos(intent.arcCos);
+    const warningGeo=new THREE.RingGeometry(r*.89,r,40,1,-Math.PI/2-half,half*2).rotateX(-Math.PI/2);
+    telegraphRing=new THREE.Mesh(warningGeo,new THREE.MeshBasicMaterial({color:intent.color,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
+    telegraphRing.position.y=.06;telegraphRing.visible=false;
+  }
+  if(kind==='ripper'&&telegraphRing){
+    // A readable two-rail corridor follows the same locked heading as the cleaver.
+    const lane=new THREE.Shape();
+    lane.moveTo(-2.2,0);lane.lineTo(-2.2,.82);lane.lineTo(0,1);lane.lineTo(2.2,.82);
+    lane.lineTo(2.2,0);lane.lineTo(2.04,0);lane.lineTo(2.04,.80);lane.lineTo(0,.965);lane.lineTo(-2.04,.80);lane.lineTo(-2.04,0);lane.closePath();
+    parts.lane=new THREE.Mesh(new THREE.ShapeGeometry(lane).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0xe75a2d,side:THREE.DoubleSide,transparent:true,opacity:.85,depthWrite:false}));
+    parts.lane.position.y=.10;parts.lane.visible=false;
+    telegraphRing.add(parts.lane);telegraphRing.visible=false;
   }
 
   sculptEnemyDetails(kind,group,parts,{
