@@ -49,6 +49,10 @@ type RlyehRig = {
   canDetail: boolean;
 };
 const rigs = new WeakMap<THREE.Group, RlyehRig>();
+export function rlyehDetailState(group:THREE.Group):boolean|undefined {
+  const rig=rigs.get(group);
+  return rig?.canDetail&&(highTemplate||highPending||performance.now()>=retryAt)?rig.detailed:undefined;
+}
 
 function getMaterial(root: THREE.Object3D, pattern: RegExp): THREE.MeshStandardMaterial | undefined {
   let result: THREE.MeshStandardMaterial | undefined;
@@ -147,11 +151,11 @@ export function animateRlyehAsset(parent: THREE.Group, frame: RlyehPose) {
 type RlyehLodCandidate={kind:string;id:number;bundle:{group:THREE.Group};pos:THREE.Vector3};
 /** Limit the dense version to the nearest 1–2 eligible enemies. Hysteresis
  * makes distance transitions stable; no RNG, HP or gameplay state is touched. */
-export function updateRlyehDetails(enemies:readonly RlyehLodCandidate[], player:THREE.Vector3, limit:number) {
+export function updateRlyehDetails(enemies:readonly RlyehLodCandidate[], player:THREE.Vector3, limit:number, selection?:ReadonlySet<number>) {
   let first:RlyehRig|undefined, second:RlyehRig|undefined;
   let score1=Infinity,score2=Infinity,id1=Infinity,id2=Infinity;
   if(limit>0)for(const e of enemies) {
-    if(e.kind!=='rlyeh')continue;
+    if(e.kind!=='rlyeh'||selection&&!selection.has(e.id))continue;
     const rig=rigs.get(e.bundle.group);
     if(!rig||!rig.canDetail)continue;
     const d=(e.pos.x-player.x)**2+(e.pos.z-player.z)**2;

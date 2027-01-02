@@ -17,8 +17,11 @@
   "gameRadius": 1.1,
   "high": {
     "triangleCount": 20168,
-    "bytes": 501100,
-    "sha256": "f2f26d5439be937b8dbd42e8e4bc107c813e5835e86be7a1e9728104e4a2448a"
+    "bytes": 128008,
+    "sha256": "6f7e676f9efe03112c663300dc196685111aa9b39d6470d475e0610e11331ab1",
+    "textures": 0,
+    "geometry_only": true,
+    "previous_textured_bytes": 501100
   },
   "low": {
     "triangleCount": 9378,
