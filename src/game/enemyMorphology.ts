@@ -72,8 +72,9 @@ class FormBatch {
     const length = delta.length();
     if (length < 0.025) return;
     const geometry = new THREE.ConeGeometry(radius, length, radial, 2);
-    geometry.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
-    geometry.position.copy(from).add(to).multiplyScalar(0.5);
+    const orientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+    const midpoint = from.clone().add(to).multiplyScalar(0.5);
+    geometry.applyMatrix4(new THREE.Matrix4().compose(midpoint, orientation, new THREE.Vector3(1, 1, 1)));
     this.add(surface, geometry);
   }
 
