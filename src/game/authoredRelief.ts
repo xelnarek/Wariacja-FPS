@@ -7,7 +7,7 @@ type Piece={node:string;mat:RegExp;points:V[];radius:number;tip:number;steps:num
 const sides=[-1,1] as const;
 // The additions remain merged into existing GLB primitives/materials, so this
 // extra close-up density does not create new draw calls or runtime objects.
-const BUDGET:Record<AuthoredEnemy,number>={hound:2700,arachnid:2450,rlyeh:2450,ripper:2600,brute:2900,centipede:3200};
+const BUDGET:Record<AuthoredEnemy,number>={hound:3100,arachnid:2450,rlyeh:3000,ripper:3000,brute:3200,centipede:3700};
 function recipe(kind:AuthoredEnemy) {
  const out:Piece[]=[];
  const add=(node:string,mat:RegExp,points:V[],radius:number,tip=.002,steps=8,section=7,oval=1)=>out.push({node,mat,points,radius,tip,steps,sides:section,oval});
