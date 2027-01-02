@@ -377,6 +377,57 @@ export class ProceduralAudio {
     }
   }
 
+  // The recurring twelve-kill trigger is a brief weapon-specific sound, not speech.
+  playWeaponSpecial(mode: FocusMode): void {
+    const ctx = this.ctx;
+    const master = this.masterGain;
+    if (!ctx || !master || this.sfxLevel <= 0.01) return;
+    const now = ctx.currentTime;
+    const profile: Record<FocusMode, readonly [number, number, number]> = {
+      daggers: [1150, 3600, .28],
+      lance: [780, 2600, .43],
+      scythe: [860, 3100, .33],
+      emberstar: [410, 1250, .49],
+      halberd: [520, 1950, .40],
+      mercurypistol: [1500, 4200, .23],
+      plaguebell: [280, 1000, .51],
+      stormorb: [160, 760, .55],
+    };
+    const [center, snapFreq, duration] = profile[mode];
+    const level = this.sfxLevel;
+    if (this.noiseBuffer) {
+      const burst = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      burst.buffer = this.noiseBuffer;
+      filter.type = 'bandpass';
+      filter.Q.value = 0.72;
+      filter.frequency.setValueAtTime(center * 1.8, now);
+      filter.frequency.exponentialRampToValueAtTime(center * .35, now + duration);
+      gain.gain.setValueAtTime(.27 * level, now);
+      gain.gain.exponentialRampToValueAtTime(.001, now + duration);
+      burst.connect(filter).connect(gain).connect(master);
+      burst.onended = () => { burst.disconnect(); filter.disconnect(); gain.disconnect(); };
+      burst.start(now);
+      burst.stop(now + duration + .01);
+    }
+    const sub = ctx.createOscillator(), tick = ctx.createOscillator();
+    const low = ctx.createGain(), bright = ctx.createGain();
+    sub.type = 'sine'; tick.type = 'triangle';
+    sub.frequency.setValueAtTime(116 + center * .025, now);
+    sub.frequency.exponentialRampToValueAtTime(32, now + duration);
+    tick.frequency.setValueAtTime(snapFreq, now);
+    tick.frequency.exponentialRampToValueAtTime(center, now + .11);
+    low.gain.setValueAtTime(.23 * level, now);
+    low.gain.exponentialRampToValueAtTime(.001, now + duration);
+    bright.gain.setValueAtTime(.08 * level, now);
+    bright.gain.exponentialRampToValueAtTime(.001, now + .13);
+    sub.connect(low).connect(master); tick.connect(bright).connect(master);
+    sub.onended = () => { sub.disconnect(); low.disconnect(); };
+    tick.onended = () => { tick.disconnect(); bright.disconnect(); };
+    sub.start(now); tick.start(now); sub.stop(now + duration + .01); tick.stop(now + .14);
+  }
+
   playReload(done = false): void {
     const ctx = this.ctx;
     const master = this.masterGain;

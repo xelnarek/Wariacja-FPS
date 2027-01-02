@@ -217,6 +217,9 @@ interface CopyDict {
     bossOracle: string;
     wave: string;
     death: string;
+    death2: string;
+    death3: string;
+    wave2: string;
     resumed: string;
     shop: string;
     cursed: string;
@@ -870,6 +873,9 @@ export const COPY: Record<Lang, CopyDict> = {
       bossOracle: 'W każdym oku tonie ktoś, kogo znasz. Rozbij je.',
       wave: 'Słyszysz? Nadchodzą.',
       death: 'Zabrakło ci tchu. Dzwon dokończy za ciebie.',
+      death2: 'Zgasło światło. Lecz twój ślad pozostaje.',
+      death3: 'Odpocznij. Otchłań jeszcze nie zamknęła bramy.',
+      wave2: 'Mgła drży. Coś wychodzi z ciemności.',
       resumed: 'Poznaję te kroki. Wracasz po niego.',
       shop: 'Uważaj, co obiecasz ślepemu zakrystianowi.',
       cursed: 'Pamiętaj o długu. On pamięta.',
@@ -879,7 +885,7 @@ export const COPY: Record<Lang, CopyDict> = {
       synergy: 'Dwie relikwie. Jeden głos.',
       portal: 'Za tą bramą słychać kroki. Dzwonnik szedł tędy boso.',
       secret: 'Pod kamieniem ktoś wydrapał twoje imię.',
-      perfectDodge: 'Ułamek sekundy między szponami — broń sama przeładowała komorę!',
+      perfectDodge: 'Ułamek sekundy między szponami. Broń sama przeładowała komorę!',
     },
     trainingBtn: 'OBÓZ / DZIEDZINIEC',
     trainingBanner: 'OBÓZ TRENINGOWY',
@@ -1544,6 +1550,9 @@ export const COPY: Record<Lang, CopyDict> = {
       bossOracle: 'The Avatar of the Sunken Eye rises. Shoot out its ring of eyes.',
       wave: 'Another litany of shadows pours from the portal.',
       death: 'Ash returns to basalt. The abyss keeps your scream for later.',
+      death2: 'The light went out. But your trail remains.',
+      death3: 'Rest. The abyss has not yet closed its gate.',
+      wave2: 'The mist trembles. Something emerges from the dark.',
       resumed: 'The ember still trembles. Your trial was not forgotten.',
       shop: 'The Blind Sacristan weighs your obols. Choose with care.',
       cursed: 'You paid in blood and sleep. The shadows will remember.',
