@@ -112,7 +112,7 @@ export function MobileControls({
       </div>
 
       {/* Contextual left-side prompts (above joystick so right aim space stays 100% clear) */}
-      {(hud.portalActive || hud.nearWeaponDrop) && (
+      {(hud.nearPortal || hud.nearWeaponDrop) && (
         <div
           className="pointer-events-auto fixed flex flex-col gap-2"
           style={{
@@ -120,7 +120,7 @@ export function MobileControls({
             bottom: 'max(12.2rem, calc(env(safe-area-inset-bottom) + 11.4rem))',
           }}
         >
-          {hud.portalActive && (
+          {hud.nearPortal && (
             <button
               type="button"
               onPointerDown={(e) => {

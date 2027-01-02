@@ -1,3 +1,4 @@
+import {objectiveLabel,objectiveUnit,directionLabel} from '../game/stageObjectives';
 import { relicEvolution, secondaryRecipe } from '../game/combat';
 import { TALENTS,masteryDetail } from '../game/heroTalents';
 import { DROP_KILLS } from '../game/loadout';
@@ -73,6 +74,7 @@ function renderBlip(blip: RadarBlip, idx: number) {
       />
     );
   }
+  if(blip.type==='seal')return <g key={idx}><circle cx={cx} cy={cy} r={5} fill="none" stroke="#dac69d" strokeWidth="1.3"/><circle cx={cx} cy={cy} r={2.2} fill="#dac69d"/></g>;
   if (blip.type === 'portal') {
     return (
       <g key={idx}>
@@ -319,7 +321,16 @@ export function HudOverlay({
           {!hud.trainingMode && hud.locationId !== 'hub' && (
             <div className="gothic-hud-bar order-last px-2 py-1 text-xs tabular-nums text-[#f3c578]">
               {lang === 'pl' ? 'Zrzut' : 'Drop'} · {dropProgress}
-              {!hud.portalActive && hud.locationId !== 'city' && <div className="mt-1 text-[#a2ddd0]">{lang === 'pl' ? 'Do bramy' : 'Gate in'} · {hud.gateRemaining}</div>}
+              {!hud.portalActive&&hud.stageObjective&&<div className="mt-1 flex flex-col gap-0.5 text-[#e2d4b8]">
+                <b>{objectiveLabel(hud.stageObjective.kind,lang)}</b>
+                <span>{Math.floor(hud.stageObjective.value)}/{hud.stageObjective.target} {objectiveUnit(hud.stageObjective.primary,lang)}
+                  {hud.stageObjective.killTarget>0&&` · ${hud.stageObjective.kills}/${hud.stageObjective.killTarget} ${lang==='pl'?'pok.':'kills'}`}</span>
+                {hud.stageObjective.kind==='secret'&&<span>{lang==='pl'?'lub znajdź ukrytą kapliczkę':'or find the hidden shrine'}</span>}
+                {hud.stageObjective.kind==='defend'&&<span className={hud.stageObjective.contested?'text-[#f8a18e]':'text-[#a8d7b6]'}>
+                  {hud.stageObjective.contested?(lang==='pl'?'PIECZĘĆ ZAJĘTA':'SEAL CONTESTED'):hud.stageObjective.inside?(lang==='pl'?'RYTUAŁ TRWA':'RITUAL CHARGING'):(lang==='pl'?'WRÓĆ DO PIECZĘCI':'RETURN TO SEAL')}
+                  {!hud.stageObjective.inside&&hud.sealGuide&&` · ${hud.sealGuide.distance}m ${directionLabel(hud.sealGuide.direction,lang)}`}</span>}
+              </div>}
+              {hud.portalGuide&&<div className="mt-1 text-[#a2ddd0]">{hud.portalActive?(lang==='pl'?'OTWARTA BRAMA':'GATE OPEN'):(lang==='pl'?'BRAMA ZAMKNIĘTA':'GATE SEALED')} · {hud.portalGuide.distance}m {directionLabel(hud.portalGuide.direction,lang)}</div>}
             </div>
           )}
           <div className="gothic-hud-bar px-3.5 py-2 sm:px-4">
@@ -714,7 +725,8 @@ export function HudOverlay({
           }}
         />
 
-        {hud.portalActive && (
+        {hud.portalActive && !hud.nearPortal && hud.portalGuide && hud.locationId==='hub'&&<div className="pointer-events-none absolute left-1/2 top-16 -translate-x-1/2 border border-[#8b9b81] bg-[#121712]/95 px-3 py-1 text-xs text-[#d3e2cf]">{lang==='pl'?'BRAMA':'GATE'} · {hud.portalGuide.distance}m {directionLabel(hud.portalGuide.direction,lang)}</div>}
+        {hud.nearPortal && (
           <button
             type="button"
             onClick={onEnterPortal}

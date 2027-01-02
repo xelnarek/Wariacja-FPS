@@ -354,8 +354,16 @@ export function buildArenaEnvironment(
     side: THREE.DoubleSide,
   });
   const portalCore = new THREE.Mesh(new THREE.CircleGeometry(1.85, 24), portalCoreMat);
-  portalGroup.add(portalRing, portalCore);
-  portalGroup.visible = false;
+  const portalSeal=new THREE.Group();
+  const sealMaterial=new THREE.MeshStandardMaterial({color:0x624839,roughness:.72,metalness:.65});
+  for(const angle of [-Math.PI/4,Math.PI/4]){
+    const bar=new THREE.Mesh(new THREE.BoxGeometry(3.55,.18,.18),sealMaterial);
+    bar.rotation.z=angle;bar.position.z=.19;portalSeal.add(bar);
+  }
+  const lock=new THREE.Mesh(new THREE.OctahedronGeometry(.33,1),sealMaterial);lock.position.z=.3;portalSeal.add(lock);
+  portalGroup.add(portalRing, portalCore,portalSeal);
+  portalGroup.userData.portalOpen=false;
+  portalGroup.visible = true;
   group.add(portalGroup);
 
   const secretShrine = new THREE.Group();
@@ -1520,8 +1528,10 @@ export function buildArenaEnvironment(
       secretShrine.visible = broken;
     },
     setPortalActive: (active: boolean) => {
-      portalGroup.visible = active;
-      (portalCore.material as THREE.MeshBasicMaterial).opacity = active ? 0.52 : 0.0;
+      portalGroup.visible = true;portalGroup.userData.portalOpen=active;
+      portalSeal.visible=!active;
+      const mat=portalCore.material as THREE.MeshBasicMaterial;
+      mat.opacity=active?.52:.075;mat.color.setHex(active?0x2e8f7b:0x8a481a);
     },
     floorUniforms,
     skyUniforms,

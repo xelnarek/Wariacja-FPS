@@ -1035,7 +1035,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export interface RadarBlip {
   x: number;
   y: number;
-  type: 'enemy' | 'boss' | 'relic' | 'gem' | 'priest' | 'portal' | 'secret' | 'weaponDrop';
+  type: 'enemy' | 'boss' | 'relic' | 'gem' | 'priest' | 'portal' | 'secret' | 'weaponDrop' | 'seal';
 }
 
 export interface WeaponDropHudInfo {
@@ -1133,6 +1133,11 @@ export interface HudSnapshot {
   circleNodes: CircleNode[];
   journey: BellJourney;
   gateRemaining: number;
+  runMode?:GameMode;
+  dailyTrial?:import('./stageObjectives').DailyChallenge;
+  stageObjective?:ReturnType<typeof import('./stageObjectives').objectiveProgress>&Partial<ReturnType<typeof import('./stageObjectives').defenseStatus>>;
+  portalGuide?:ReturnType<typeof import('./stageObjectives').portalDirection>;
+  sealGuide?:ReturnType<typeof import('./stageObjectives').portalDirection>;
   bellTrace: {lantern:boolean; seconds:number; hits:number; bearing:number; range:number} | null;
   portalActive: boolean;
   nearPortal: boolean;

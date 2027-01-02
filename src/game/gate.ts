@@ -10,6 +10,8 @@ export class PortalGate {
   private disposed = false;
   private mixer?: THREE.AnimationMixer;
   private lod = new THREE.LOD();
+  private lights=new Map<THREE.MeshStandardMaterial,number>();
+  private active=false;
 
   constructor(parent: THREE.Group, tex: ProceduralTextures, low: boolean) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -23,6 +25,7 @@ export class PortalGate {
         const m = obj.material as THREE.MeshStandardMaterial;
         if (m.name === 'Slate') { m.map = tex.stoneMap; m.normalMap = tex.stoneNormal; }
         if (m.name === 'Patina') { m.map = tex.bronzeMap; m.normalMap = tex.bronzeNormal; }
+        if(!this.lights.has(m))this.lights.set(m,m.emissiveIntensity);m.emissiveIntensity=this.active?(this.lights.get(m)??0):0;
       });
       if (!distance) {
         this.mixer = new THREE.AnimationMixer(scene);
@@ -37,11 +40,14 @@ export class PortalGate {
       .catch(error => console.warn('Portal mesh unavailable', error));
   }
 
-  update(dt: number) { this.mixer?.update(dt); }
+  update(dt: number,active:boolean) {
+    if(this.active!==active){this.active=active;for(const [m,intensity] of this.lights)m.emissiveIntensity=active?intensity:0;}
+    if(active)this.mixer?.update(dt);
+  }
   dispose() {
     this.disposed = true;
     this.mixer?.stopAllAction();
     this.lod.removeFromParent();
-    releaseTree(this.lod);
+    releaseTree(this.lod);this.lights.clear();
   }
 }
