@@ -339,6 +339,7 @@ export function sculptEnemyDetails(kind:EnemyKind,group:THREE.Group,parts:EnemyM
         b.tube('bronze',[[x*2.80,y*2.80,.11],[x*2.92,y*2.92,.17],[x*3.1,y*3.1,.025]],.057,.008,12,9);
       }
     },22);
+  }
 
   // Supplemental micro-anatomy for every procedural enemy. The details are
   // merged into the same material batches as the primary sculpt, not spawned
