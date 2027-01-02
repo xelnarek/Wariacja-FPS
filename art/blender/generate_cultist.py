@@ -13,11 +13,11 @@ for folder in (MODEL_DIR, SOURCE_DIR, PREVIEW_DIR):
 
 # Fully deterministic Blender source. The root is Y-up in model space; the
 # 90-degree root conversion matches the other authored enemy assets.
-bpy.ops.object.select_all(action="SELECT)
+bpy.ops.object.select_all(action="SELECT")
 bpy.ops.object.delete(use_global=False)
 scene = bpy.context.scene
 scene.unit_settings.system = "METRIC"
-scene.render.engine = "BLENDER_EEVEE_NEXT"
+scene.render.engine = "BLENDER_EEVEE_NEXT" if bpy.app.version >= (4, 2, 0) else "BLENDER_EEVEE"
 scene.render.resolution_x = 960
 scene.render.resolution_y = 960
 scene.render.resolution_percentage = 100
@@ -236,7 +236,7 @@ def create_robe():
 create_robe()
 
 # Hunched anatomy visible through the torn robe.
-sphere("TORSO_Lean_Abdominal_Core", (0,1.12,-.005), (.34,.52,.31), flesh, 64,44,.0 if False else root,.018)
+sphere("TORSO_Lean_Abdominal_Core", (0,1.12,-.005), (.34,.52,.31), flesh, 64,44,root,.018)
 sphere("TORSO_Exposed_Rib_Mass", (0,1.43,.035), (.49,.43,.37), flesh, 64,44,root,.022)
 sphere("TORSO_Left_Pectoral", (-.24,1.51,.25), (.31,.28,.22), flesh, 48,32,root,.018)
 sphere("TORSO_Right_Pectoral", (.26,1.48,.24), (.33,.29,.23), flesh, 48,32,root,.018)
@@ -433,11 +433,14 @@ weak_anchor.name="CULTIST_WEAKPOINT_ANCHOR"
 for obj in [body_mesh, *arm_meshes, weak]:
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True); bpy.context.view_layer.objects.active=obj
-    if not obj.data.uv_layers:
-        bpy.ops.object.mode_set(mode="EDIT")
-        bpy.ops.mesh.select_all(action="SELECT")
-        bpy.ops.uv.smart_project(island_margin=.012)
-        bpy.ops.object.mode_set(mode="OBJECT")
+    # Rebuild UVs for the joined multi-material mesh so converted curves and
+    # primitive meshes all receive valid texture coordinates.
+    while obj.data.uv_layers:
+        obj.data.uv_layers.remove(obj.data.uv_layers[0])
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(island_margin=.012)
+    bpy.ops.object.mode_set(mode="OBJECT")
     for poly in obj.data.polygons:
         poly.use_smooth=True
     obj.data.update()
@@ -496,5 +499,9 @@ with open(MODEL_DIR/"cultist_ossuary_adept.manifest.json","w",encoding="utf-8") 
     json.dump(manifest,handle,indent=2,ensure_ascii=False)
 
 if os.getenv("WARIACJA_RUNTIME_ONLY","0") != "1":
+    scene.render.image_settings.file_format = "JPEG"
+    scene.render.image_settings.quality = 90
+    scene.render.filepath = str(PREVIEW_DIR / "cultist_ossuary_adept_preview.jpg")
+    bpy.ops.render.render(write_still=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE_DIR/"cultist_ossuary_adept.blend"))
 print("CULTIST_ASSET_DONE "+json.dumps(manifest,ensure_ascii=False))
