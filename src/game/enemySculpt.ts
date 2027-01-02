@@ -441,10 +441,6 @@ export function sculptEnemyDetails(kind:EnemyKind,group:THREE.Group,parts:EnemyM
         const a=i*Math.PI/4,x=Math.cos(a),y=Math.sin(a);
         b.tube('bone',[[x*3.18,y*3.18,.04],[x*3.34,y*3.34,.12],[x*3.48,y*3.48,-.08]],.043,.003,13,9);
       }
-      for(let i=0;i<8;i++){
-        const a=i*Math.PI/4;
-        b.ell('bronze',[Math.cos(a)*3.12,Math.sin(a)*3.12,.08],[.085,.12,.045],[0,0,a],.07,16,10);
-      }
     },22);
   }
 
