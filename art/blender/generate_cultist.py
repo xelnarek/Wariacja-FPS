@@ -452,6 +452,20 @@ arm_meshes=[]
 for i,pivot in enumerate(attack_pivots):
     children=[o for o in list(collection.objects) if o.type=="MESH" and o.parent==pivot]
     arm_meshes.append(join_group(children,"CULTIST_ATTACK_ARM_%d_GEOMETRY"%i))
+
+# Blender's Join keeps the active object's transform. Bake its scale into
+# the joined arm vertices before the arms become children of runtime pivots;
+# otherwise glTF can export unit-sized geometry and leave giant claw masses.
+for index, arm_mesh in enumerate(arm_meshes):
+    bpy.ops.object.select_all(action="DESELECT")
+    arm_mesh.select_set(True)
+    bpy.context.view_layer.objects.active=arm_mesh
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    dimensions=tuple(float(v) for v in arm_mesh.dimensions)
+    print("CULTIST_ARM_BAKED_DIMENSIONS",index,dimensions)
+    if max(dimensions)>1.65:
+        raise RuntimeError("Cultist attack arm %d exceeds 1.65m bounding dimension: %r"%(index,dimensions))
+
 # Assign semantic anchor names after geometry batching.
 body_anchor.name="CULTIST_BODY_ANCHOR"
 weak_anchor.name="CULTIST_WEAKPOINT_ANCHOR"
