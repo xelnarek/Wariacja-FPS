@@ -1104,6 +1104,7 @@ export interface HudSnapshot {
   pickupFlash: number;
   enemyCount: number;
   centipedeWarning?: boolean;
+  attackWarning?: {kind:EnemyKind;response:import('./arenaEncounters').ThreatResponse;direction:ReturnType<typeof import('./stageObjectives').portalDirection>['direction'];distance:number}|null;
   activeBoss: {
     kind: EnemyKind;
     hp: number;

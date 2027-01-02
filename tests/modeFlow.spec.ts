@@ -74,7 +74,12 @@ test('mode objectives, physical gates, stage transitions and checkpoints',async(
    if(obj.kind==='precision')for(let i=0;i<obj.target;i++)kill('cultist',true);
    if(obj.kind==='elite')for(let i=0;i<obj.target;i++)kill('flagellant');
    if(obj.kind==='endurance')for(let i=0;i<Math.ceil((obj.target+1)*60);i++)e.updateStageObjective(1/60);
-   const completed=e.portalActive;e.saveMidRun();e.resumeMidRun(loadMidRunSave());daily.push({kind:obj.kind,needsMore,completed,restore:e.goalDefinition().kind===obj.kind&&e.portalActive});
+   const completed=e.portalActive;
+   const reward=obj.kind==='precision'?e.altarTokens>0:obj.kind==='elite'?e.weaponDrops.length>0:true;
+   const lootBefore=e.weaponDrops.length,obolsBefore=e.obols,tokensBefore=e.altarTokens;
+   e.updateStageObjective(2);
+   const oneTime=lootBefore===e.weaponDrops.length&&obolsBefore===e.obols&&tokensBefore===e.altarTokens;
+   e.saveMidRun();e.resumeMidRun(loadMidRunSave());daily.push({kind:obj.kind,needsMore,completed,reward,oneTime,restore:e.goalDefinition().kind===obj.kind&&e.portalActive});
   }
   start('survival','city');e.spawnEnemy('oracleboss',v(0,4.9,0),true);
   e.damageEnemy(0,9999,false,false);
@@ -88,18 +93,41 @@ test('mode objectives, physical gates, stage transitions and checkpoints',async(
    const safe=Math.hypot(p.x,p.z)<e.arenaRadius-4&&!e.arena.colliders.some(c=>resolveCircleVsArenaCollider(p.x,p.z,0,2.4,.85,c));
    gates.push({loc,safe,visible:e.arena.portalGroup.visible});
   }
+  const openings=[];
+  for(const loc of ['cathedral','corridors','port','crypt']){
+   e.settings={...e.settings,arenaStyle:loc};e.startRun({...config,mode:'survival'});
+   openings.push(e.enemies.map(x=>x.kind).join(','));
+  }
+  const differentOpenings=new Set(openings).size===4;
+  start('survival');e.spawnEnemy('ripper',v(0,0,1),true);
+  const charger=e.enemies[0];charger.phaseCycle=2.4;e.updateEnemies(.02);e.emitHud();
+  const actualHint=hud.attackWarning?.kind==='ripper'&&hud.attackWarning?.response==='side';
   // Real siege HUD + visible ritual seal, no rendered mock-ups.
   start('siege');e.playerPos.set(e.sealCenter.x+4,0,e.sealCenter.z+9);
   e.updateStageObjective(0);e.camera.position.copy(e.eyePosition());e.camera.lookAt(v(e.sealCenter.x,0,e.sealCenter.z));
-  e.renderFrame();e.renderer.getContext?.()?.finish?.();e.emitHud();const ui=mountHud();ui.render(hud);window.modeQA={e,ui};
-  return {legacyKeepsKills,blockedBefore,huntOpen,distantBlocked,nearAccepted,transitioned,routeSaved,notFromOrdinaryKills,guardianSpawned,guardianOpen,outside,contested,holdSaved,killsAlone,sealOpen,rewardOnce,daily,final,finalNotRemote,finalAccept,gates,backend:e.backendLabel};
+  e.renderFrame();e.renderer.getContext?.()?.finish?.();e.emitHud();const ui=mountHud();ui.render(hud);window.modeQA={e,ui,THREE,config};
+  return {differentOpenings,actualHint,legacyKeepsKills,blockedBefore,huntOpen,distantBlocked,nearAccepted,transitioned,routeSaved,notFromOrdinaryKills,guardianSpawned,guardianOpen,outside,contested,holdSaved,killsAlone,sealOpen,rewardOnce,daily,final,finalNotRemote,finalAccept,gates,backend:e.backendLabel};
  });
  console.log('MODE FLOW',JSON.stringify(result));
  for(const [key,value] of Object.entries(result))if(typeof value==='boolean')expect(value,key).toBe(true);
- expect(result.daily.every(x=>x.needsMore&&x.completed&&x.restore)).toBe(true);
+ expect(result.daily.every(x=>x.needsMore&&x.completed&&x.reward&&x.oneTime&&x.restore)).toBe(true);
  expect(result.gates.every(x=>x.safe&&x.visible)).toBe(true);
  expect(errors).toEqual([]);
  await expect(page.getByText('Utrzymaj Pieczęć',{exact:true})).toBeVisible();
  await page.screenshot({path:'qa-siege-objective.png'});
+ await page.evaluate(async()=>{
+  const {e,ui,THREE,config}=window.modeQA;e.settings={...e.settings,arenaStyle:'cathedral'};e.startRun({...config,mode:'survival'});
+  e.clearEntities();e.playerPos.set(0,0,7);e.yaw=0;e.pitch=0;
+  e.spawnEnemy('ripper',new THREE.Vector3(0,0,1),true);
+  const foe=e.enemies[0];for(let i=0;i<500&&!foe.bundle.group.getObjectByName('AuthoredRipperGLB');i++)await new Promise(r=>setTimeout(r,20));
+  if(!foe.bundle.group.getObjectByName('AuthoredRipperGLB'))throw Error('authored model not loaded');
+  foe.phaseCycle=2.4;e.updateEnemies(.02);
+  e.camera.position.copy(e.eyePosition());e.camera.lookAt(foe.pos.clone().setY(1.2));
+  e.renderFrame();e.renderer.getContext?.()?.finish?.();
+  e.locationIntroBanner=null;e.banner=null;e.narratorCaption=null;
+  let snapshot;const old=e.callbacks.onHudUpdate;e.callbacks.onHudUpdate=h=>{snapshot=h;old(h)};e.emitHud();e.callbacks.onHudUpdate=old;ui.render(snapshot);
+ });
+ await expect(page.getByText('UNIK W BOK',{exact:true})).toBeVisible();
+ await page.screenshot({path:'qa-threat-warning.png'});
  await page.evaluate(()=>{window.modeQA.ui.unmount();window.modeQA.e.dispose()});
 });

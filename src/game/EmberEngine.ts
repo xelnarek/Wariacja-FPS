@@ -1,3 +1,4 @@
+import {openingPack,partnerFor,completionReward,threatResponse} from './arenaEncounters';
 import {stageObjective,objectiveProgress,dailyChallenge,defenseStatus,canReachPortal,portalDirection,frontalShield,roleApproach,isEliteObjective,SEAL_RADIUS} from './stageObjectives';
 import {makeHostileCore,hostileCoreFor,type HostileCore} from './hostileCore';
 import {SPECIAL_KILLS,recoverLegacySpecialKills,effectiveRunDamage,rangedLead,weakPointHitRadius,crowdControlScale,HOSTILE_SHOT} from './challengeBalance';
@@ -2496,6 +2497,15 @@ export class EmberEngine {
     this.stageKills=this.stageGuardians=this.stageSeconds=this.stageHold=this.stagePrecision=this.stageElite=0;
   }
 
+  private spawnBiomeOpening(first:boolean){
+    const pack=openingPack(this.settings.arenaStyle,this.runConfig.mode,first);
+    for(let i=0;i<pack.length;i++){
+      let target=first&&i===0?this.playerPos.clone().add(new THREE.Vector3(0,0,-15)):undefined;
+      if(target&&this.arena.colliders.some(c=>resolveCircleVsArenaCollider(target!.x,target!.z,0,ENEMY_INFO[pack[i]].height,ENEMY_INFO[pack[i]].radius,c)))target=undefined;
+      this.spawnEnemy(pack[i],target,!!target);
+    }
+  }
+
   private goalDefinition(){
     const node=this.circleNodes.find(n=>n.id===this.journey.path.at(-1));
     return stageObjective(this.runConfig.mode,this.settings.arenaStyle,node?.stage??1,node?.nodeType,dailyChallenge(this.currentSeed));
@@ -2573,9 +2583,25 @@ export class EmberEngine {
         this.portalActive=true;this.arena.setPortalActive(true);
         if(this.defenseRing)this.defenseRing.visible=false;
         this.checkpointAt=this.elapsed;
-        if(goal.kind==='defend'){this.ward=Math.min(5,this.ward+1);this.obols+=12;this.obolsEarned+=12;}
+        const node=this.circleNodes.find(n=>n.id===this.journey.path.at(-1));
+        const reward=completionReward(goal.kind,node?.stage??1,this.secretFound);
+        const before={hp:this.hp,sanity:this.sanity,ward:this.ward,tokens:this.altarTokens};
+        this.obols+=reward.obols;this.obolsEarned+=reward.obols;
+        this.hp=Math.min(this.maxHp,this.hp+reward.hp);this.sanity=Math.min(100,this.sanity+reward.sanity);
+        this.ward=Math.min(5,this.ward+reward.ward);this.altarTokens=Math.min(5,this.altarTokens+reward.tokens);
+        if(this.deathsDoor&&this.hp>=Math.max(12,Math.round(this.maxHp*.15)))this.exitDeathsDoor();
+        if(reward.weapon){
+          const pos=this.arena.portalGroup.position.clone().multiplyScalar(.86);pos.y=0;this.spawnWeaponDrop(pos,true);
+        }
+        const pl=this.settings.lang==='pl',earned:string[]=[];
+        if(reward.obols)earned.push(`+${reward.obols} ${pl?'oboli':'obols'}`);
+        if(this.hp>before.hp)earned.push(`+${Math.round(this.hp-before.hp)} HP`);
+        if(this.sanity>before.sanity)earned.push(`+${Math.round(this.sanity-before.sanity)} ${pl?'poczyt.':'sanity'}`);
+        if(this.ward>before.ward)earned.push(pl?'+1 osłona':'+1 ward');
+        if(this.altarTokens>before.tokens)earned.push(pl?'+1 żeton':'+1 token');
+        if(reward.weapon)earned.push(pl?'Broń przy bramie':'Weapon at gate');
         this.audio.playBell(.32,164.8);
-        this.showBanner(COPY[this.settings.lang].portalReady,this.settings.lang==='pl'?'Podejdź do bramy':'Approach the gate','cyan',3.0);
+        this.showBanner(COPY[this.settings.lang].portalReady,earned.length?earned.join(' · '):(pl?'Podejdź do bramy':'Approach the gate'),'cyan',3.0);
         this.sayNarrator('portal',2,'cyan');
       }
     }
@@ -2688,6 +2714,7 @@ export class EmberEngine {
       }
     }
     this.placeStageMarkers();
+    this.spawnBiomeOpening(false);
     if (node.nodeType === 'hub') {
       this.hp = Math.min(this.maxHp, this.hp + 35);
       this.sanity = Math.min(100, this.sanity + 35);
@@ -2713,10 +2740,6 @@ export class EmberEngine {
     } else if (node.nodeType === 'boss' || loc === 'city') {
       this.spawnEnemy('oracleboss');
       if (!this.pendingIntro) this.sayNarrator('bossOracle', 0, 'cyan');
-    } else {
-      this.spawnEnemy(pickLocationEnemy(loc, this.elapsed, 0.2));
-      this.spawnEnemy(pickLocationEnemy(loc, this.elapsed, 0.55));
-      this.spawnEnemy(pickLocationEnemy(loc, this.elapsed, 0.85));
     }
 
     this.audio.playBell(0.3, 130.8);
@@ -3479,14 +3502,7 @@ export class EmberEngine {
     } else if (this.settings.arenaStyle === 'city') {
       this.spawnEnemy('oracleboss');
     } else {
-      // Give the first shot a readable target in front of the player.
-      this.spawnEnemy('cultist', new THREE.Vector3(0, 0, startZ - 15), true);
-      this.spawnEnemy('cultist');
-      this.spawnEnemy('squid');
-      if (config.mode === 'siege') {
-        this.spawnEnemy('hound');
-        this.spawnEnemy('rlyeh');
-      }
+      this.spawnBiomeOpening(true);
     }
 
     this.placeStageMarkers();
@@ -6133,8 +6149,9 @@ export class EmberEngine {
         kind=biome==='port'?'rlyeh':biome==='crypt'?'paladin':biome==='corridors'?'ripper':'flagellant';
       }
       this.spawnEnemy(kind);
-      if (plan.reinforcements && this.enemies.length < maxEnemies && ((kind === 'cultist' && this.wave >= 2) || isSiege)) {
-        this.spawnEnemy(chooseThreat(candidates, this.enemies, plan.shooters, this.rng.next()));
+      const partner=partnerFor(this.settings.arenaStyle,kind);
+      if(plan.reinforcements&&this.enemies.length<maxEnemies&&(isSiege||this.wave>=2&&(partner!==undefined||kind==='cultist'))){
+        this.spawnEnemy(chooseThreat(partner?[partner]:candidates,this.enemies,plan.shooters,this.rng.next()));
       }
     }
   }
@@ -8086,7 +8103,10 @@ export class EmberEngine {
         this.spawnCritShockwave(pos, 7.2, 0.58);
         this.bellPulse = 1;
         this.checkpointAt = this.elapsed;
-        if (!this.trainingMode && this.dropKills > 0) this.eliteDrop = true;
+        if (!this.trainingMode && this.dropKills > 0){
+          if(this.runConfig.mode==='bossrush'){this.spawnWeaponDrop(pos,true);this.eliteDrop=false;}
+          else this.eliteDrop=true;
+        }
         this.showBanner(
           COPY[this.settings.lang].bossSlain,
           COPY[this.settings.lang].bossNames[e.kind as 'veilboss' | 'oracleboss'],
@@ -8969,6 +8989,22 @@ export class EmberEngine {
     return marks;
   }
 
+  private attackWarning(): NonNullable<HudSnapshot['attackWarning']>|null {
+    if(this.phase!=='playing'||this.trainingMode)return null;
+    let chosen:NonNullable<HudSnapshot['attackWarning']>|null=null,best=Infinity;
+    for(const enemy of this.enemies){
+      const response=threatResponse(enemy.kind,enemy.chargeState,enemy.actionTimer,enemy.shielded);
+      if(!response||enemy.staggerTimer>0)continue;
+      const dx=this.playerPos.x-enemy.pos.x,dz=this.playerPos.z-enemy.pos.z,d=Math.hypot(dx,dz);
+      if(d>(response==='cover'?24:response==='side'?17:8)||this.blockedByCover(enemy.pos,this.playerPos,1))continue;
+      if(response==='side'&&enemy.chargeDir.x*dx+enemy.chargeDir.z*dz<d*.15)continue;
+      // Urgent close attacks beat distant windups, stable ID ties.
+      const priority=d+(response==='cover'?5:0)+enemy.id*.00001;
+      if(priority<best){best=priority;chosen={kind:enemy.kind,response,direction:portalDirection(this.yaw,this.playerPos,enemy.pos).direction,distance:Math.round(d)};}
+    }
+    return chosen;
+  }
+
   private healthMarks(): HudSnapshot['healthMarks'] {
     if (this.phase !== 'playing' || !this.settings.showEnemyHealth) return [];
     this.camera.updateMatrixWorld();
@@ -9188,6 +9224,7 @@ export class EmberEngine {
       headshotFlash: this.headshotFlash,
       pickupFlash: this.pickupFlash,
       enemyCount: this.enemies.length,
+      attackWarning:this.attackWarning(),
       centipedeWarning: this.enemies.some(e => e.kind === 'centipede' && e.chargeState === 1 && e.pos.distanceToSquared(this.playerPos) < 400),
       activeBoss: boss,
       weather: {

@@ -1,3 +1,4 @@
+import {threatText} from '../game/arenaEncounters';
 import {objectiveLabel,objectiveUnit,directionLabel} from '../game/stageObjectives';
 import { relicEvolution, secondaryRecipe } from '../game/combat';
 import { TALENTS,masteryDetail } from '../game/heroTalents';
@@ -229,6 +230,9 @@ export function HudOverlay({
         />
       )}
 
+        {hud.attackWarning&&<div className="pointer-events-none fixed left-1/2 w-max max-w-[86vw] -translate-x-1/2 border border-[#d28356]/90 bg-[#1b1310]/95 px-3 py-1 text-center text-xs font-bold tracking-wider text-[#f3d9b8]" style={{bottom:'max(5rem,15dvh)'}}>
+          <span>{t.enemies[hud.attackWarning.kind].name} · {directionLabel(hud.attackWarning.direction,lang)} · {hud.attackWarning.distance} m</span><br/><span className="text-[#ffc28c]">{threatText(hud.attackWarning.response,lang)}</span>
+        </div>}
       {hud.lootMarks?.map((mark,i)=><div key={i} aria-hidden className="pointer-events-none absolute -translate-x-1/2 -translate-y-full flex flex-col items-center"
         style={{left:`${mark.x}%`,top:`${mark.y}%`}}>
         <div className="flex items-center gap-1 border border-[#beb19b]/70 bg-[#151312]/90 px-2 py-1 text-[10px] font-semibold text-[#e1d7c3]">
@@ -654,7 +658,7 @@ export function HudOverlay({
 
       {/* Center Reticle + hitmarker + Portal / Secret prompts */}
       <div className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-        {hud.bellTrace && !hud.centipedeWarning && (
+        {hud.bellTrace && !hud.attackWarning && !(hud.attackWarning===undefined&&hud.centipedeWarning) && (
           <div className="pointer-events-none absolute bottom-12 left-1/2 flex w-max -translate-x-1/2 items-center gap-2 border-y border-current/40 bg-black/70 px-3 py-1 text-[11px] font-bold tracking-wider tabular-nums"
             style={{color:hud.journey.vow==='bind' ? '#ffd893' : '#9df2e3'}}>
             <span className="font-display text-sm">XIII</span>
@@ -664,7 +668,7 @@ export function HudOverlay({
             <span>{hud.bellTrace.seconds} s</span>
           </div>
         )}
-        {hud.centipedeWarning && <div className="pointer-events-none absolute bottom-12 left-1/2 w-max max-w-[80vw] -translate-x-1/2 border border-[#ff6935]/80 bg-[#160c0a]/95 px-3 py-1 text-center text-xs font-bold tracking-wider text-[#ffbc87]">{lang === 'pl' ? 'SZARŻA · UNIK W BOK' : 'CHARGE · DODGE SIDEWAYS'}</div>}
+        {hud.attackWarning===undefined && hud.centipedeWarning && <div className="pointer-events-none absolute bottom-12 left-1/2 w-max max-w-[80vw] -translate-x-1/2 border border-[#ff6935]/80 bg-[#160c0a]/95 px-3 py-1 text-center text-xs font-bold tracking-wider text-[#ffbc87]">{lang === 'pl' ? 'SZARŻA · UNIK W BOK' : 'CHARGE · DODGE SIDEWAYS'}</div>}
         {hud.threatDirs.map((ang, idx) => (
           <div
             key={idx}
