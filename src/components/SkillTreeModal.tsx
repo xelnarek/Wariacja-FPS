@@ -11,6 +11,24 @@ import {
 import { COPY } from '../game/i18n';
 import { skillNodeCost, totalSkillRanks, totalSkillSpent } from '../game/storage';
 
+function skillProgress(id: SkillNodeId, rank: number, lang: Lang) {
+  const pl = lang === 'pl';
+  const step = (value: (r:number) => string) => rank >= SKILL_NODES[id].maxRank
+    ? value(rank) : value(rank) + ' → ' + value(rank + 1);
+  const pct = (n: number) => step(r => (n*r) + '%');
+  switch (id) {
+    case 'emberEdge': return (pl?'LPM ':'LMB ') + pct(6) + (pl?' · Fala ':' · Wave ') + pct(8);
+    case 'cruelFocus': return (pl?'Obrażenia krytyczne ':'Crit damage ') + pct(12);
+    case 'executioner': return (pl?'Premia dobicia ':'Execute bonus ') + pct(25);
+    case 'ironVessel': return 'Max HP +' + step(r => String(15*r));
+    case 'bloodTithe': return step(r => !r ? '—' : (pl?'1 PŻ co ':'1 HP per ') + (7-r) + (pl?' zab.':' kills'));
+    case 'wardborn': return (pl?'Tarcze z drzewka ':'Tree wards ') + step(String) + (pl?' · Cnota ':' · Virtue ') + step(r => (20 + 5*r) + '%');
+    case 'windstep': return (pl?'Ruch ':'Speed ') + pct(5) + (pl?' · Odnowienie ':' · Dash CD ') + pct(-8);
+    case 'soulMagnet': return (pl?'Zasięg ':'Range ') + pct(18) + (pl?' · Wynik ':' · Score ') + pct(10);
+    case 'relicEcho': return (pl?'Czas ':'Duration ') + pct(20) + (pl?' · Odstęp ':' · Interval ') + pct(-15);
+  }
+}
+
 interface SkillTreeModalProps {
   open: boolean;
   save: SaveData;
@@ -186,7 +204,7 @@ export function SkillTreeModal({
                             </p>
 
                             <div className="mt-2.5 flex w-full items-center justify-between gap-2 text-xs font-semibold">
-                              <span style={{ color: accent }}>{copy.stat}</span>
+                              <span className="text-[#96ddcb] tabular-nums">{skillProgress(nodeId,currentRank,lang)}</span>
                               {isMax ? (
                                 <span className="text-[#ffd268]">MAX</span>
                               ) : !prereqMet ? (

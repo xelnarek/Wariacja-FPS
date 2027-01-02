@@ -12,7 +12,7 @@ import type {
   CampState,
   Lang,
 } from '../game/types';
-import { getCampRitualDef } from '../game/expeditionData';
+import { getCampRitualDef, REST_OPTIONS, campRisk, formatEffectSummary, type CampRest } from '../game/expeditionData';
 import campfireArt from '../assets/images/campfire_respite_crypt_1798809614775.jpg';
 
 interface CampfireModalProps {
@@ -24,7 +24,7 @@ interface CampfireModalProps {
   lang: Lang;
   reduceMotion: boolean;
   onUseRitual: (id: CampRitualId) => void;
-  onFinishCamp: () => void;
+  onFinishCamp: (rest: CampRest) => void;
   onSkip: () => void;
 }
 
@@ -96,9 +96,10 @@ export function CampfireModal({
     };
   }, [reduceMotion]);
 
-  const effectiveAmbush = state.nightWatchActive
-    ? 0
-    : Math.max(10, Math.min(85, state.ambushRisk + (sanity < 40 ? 15 : 0)));
+  const pl = lang === 'pl';
+  const effectiveAmbush = campRisk(state.nightWatchActive, state.ambushRisk, sanity);
+  const leave = ending ? (pl ? 'Dalej' : 'Continue') : state.usedRituals.length
+    ? (pl ? 'Zaśnij przy żarze' : 'Rest by the embers') : (pl ? 'Pomiń obóz' : 'Skip camp');
 
   return (
     <div
@@ -158,7 +159,7 @@ export function CampfireModal({
             className="gothic-btn inline-flex min-h-[42px] cursor-pointer items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold tracking-[0.12em] text-[#eed8b8] transition-colors hover:text-white whitespace-nowrap shrink-0"
           >
             <FastForward className="h-4 w-4" />
-            <span>{lang === 'pl' ? 'Pomiń obóz [ESC]' : 'Skip Camp [ESC]'}</span>
+            <span>{leave} [Esc]</span>
           </button>
         </div>
 
@@ -293,11 +294,16 @@ export function CampfireModal({
                           {def.name[lang]}
                         </span>
                         <span className="shrink-0 font-mono-num text-xs">
-                          {used ? (lang === 'pl' ? 'Użyto' : 'Used') : `${def.cost} pkt`}
+                          {used ? (lang === 'pl' ? 'Użyto' : 'Used') : `${def.cost} ${pl ? 'pkt' : 'pt'}`}
                         </span>
                       </div>
                       <p className="mt-2 text-xs sm:text-sm leading-relaxed text-[#dbd0be]">
                         {def.desc[lang]}
+                        <span className="block font-semibold text-[#f4bc8e]">
+                          {def.obolCost && '−' + def.obolCost + (pl ? ' oboli' : ' obols')}
+                          {def.hpCost && '−' + def.hpCost + ' HP'}
+                          {def.sanityCost && '−' + def.sanityCost + (pl ? ' poczytalności' : ' sanity')}
+                        </span>
                       </p>
                     </div>
                   </button>
@@ -305,22 +311,27 @@ export function CampfireModal({
               })}
             </div>
 
-            {/* Finish Camp CTA */}
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#d99446]/30 pt-3.5">
-              <div className="text-xs sm:text-sm text-[#cbb8a1]">
-                {lang === 'pl'
-                  ? 'Możesz wygasić ognisko w dowolnym momencie — bez warty grozi zasadzka.'
-                  : 'Break camp whenever you wish — sleeping unguarded risks an ambush.'}
+            <section className="border-t border-[#d99446]/40 pt-3">
+              <h3 className="font-display text-lg text-[#ffe0ac]">{pl ? 'Jak spędzisz noc?' : 'How will you spend the night?'}</h3>
+              <p className="mb-3 text-xs leading-relaxed text-[#dfd0bc]">
+                {pl ? 'Wybór kończy obóz. O świcie obie bronie będą załadowane, a PPM gotowy. Poniżej 40 poczytalności ryzyko rośnie o 15 p.p.'
+                  : 'Choose to end camp. Both guns reload and alt fire resets at dawn. Below 40 sanity, ambush risk rises by 15 points.'}
+              </p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {(Object.keys(REST_OPTIONS) as CampRest[]).map(id => {
+                  const rest = REST_OPTIONS[id];
+                  const risk = campRisk(state.nightWatchActive, state.ambushRisk + rest.risk, sanity);
+                  const missing = rest.cost - state.respitePoints;
+                  return <button key={id} type="button" disabled={missing > 0} onClick={() => onFinishCamp(id)}
+                    className="gothic-card flex cursor-pointer flex-col gap-1 px-3 py-3 text-left text-xs text-[#ecd7ba] enabled:hover:border-amber-300 disabled:cursor-default disabled:opacity-60">
+                    <strong className="text-sm text-[#ffd079]">{rest.name[lang]} · {rest.cost} {pl?'pkt':'pt'}</strong>
+                    <span>{formatEffectSummary(rest.effect, lang)}</span>
+                    <span className={risk > 35 ? 'text-[#ff9784]' : 'text-[#91e4c3]'}>{pl?'Zasadzka':'Ambush'} · {risk}%</span>
+                    {missing > 0 && <span>{pl?'Brakuje':'Short by'} {missing} {pl?'pkt':'pt'}</span>}
+                  </button>;
+                })}
               </div>
-              <button
-                type="button"
-                onClick={onFinishCamp}
-                className="gothic-btn-primary font-display inline-flex min-h-[44px] cursor-pointer items-center gap-2 px-6 py-2 text-xs sm:text-sm font-bold tracking-[0.15em] text-[#fff6e8] transition-colors whitespace-nowrap shrink-0"
-              >
-                <Flame className="h-4 w-4" />
-                <span>{lang === 'pl' ? 'Zakończ odpoczynek' : 'Break Camp'}</span>
-              </button>
-            </div>
+            </section>
           </>
         )}
 

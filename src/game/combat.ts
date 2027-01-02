@@ -1,4 +1,4 @@
-import { HERO_META, type AmuletId, type FocusMode, type HeroId, type MindState, type PerkKind, type SkillTreeLevels } from './types';
+import { FOCUS_META, type WeaponModChoice, HERO_META, type AmuletId, type FocusMode, type HeroId, type MindState, type PerkKind, type SkillTreeLevels } from './types';
 import type { WeaponDropSpec } from './worldRules';
 
 export function shotEffects(weapon: FocusMode | undefined, hero: HeroId, drop: WeaponDropSpec | null,
@@ -57,4 +57,25 @@ export function secondaryRecipe(mode:FocusMode,evolved:boolean,ammo:number,sanit
  const ammoCost=mode==='stormorb'?0:mode==='daggers'?Math.max(1,ammo):mode==='mercurypistol'?Math.max(1,Math.min(8,ammo)):mode==='emberstar'?6:mode==='scythe'?1:2;
  const sanityCost=mode==='stormorb'?(evolved?18:12):0;
  return {ammoCost,sanityCost,ready:ammo>=ammoCost&&sanity>=sanityCost,cooldownScale:evolved?EVOLVED_SECONDARY[mode].cooldownScale:1};
+}
+
+// Shared by the turntable and the simulation, before hero, pact and run bonuses.
+export function weaponStats(mode: FocusMode, mod: WeaponModChoice) {
+  const base = FOCUS_META[mode];
+  const a = mod === 'a';
+  return {
+    ...base,
+    count: base.count + (mode === 'lance' && !a ? 2 : (mode === 'scythe' || mode === 'emberstar') && a ? 1 : 0),
+    interval: base.interval * (mode === 'stormorb' && !a ? .86 : 1),
+    speed: base.speed * (mode === 'scythe' && a ? 1.15 : mode === 'stormorb' && !a ? 1.18 : 1),
+    reloadTime: base.reloadTime * (mode === 'mercurypistol' && !a ? .78 : 1),
+    pierce: mode === 'scythe' ? 5 : mode === 'halberd' ? 4 :
+      mode === 'lance' || (mode === 'mercurypistol' && a) || (mode === 'daggers' && !a) ? 2 : 1,
+    radius: mode === 'halberd' ? (a ? .775 : .62) : mode === 'plaguebell' ? .48 :
+      mode === 'stormorb' ? .36 : mode === 'scythe' ? .32 : mode === 'emberstar' ? .28 : .26,
+    splash: mode === 'plaguebell' ? (a ? 4.2 : 3.4) : mode === 'emberstar' && !a ? 2.2 : 0,
+    critBonus: mode === 'daggers' ? (a ? 1.58 : 1.4) : mode === 'scythe' ? 1.25 : 1,
+    knockback: mode === 'lance' ? (a ? 3.8 : 2.8) : mode === 'halberd' ? (a ? 3.2 : 4.8) :
+      mode === 'scythe' ? 2.2 : mode === 'daggers' ? 1.6 : mode === 'plaguebell' ? 1.8 : .6,
+  };
 }

@@ -1,3 +1,4 @@
+import { FilmOverlay } from './components/FilmOverlay';
 import { TALENTS, SPECIALIZATIONS } from './game/heroTalents';
 import { TitleScreen } from './components/TitleScreen';
 import { EVOLUTION, relicEvolution } from './game/combat';
@@ -516,6 +517,8 @@ export default function App() {
         </div>
       </div>
 
+      {hud?.film && <FilmOverlay film={hud.film} lang={save.settings.lang} touch={hud.effectiveTouch}
+        reduced={save.settings.reduceMotion} skip={() => engineRef.current?.skipFilm()}/>}
       {/* Active gameplay HUD */}
       {hud && phase === 'playing' && (
         <>
@@ -1434,9 +1437,9 @@ export default function App() {
             playClick();
             engineRef.current?.useCampRitual(id);
           }}
-          onFinishCamp={() => {
+          onFinishCamp={(rest) => {
             playClick();
-            engineRef.current?.finishCampfire();
+            engineRef.current?.finishCampfire(rest);
           }}
           onSkip={() => {
             playClick();

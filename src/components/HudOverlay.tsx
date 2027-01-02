@@ -227,6 +227,17 @@ export function HudOverlay({
         />
       )}
 
+      {hud.healthMarks.map(m => <div key={m.id} aria-hidden className="absolute -translate-x-1/2 -translate-y-full"
+        style={{left:m.x+'%',top:m.y+'%',width:m.focus?'clamp(48px,8dvh,88px)':'clamp(29px,5dvh,56px)',opacity:m.focus?1:.86}}>
+        {m.focus && <div className="text-center text-[10px] font-bold text-amber-50 tabular-nums [text-shadow:0_1px_3px_black,0_0_3px_black]">{Math.ceil(m.fraction*100)}%</div>}
+        <div className="border border-black bg-[#180e11] shadow-md" style={{height:m.focus?6:5}}>
+          <div className="h-full transition-[width] duration-100" style={{width:m.fraction*100+'%',background:m.shield?'#7fdced':m.fraction<.25?'#ffcd68':'#ff6451'}}/>
+        </div>
+        {m.shield && <Shield size={12} className="absolute -left-3.5 -bottom-1 text-cyan-200"/>}
+      </div>)}
+      {hud.counterFlash > 0 && <div className="fixed inset-x-0 top-[56%] text-center text-xs font-bold tracking-widest text-[#9df6ed] [text-shadow:0_2px_5px_black]" style={{opacity:Math.min(1,hud.counterFlash*4)}}>
+        {lang === 'pl' ? 'ODBICIE' : 'REFLECTED'}
+      </div>}
       {/* Floating damage numbers */}
       {showDamageNumbers &&
         hud.popups.map((p) => (
@@ -296,7 +307,7 @@ export function HudOverlay({
       )}
 
       {/* Top-left compact run counters */}
-      <div className="fixed left-3 top-3 flex max-w-[540px] [@media(max-height:540px)]:origin-top-left [@media(max-height:540px)]:scale-[0.78] flex-col gap-2 sm:left-4 sm:top-4">
+      <div className={(boss?'boss-engaged ':'')+"fixed left-3 top-3 flex max-w-[540px] [@media(max-height:540px)]:origin-top-left [@media(max-height:540px)]:scale-[0.78] flex-col gap-2 sm:left-4 sm:top-4"}>
         <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
           {!hud.trainingMode && hud.locationId !== 'hub' && (
             <div className="gothic-hud-bar order-last px-2 py-1 text-xs tabular-nums text-[#f3c578]">
@@ -559,7 +570,11 @@ export function HudOverlay({
             {boss.windingUp && <div className="mb-1 h-1 bg-[#3a1c17]">
               <div className="h-full bg-[#ffb45c]" style={{width: boss.windupProgress*100+'%'}} />
             </div>}
-            <div className="h-2.5 w-full bg-[#241920]">
+            <div className="relative h-3.5 w-full bg-[#241920]">
+              <span className="absolute inset-y-0 left-[35%] w-px bg-amber-100/80" />
+              <span className="absolute inset-0 text-center text-[10px] font-bold leading-[14px] text-white tabular-nums [text-shadow:0_1px_3px_black,0_0_3px_black]">
+                {Math.ceil(boss.hp)} / {Math.ceil(boss.maxHp)} HP
+              </span>
               <div
                 className="h-full transition-all duration-100"
                 style={{

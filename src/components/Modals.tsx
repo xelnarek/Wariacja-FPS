@@ -477,6 +477,7 @@ export function GameModal({
                     label: lang === 'pl' ? 'Aim-Assist (dotyk)' : 'Aim-Assist (touch)',
                     val: save.settings.aimAssist,
                   },
+                  { key: 'showEnemyHealth' as const, label: pl ? 'Paski zdrowia wrogów' : 'Enemy health bars', val: save.settings.showEnemyHealth },
                   { key: 'showRadar' as const, label: t.showRadar, val: save.settings.showRadar },
                   {
                     key: 'showDamageNumbers' as const,
@@ -495,7 +496,7 @@ export function GameModal({
                     val: !save.settings.narratorMuted,
                   },
                 ].filter(item=>optionsPage===(
-                  item.key==='narratorMuted'?'audio':item.key==='reduceMotion'||item.key==='showRadar'||item.key==='showDamageNumbers'?'graphics':'controls'
+                  item.key==='narratorMuted'?'audio':item.key==='reduceMotion'||item.key==='showRadar'||item.key==='showEnemyHealth'||item.key==='showDamageNumbers'?'graphics':'controls'
                 )).map((item) => (
                   <button
                     key={item.key}

@@ -2,7 +2,7 @@ import type { GamePhase } from './types';
 
 /** Gameplay and timed cinematics always get the display's full cadence. */
 export function backgroundInterval(phase:GamePhase,covered:boolean):number {
-  if(phase==='playing'||phase==='deathsdoor')return 0;
+  if(phase==='cinematic'||phase==='playing'||phase==='deathsdoor')return 0;
   if(covered)return 1000/8;
   return phase==='title'?1000/30:1000/15;
 }

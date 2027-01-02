@@ -41,12 +41,12 @@ export function giftPreview(perk: PerkKind, rank: number, lang: Lang): string {
   const next=rank+1;
   const pair=(a:number,b:number,unit='')=>`${Math.round(a)}${unit} → ${Math.round(b)}${unit}`;
   switch(perk) {
-    case 'strider': return `${pl?'Prędkość ruchu':'Move speed'} +${pair(12*rank,12*next,'%')}`;
+    case 'strider': return `${pl?'Prędkość ruchu':'Move speed'} +${pair(12*rank,12*next,'%')} · ${pl?'Odnowienie uniku':'Dash cooldown'} ${pair(-14*rank,-14*next,'%')}`;
     case 'resonance': return `${pl?'Zasięg magnesu':'Gem magnet range'} +${pair(35*rank,35*next,'%')}`;
     case 'focus': return `${pl?'Obrażenia':'Damage'} +${pair(14*rank,14*next,'%')}`;
-    case 'quickfire': return `${pl?'Skrócenie odstępu strzałów':'Shot interval reduction'} ${pair(100*(1-0.88**rank),100*(1-0.88**next),'%')}`;
+    case 'quickfire': return `${pl?'Skrócenie odstępu strzałów':'Shot interval reduction'} ${pair(100*Math.min(.28,1-0.88**rank),100*Math.min(.28,1-0.88**next),'%')}`;
     case 'capacitor': return pl?'PPM −0,6 s za zabójstwo pociskiem naprowadzanym':'−0.6 s alt fire cooldown per guided kill';
-    case 'ward': return pl?'Natychmiast +1 tarcza (maks. 4)':'Immediately +1 ward (max 4)';
+    case 'ward': return pl?'+1 tarcza teraz i po bossie (maks. 5)':'+1 ward now and per boss (max 5)';
     case 'bloodchain': return `${pl?'Obrażenia odskoku':'Arc damage'} ${pair(36*rank,36*next,'%')}`;
     case 'echo': return `${pl?'Dodatkowe pociski co 2. salwę':'Extra projectiles every 2nd volley'} ${pair(rank,next)}`;
     case 'harvest': return pl?'0 → 8 PŻ co 8 zabójstw':'0 → 8 HP every 8 kills';
@@ -54,6 +54,6 @@ export function giftPreview(perk: PerkKind, rank: number, lang: Lang): string {
     case 'vampirism': return `${pl?'PŻ za krytyk':'HP per crit'} ${pair(2*rank,2*next)}`;
     case 'novaforge': return `${pl?'Obrażenia fali':'Nova damage'} +${pair(40*rank,40*next,'%')}`;
     case 'tempest': return `${pl?'Szansa na pocisk':'Extra projectile chance'} ${pair(12*rank,12*next,'%')}`;
-    case 'bastion': return `${pl?'Premia maks. PŻ':'Max HP bonus'} +${pair(25*rank,25*next)}; ${pl?'leczy 25 PŻ':'heals 25 HP'}`;
+    case 'bastion': return `${pl?'Premia maks. PŻ':'Max HP bonus'} +${pair(25*rank,25*next)} · ${pl?'leczy 25 PŻ':'heals 25 HP'}`;
   }
 }

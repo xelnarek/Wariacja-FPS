@@ -18,6 +18,8 @@ import {
   type WeaponModChoice,
   type WeaponSkinId,
 } from '../game/types';
+import { weaponStats, EVOLUTION, relicEvolution, secondaryRecipe } from '../game/combat';
+import { AMULET_DEFS } from '../game/synergies';
 import { COPY } from '../game/i18n';
 import { buildWeaponPreviewRig } from '../game/models';
 import { buildGothicEnvScene } from '../game/engineRenderer';
@@ -298,6 +300,24 @@ export function ArmoryModal({
   const lang: Lang = save.settings.lang;
   const t = COPY[lang];
   const armory = save.armory;
+  const pl = lang === 'pl';
+  const selected = armory.mods[previewMode] ?? 'a';
+  const stats = weaponStats(previewMode, selected);
+  const recipe = secondaryRecipe(previewMode, false, stats.magSize, 100);
+  const cost = recipe.sanityCost ? recipe.sanityCost + (pl ? ' poczytalności' : ' sanity')
+    : previewMode === 'daggers' ? (pl ? 'cały bęben' : 'remaining rounds')
+    : (previewMode === 'mercurypistol' ? (pl ? 'do ' : 'up to ') : '') + recipe.ammoCost + (pl ? ' amunicji' : ' ammo');
+  const relic = EVOLUTION[previewMode];
+  const evolution = relicEvolution(previewMode, 2, [relic])!;
+  const number = (v: number) => v.toLocaleString(lang, {maximumFractionDigits: 2});
+  const fields = [
+    [pl ? 'Obrażenia salwy' : 'Volley damage', stats.count + ' × ' + number(stats.damage)],
+    [pl ? 'Salwy / s' : 'Volleys / s', number(1 / stats.interval)],
+    [pl ? 'Prędkość' : 'Velocity', number(stats.speed) + ' m/s'],
+    [pl ? 'Cele na pocisk' : 'Targets per shot', stats.pierce],
+    [pl ? 'Magazynek' : 'Magazine', stats.magSize],
+    [pl ? 'Przeładowanie' : 'Reload', number(stats.reloadTime) + ' s'],
+  ];
   const kills = totalBestiaryKills(save);
   const bosses = totalBossKills(save);
   const activeChromaColor = WEAPON_CHROMAS[armory.chroma]?.swatch ?? '#e3a858';
@@ -367,6 +387,7 @@ export function ArmoryModal({
                 return (
                   <button
                     key={m}
+                    aria-pressed={active}
                     type="button"
                     onClick={() => {
                       click();
@@ -384,6 +405,40 @@ export function ArmoryModal({
               })}
             </div>
           </div>
+
+          <section className="gothic-inset space-y-3 p-3 sm:p-4">
+            <h3 className="flex flex-wrap items-center gap-2 text-sm font-bold text-[#ffd48c]">
+              <Sparkles size={16}/>{t.focusNames[previewMode]} · {t.armorySections.tuning}
+              <small className="font-normal text-[#c8b7a3]">{pl ? 'Parametry bazowe z wybraną modyfikacją' : 'Base stats with selected mod'}</small>
+            </h3>
+            <dl aria-live="polite" className="grid grid-cols-3 gap-px bg-[#a47844]/30 sm:grid-cols-6">
+              {fields.map(([title, value]) => <div key={title} className="bg-[#150f0e] px-2 py-2">
+                <dt className="text-[11px] text-[#cdbca5]">{title}</dt>
+                <dd className="text-sm font-bold tabular-nums text-[#fff1d2] sm:text-base">{value}</dd>
+              </div>)}
+            </dl>
+            <div className="space-y-1 text-[13px] leading-relaxed text-[#e2d4c2]">
+              <p><b className="text-[#ffce89]">{pl?'LPM':'LMB'} · </b>{t.weaponModes[previewMode].mode1}</p>
+              <p><b className="text-[#ffce89]">{pl?'PPM':'RMB'} · </b>{t.weaponModes[previewMode].mode2} · {cost} · {number(stats.mode2Cooldown)} s</p>
+              <p><b className="text-[#ffce89]">AUTO ×12 · </b>{t.dualAltNames[previewMode]} · {pl?'po 12 zabójstwach':'after 12 kills'}</p>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(['a','b'] as const).map(choice => {
+                const info = t.weaponMods[previewMode][choice];
+                const active = selected === choice;
+                return <button key={choice} type="button" aria-pressed={active}
+                  onClick={() => {click(); onUpdateWeaponMod(previewMode,choice);}}
+                  className={`cursor-pointer border px-3 py-2 text-left ${active ? 'gothic-card-active text-[#ffdb97]' : 'gothic-inset text-[#efe1cd] hover:border-amber-400'}`}>
+                  <strong className="flex items-center justify-between text-sm">{choice.toUpperCase()} · {info.name}{active && <Check size={16}/>}</strong>
+                  <span className="block pt-1 text-xs leading-relaxed text-[#d6c7b4]">{info.desc}</span>
+                </button>;
+              })}
+            </div>
+            <div className="border-l-2 border-[#74ad99] pl-3 text-xs leading-relaxed text-[#d7d1c7]">
+              <strong className="block text-[#a3ddc9]">{t.tier} 2 + {AMULET_DEFS[relic].name[lang]} → {evolution.label[lang]}</strong>
+              {evolution.description[lang]}
+            </div>
+          </section>
 
           {/* 1. Gauntlet Skins */}
           <section>
@@ -535,66 +590,6 @@ export function ArmoryModal({
             </section>
           </div>
 
-          {/* 3. Per-Weapon Tuning Loadout */}
-          <section>
-            <div className="mb-2.5 flex items-center gap-1.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
-              <Sparkles className="h-4 w-4" />
-              {t.armorySections.tuning}
-            </div>
-            <div className="space-y-2.5">
-              {FOCUS_ORDER.map((mode) => {
-                const meta = FOCUS_META[mode];
-                const selected = armory.mods[mode] ?? 'a';
-                const modA = t.weaponMods[mode].a;
-                const modB = t.weaponMods[mode].b;
-                return (
-                  <div
-                    key={mode}
-                    onClick={() => setPreviewMode(mode)}
-                    className="gothic-card grid gap-2.5 p-3 sm:grid-cols-[180px_1fr_1fr]"
-                  >
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="font-display text-xs sm:text-sm font-bold tracking-wider"
-                        style={{ color: meta.hex }}
-                      >
-                        {t.focusNames[mode]}
-                      </span>
-                    </div>
-                    {(['a', 'b'] as WeaponModChoice[]).map((choice) => {
-                      const info = choice === 'a' ? modA : modB;
-                      const active = selected === choice;
-                      return (
-                        <button
-                          key={choice}
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            click();
-                            setPreviewMode(mode);
-                            onUpdateWeaponMod(mode, choice);
-                          }}
-                          className={`flex min-h-[44px] cursor-pointer flex-col items-start border px-3.5 py-2 text-left transition-colors ${
-                            active
-                              ? 'gothic-card-active text-[#fff3de]'
-                              : 'gothic-inset text-[#bfb09e] hover:border-[#e3a858]/60 hover:text-white'
-                          }`}
-                        >
-                          <div className="flex w-full items-center justify-between text-xs sm:text-[13px] font-bold">
-                            <span>{info.name}</span>
-                            {active && <Check className="h-3.5 w-3.5 text-[#ffd268]" />}
-                          </div>
-                          <span className="mt-1 text-xs leading-snug text-[#d6c7b4]">
-                            {info.desc}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
         </div>
       </div>
     </div>

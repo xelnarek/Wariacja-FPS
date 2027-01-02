@@ -1413,6 +1413,20 @@ export function formatEffectSummary(effect: ExpeditionEffect, lang: Lang): strin
   return parts.length > 0 ? parts.join(' · ') : lang === 'pl' ? 'Bez zmian' : 'No change';
 }
 
+export const REST_OPTIONS = {
+  embers: { cost: 0, risk: 0, name: {pl:'Przy żarze',en:'By the embers'},
+    effect: {sanity: 5} },
+  sleep: { cost: 3, risk: 15, name: {pl:'Głęboki sen',en:'Deep sleep'},
+    effect: {hpPct: .25, sanity: 15} },
+  vigil: { cost: 2, risk: -20, name: {pl:'Warta przy dzwonie',en:'Bell vigil'},
+    effect: {ward: 1} },
+} as const;
+export type CampRest = keyof typeof REST_OPTIONS;
+
+export function campRisk(watched: boolean, risk: number, sanity: number) {
+  return watched ? 0 : Math.max(10, Math.min(85, risk + (sanity < 40 ? 15 : 0)));
+}
+
 export function rollCampEnding(
   nightWatchActive: boolean,
   ambushRisk: number,
@@ -1420,9 +1434,7 @@ export function rollCampEnding(
   lang: Lang,
   random = Math.random
 ): { ending: CampEndingResult; effect: ExpeditionEffect } {
-  const effectiveAmbush = nightWatchActive
-    ? 0
-    : Math.max(10, Math.min(85, ambushRisk + (sanity < 40 ? 15 : 0)));
+  const effectiveAmbush = campRisk(nightWatchActive, ambushRisk, sanity);
   const roll = random() * 100;
 
   if (roll < effectiveAmbush) {
@@ -1436,8 +1448,8 @@ export function rollCampEnding(
             : 'A foul draft snuffs the hearth! Claws and pale eyes surge directly out of the gloom!',
         detail:
           lang === 'pl'
-            ? 'Dodatkowi wrogowie zaatakują natychmiast — lecz niosą bogaty łup w Obolach!'
-            : 'Ambush raiders strike immediately — bearing extra Obol plunder!',
+            ? 'Trzech napastników · −8 poczytalności · +16 oboli'
+            : 'Three raiders · −8 sanity · +16 obols',
       },
       effect: { triggerAmbush: true, sanity: -8, obols: 16 },
     };
@@ -1454,8 +1466,8 @@ export function rollCampEnding(
             : 'When you glance back toward the threshold, a warm herb flask, holy water, and heavy coins rest by the stones.',
         detail:
           lang === 'pl'
-            ? '+15% HP · +1 Woda Święcona · +28 Oboli'
-            : '+15% HP · +1 Holy Water · +28 Obols',
+            ? '+15% HP · +10 poczytalności · +1 Woda Święcona · +28 Oboli'
+            : '+15% HP · +10 sanity · +1 Holy Water · +28 Obols',
       },
       effect: { hpPct: 0.15, obols: 28, addSupply: { holyWater: 1 }, sanity: 10 },
     };

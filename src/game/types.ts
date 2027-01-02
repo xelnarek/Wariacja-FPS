@@ -8,6 +8,7 @@ export type GamePhase =
   | 'amulet'
   | 'circlemap'
   | 'shop'
+  | 'cinematic'
   | 'deathsdoor'
   | 'curio'
   | 'camp'
@@ -990,6 +991,7 @@ export interface GameSettings {
   aimAssist: boolean;
   controlMode: ControlMode;
   showRadar: boolean;
+  showEnemyHealth: boolean;
   showDamageNumbers: boolean;
   quality: GraphicsQuality;
   autoDpr: boolean;
@@ -1015,6 +1017,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   aimAssist: true,
   controlMode: 'auto',
   showRadar: true,
+  showEnemyHealth: true,
   showDamageNumbers: true,
   quality: 'ultra',
   autoDpr: true,
@@ -1050,6 +1053,9 @@ export interface DamagePopup {
 
 export interface HudSnapshot {
   phase: GamePhase;
+  film: {kind: import('./cinematic').Film; duration:number} | null;
+  healthMarks: {id:number; x:number; y:number; fraction:number; shield:boolean; focus:boolean}[];
+  counterFlash: number;
   elapsed: number;
   wave: number;
   kills: number;

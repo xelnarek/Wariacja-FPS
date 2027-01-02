@@ -46,6 +46,8 @@ export function BlackAltarModal({
   const t = COPY[lang];
   const cursedMeta = t.cursedRelics[shop.cursedId];
   const forgeMax = hud.weaponForgeLevel >= 3;
+  const forgeBonus = (step: number) => '+' + step * hud.weaponForgeLevel + '%' +
+    (forgeMax ? '' : ' → +' + step * (hud.weaponForgeLevel + 1) + '%');
   const canAffordHoly = !shop.holyBought && hud.obols >= shop.holyCost;
   const canAffordMinor = !shop.minorBought && hud.obols >= shop.minorCost;
   const canAffordForge = !forgeMax && hud.obols >= shop.forgeCost;
@@ -224,7 +226,9 @@ export function BlackAltarModal({
                 {t.forgeBtn} · {t.dualAltNames[hud.focusMode]}
               </div>
               <div className="mt-1 text-xs sm:text-sm text-[#ddd1bf]">
-                +28% {t.altFire} DMG · +15% radius · {t.altFire} 100%
+                <div className="text-[#a5ddc5] tabular-nums">AUTO ×12 · {forgeBonus(28)} {lang==='pl'?'obrażeń':'damage'}</div>
+                <div>{lang==='pl'?'Promień':'Radius'} {forgeBonus(15)} · {lang==='pl'?'Fala':'Wave'} {forgeBonus(20)}</div>
+                {!forgeMax && <div>{lang==='pl'?'Zakup natychmiast odnawia PPM.':'Purchase resets alt fire immediately.'}</div>}
               </div>
               <div className="mt-2.5 flex gap-2">
                 {[0, 1, 2].map((idx) => (
