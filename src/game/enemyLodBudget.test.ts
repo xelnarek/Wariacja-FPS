@@ -20,3 +20,10 @@ test('retains existing detail inside exit distance and switches when distance gr
   expect([...selectEnemyDetails(items,'high',false,false)]).toEqual([3,1]);
   expect(selectEnemyDetails([{...items[0],distanceSq:170}],'high',false,false).size).toBe(0);
 });
+test('Cultist GLB uses a single near slot on lower presets and a shared high budget',()=>{
+ const horde=Array.from({length:48},(_,id)=>({id,kind:'cultist' as const,distanceSq:4+id,detailed:false}));
+ expect([...selectEnemyDetails(horde,'low',true,true)]).toEqual([0]);
+ expect(selectEnemyDetails(horde.map(e=>({...e,distanceSq:100})),'low',true,true).size).toBe(0);
+ expect(selectEnemyDetails(horde,'high',false,false).size).toBeLessThanOrEqual(2);
+ expect(selectEnemyDetails([...horde,{id:99,kind:'hound',distanceSq:1,detailed:false}],'high',false,false).size).toBeLessThanOrEqual(3);
+});
