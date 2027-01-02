@@ -30,13 +30,16 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender python3-numpy libegl1 libgl1-mesa-dri libgbm1
           blender --version
           blender -b --python-expr "import sys; sys.path.append('/usr/lib/python3/dist-packages'); import numpy; print('glTF exporter numpy:', numpy.__version__)"
 
       - name: Generate GLB, editable source and preview
         env:
           WARIACJA_ROOT: ${{ github.workspace }}
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          GALLIUM_DRIVER: llvmpipe
         run: |
           blender -b --python-exit-code 1 --python art/blender/generate_cultist.py
           test -s src/assets/models/cultist_ossuary_adept.glb
