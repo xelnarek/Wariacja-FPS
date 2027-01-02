@@ -1306,10 +1306,19 @@ export class EmberEngine {
     if (this.disposed) return;
     if (waitForDraw && this.isSoftwareGl && this.rendererReady) {
       if (this.backendLabel === 'WebGPU') {
-        // Do not queue unbounded work on software adapters.
-        void this.renderer.waitForGPU().then(
+        // Three r188 removed waitForGPU(). Fence the actual WebGPU queue
+        // instead, otherwise software adapters accumulate unbounded work.
+        const renderer=this.renderer;
+        const queue=(renderer as unknown as {backend?:{device?:{queue?:{onSubmittedWorkDone:()=>Promise<void>}}}}).backend?.device?.queue;
+        const failed=()=>{
+          if(this.disposed)return;
+          if(this.renderer===renderer)this.recoverDevice();
+          this.scheduleNextFrame(false);
+        };
+        if(!queue||typeof queue.onSubmittedWorkDone!=='function'){failed();return;}
+        void queue.onSubmittedWorkDone().then(
           () => { if (!this.disposed) this.frameId = requestAnimationFrame(() => this.tick()); },
-          () => { this.recoverDevice(); this.scheduleNextFrame(); }
+          failed
         );
       } else {
         this.afterDraw(() => this.tick());
