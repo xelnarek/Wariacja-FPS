@@ -123,15 +123,15 @@ function makeHorn(p:Piece) {
    v.fromBufferAttribute(pos,k).sub(center).multiplyScalar(taper);
    // Asymmetrical cross-section and shallower serrations look carved rather
    // than a perfectly smooth cone, preserving the original PBR UVs.
-   const angle=j/p.sides*Math.PI*2;
+   const angle=j/radial*Math.PI*2;
    v.multiplyScalar(1+.075*Math.cos(angle*3+t*4));
    v.z*=p.oval;v.add(center);pos.setXYZ(k,v.x,v.y,v.z);
   }
  }
  g.computeVertexNormals();
  const n=g.getAttribute('normal'),a=new THREE.Vector3(),b=new THREE.Vector3();
- for(let i=0;i<=p.steps;i++){
-  const j=i*(p.sides+1),k=j+p.sides;
+ for(let i=0;i<=axial;i++){
+  const j=i*(radial+1),k=j+radial;
   a.fromBufferAttribute(n,j).add(b.fromBufferAttribute(n,k)).normalize();n.setXYZ(j,a.x,a.y,a.z);n.setXYZ(k,a.x,a.y,a.z);
  }
  return g;
