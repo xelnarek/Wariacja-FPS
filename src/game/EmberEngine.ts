@@ -19,6 +19,7 @@ import {backgroundDue, TopScores} from './menuBudget';
 import {renderBounds,governResolution,shadowMapSize,mobileGraphics,markerHeight} from './renderBudget';
 import {loadBruteAsset,attachBruteAsset} from './bruteAsset';
 import {loadRipperAsset,attachRipperAsset} from './ripperAsset';
+import {loadCultistAsset,attachCultistAsset} from './cultistAsset';
 import {WeaponImpactVisuals} from './weaponImpact';
 import {makeSpellCore} from './weaponSculpt';
 import { WEAPON_FEEDBACK } from './weaponFeedback';
@@ -6274,7 +6275,8 @@ export class EmberEngine {
     if (!this.trainingMode && (kind === 'veilboss' || kind === 'oracleboss') && !(this.seenFilms & filmBit[kind])) {
       this.pendingIntro = kind;
     }
-    if (kind === 'centipede') this.activateCentipedeAsset(enemy);
+    if(kind==='cultist')this.activateCultistAsset(enemy);
+    else if (kind === 'centipede') this.activateCentipedeAsset(enemy);
     else if(kind==='brute')this.activateBruteAsset(enemy);
     else if(kind==='hound')this.activateHoundAsset(enemy);
     else if(kind==='ripper')this.activateRipperAsset(enemy);
@@ -6328,6 +6330,21 @@ export class EmberEngine {
     }).catch(error=>console.warn('[Wariacja FPS] Ripper model unavailable; keeping fallback.',error));
   }
 
+  private activateCultistAsset(enemy:EnemyEntity):void {
+    void loadCultistAsset().then(model=>{
+      if(this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='cultist'
+        ||!enemy.bundle.weakPoint||enemy.bundle.group.getObjectByName('AuthoredCultistGLB'))return;
+      const rig=attachCultistAsset(enemy.bundle.group,model,enemy.bundle.weakPoint);
+      if(!rig){
+        console.warn('[Wariacja FPS] Cultist GLB is missing required pivots or materials; keeping procedural fallback.');
+        return;
+      }
+      enemy.bundle.bodyMat=rig.bodyMat;
+      enemy.bundle.weakMat=rig.weakMat;
+      // Original attack timing drives the imported left/right claw pivots.
+      enemy.bundle.parts.attackArms=rig.attackArms;
+    }).catch(error=>console.warn('[Wariacja FPS] Cultist GLB failed to load; keeping procedural fallback.',error));
+  }
   private activateRlyehAsset(enemy:EnemyEntity):void {
     void loadRlyehAsset().then(model=>{
       if(this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='rlyeh'||!enemy.bundle.weakPoint||enemy.bundle.group.getObjectByName('AuthoredRlyehGLB'))return;
