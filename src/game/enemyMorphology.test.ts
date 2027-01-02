@@ -108,7 +108,7 @@ describe('deterministic bestiary morphology forms', () => {
   it('leaves other enemy classes and their model geometry on the established path', () => {
     for (const kind of ['squid', 'mimic', 'hound', 'ripper', 'rlyeh', 'brute', 'arachnid', 'centipede'] as const) {
       const model = buildEnemyModel(kind, fake, 77);
-      expect(model.group.getObjectByName('EnemyMorphology_' + kind + '_0')).toBeNull();
+      expect(model.group.getObjectByName('EnemyMorphology_' + kind + '_0')).toBeUndefined();
       expect(model.group.userData.enemyMorphology).toEqual({ variant: 0, triangles: 0 });
       releaseTree(model.group);
       releaseTree(model.shadow);
