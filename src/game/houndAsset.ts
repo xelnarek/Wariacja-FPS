@@ -1,3 +1,4 @@
+import {addAuthoredEnemyRelief} from './authoredRelief';
 import * as THREE from 'three/webgpu';
 import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -10,6 +11,7 @@ function loadTemplate(high:boolean):Promise<THREE.Group>{
   const modelUrl=high?new URL('../assets/models/hound_shadow_predator.glb',import.meta.url):new URL('../assets/models/hound_shadow_predator_low.glb',import.meta.url);
   const pending=new GLTFLoader().setDRACOLoader(draco).loadAsync(modelUrl.href).then(gltf=>{
     const model=gltf.scene as unknown as THREE.Group;
+    addAuthoredEnemyRelief(model,'hound');
     model.traverse(o=>{const mesh=o as THREE.Mesh;if(mesh.isMesh)retainTemplateGeometry(mesh.geometry);});
     return model;
   }).catch(err=>{templates.delete(high);throw err;}).finally(()=>draco.dispose());

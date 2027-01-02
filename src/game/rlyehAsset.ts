@@ -1,3 +1,4 @@
+import {addAuthoredEnemyRelief} from './authoredRelief';
 import * as THREE from 'three/webgpu';
 import {DRACOLoader, DRACO_GLTF_CONFIG} from 'three/addons/loaders/DRACOLoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -16,6 +17,7 @@ function loadTemplate(high:boolean) {
   const pending=new GLTFLoader().setDRACOLoader(draco).loadAsync(url.href)
     .then(asset => {
       const root = asset.scene as unknown as THREE.Group;
+      addAuthoredEnemyRelief(root,'rlyeh');
       root.traverse(o => {
         const mesh = o as THREE.Mesh;
         if (mesh.isMesh) retainTemplateGeometry(mesh.geometry);

@@ -1,3 +1,4 @@
+import {addAuthoredEnemyRelief} from './authoredRelief';
 import {retainTemplateGeometry} from './sceneResources';
 import * as THREE from 'three/webgpu';
 import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
@@ -14,7 +15,7 @@ function loadTemplate(): Promise<THREE.Group> {
     const modelUrl = new URL('../assets/models/centipede_ossuarium.glb', import.meta.url);
 
     templatePromise = loader.loadAsync(modelUrl.href)
-      .then((gltf) => {const scene=gltf.scene as unknown as THREE.Group;scene.traverse(o=>{const mesh=o as THREE.Mesh;if(mesh.isMesh)retainTemplateGeometry(mesh.geometry);});return scene;})
+      .then((gltf) => {const scene=gltf.scene as unknown as THREE.Group;addAuthoredEnemyRelief(scene,'centipede');scene.traverse(o=>{const mesh=o as THREE.Mesh;if(mesh.isMesh)retainTemplateGeometry(mesh.geometry);});return scene;})
       .catch((error: unknown) => {
         templatePromise = null;
         throw error;

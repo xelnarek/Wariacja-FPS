@@ -1,3 +1,4 @@
+import {addAuthoredEnemyRelief} from './authoredRelief';
 import * as THREE from 'three/webgpu';
 import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -8,7 +9,7 @@ export async function loadBruteAsset(){
   const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG);
   const loader=new GLTFLoader().setDRACOLoader(draco);
   template=loader.loadAsync(new URL('../assets/models/brute_miesisty_kolos.glb',import.meta.url).href)
-   .then(gltf=>{const group=gltf.scene as unknown as THREE.Group;group.traverse(o=>{const m=o as THREE.Mesh;if(m.isMesh)retainTemplateGeometry(m.geometry);});return group;})
+   .then(gltf=>{const group=gltf.scene as unknown as THREE.Group;addAuthoredEnemyRelief(group,'brute');group.traverse(o=>{const m=o as THREE.Mesh;if(m.isMesh)retainTemplateGeometry(m.geometry);});return group;})
    .catch(err=>{template=null;throw err;}).finally(()=>draco.dispose());
  }
  return (await template).clone(true) as THREE.Group;

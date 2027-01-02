@@ -1,4 +1,5 @@
 import {test, expect} from '@playwright/test';
+const sourceOrigin=process.env.QA_SOURCE_ORIGIN??"http://127.0.0.1:4263";
 
 const kinds=['squid','cultist','prophet','mimic','wraith','paladin','flagellant','gargoyle','veilboss','oracleboss'];
 
