@@ -76,7 +76,7 @@ export function animateEnemyVisuals(
   // Quadrupeds and arachnids use gait timing instead of identical motor-like rotation.
   if (rig.parts.legs?.length) {
     const frequency = kind === 'ripper' ? 7.6 : kind === 'hound' ? 11.5 : 13.2;
-    const stride = (kind==='ripper' ? (windup ? .04 : .06 + motion * .32) : .12 + motion * .48) * (1 - stagger * 0.78);
+    const stride = (kind==='ripper' ? (windup ? .04 : .06 + motion * .32) : kind==='hound'&&windup ? .04 : .12 + motion * .48) * (1 - stagger * 0.78);
     rig.parts.legs.forEach((leg, index) => {
       const phaseOffset = kind==='hound' ? (index===0||index===3?0:Math.PI) : (index % 2 === 0 ? 0 : Math.PI);
       const phase = time * frequency + phaseOffset + seed;
@@ -109,9 +109,9 @@ export function animateEnemyVisuals(
   if (rig.parts.jaw) {
     let jawOpen = 0;
     if (kind === 'hound') {
-      jawOpen = 0.035 + (0.5 + 0.5 * Math.sin(time * 4.8 + seed)) * 0.075 + lunge * 0.27 + hit * 0.08;
+      jawOpen = 0.035 + (0.5 + 0.5 * Math.sin(time * 4.8 + seed)) * 0.075 + windup*.19 + lunge * 0.35 + hit * 0.08;
     } else if (kind === 'mimic') {
-      jawOpen = 0.11 + (0.5 + 0.5 * Math.sin(time * 2.3 + seed)) * 0.16 + windup * 0.16;
+      jawOpen = 0.11 + (0.5 + 0.5 * Math.sin(time * 2.3 + seed)) * 0.16 + windup * 0.16 + lunge*.28;
     } else if (kind === 'centipede') {
       jawOpen = 0.045 + (0.5 + 0.5 * Math.sin(time * 6.2 + seed)) * 0.09 + lunge * 0.12;
     }

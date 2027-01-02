@@ -1,3 +1,4 @@
+import {advanceMelee,inMeleeArc,meleeConcurrency,meleeProfile,nearSpawnCandidates} from './meleeAttack';
 import { enemyDetailBudget,selectEnemyDetails,speciesDetailLimit,type EnemyDetailCandidate } from './enemyLodBudget';
 import { NarratorPacing } from './narratorPacing';
 import { narratorCaptionSeconds } from './narration';
@@ -185,6 +186,7 @@ interface EnemyEntity {
   enraged: boolean;
   chargeDir: THREE.Vector3;
   chargeState: number; // 0 idle/exposed, 1 windup, 2 charging
+  chargeHit?: boolean; // one contact attempt per locked directional charge
   shielded: boolean;
   orbitAngle: number;
   bobSeed: number;
@@ -1966,7 +1968,13 @@ export class EmberEngine {
     for (const e of this.enemies) {
       if (e.pos.distanceToSquared(this.playerPos) > 49 || ENEMY_INFO[e.kind].isBoss) continue;
       e.staggerTimer = 0.6;
-      if (e.chargeState === 1) { e.phaseCycle = e.kind === 'brute' ? 4.85 : 3.75; e.chargeState = 0; }
+      if (e.chargeState === 1 || meleeProfile(e.kind)&&e.chargeState===2) {
+        const intent=meleeProfile(e.kind);
+        if(intent)e.actionTimer=Math.max(intent.recovery,e.actionTimer);
+        else e.phaseCycle=e.kind==='brute'?4.85:3.75;
+        e.chargeState=0;
+        if(e.bundle.telegraphRing)e.bundle.telegraphRing.visible=false;
+      }
       if (isShooter(e.kind)) e.actionTimer = Math.max(1.35, e.actionTimer);
     }
   }
@@ -2123,7 +2131,9 @@ export class EmberEngine {
       return segmentVsVerticalCapsuleDistSq(p.pos.x,p.pos.y,p.pos.z,end.x,end.y,end.z,
         this.playerPos.x,this.playerPos.y+0.55,this.playerPos.y+1.42,this.playerPos.z) <= (p.radius+0.62)**2;
     }) || this.enemies.some(e => !isShooter(e.kind) && e.staggerTimer <= 0 &&
+      (!meleeProfile(e.kind)||e.chargeState===2||e.chargeState===1&&e.actionTimer<=.32) &&
       (e.kind !== 'brute' || e.chargeState === 1) &&
+      (e.kind !== 'ripper' && e.kind!=='centipede' || e.chargeState===1||e.chargeState===2) &&
       (e.kind !== 'veilboss' || e.chargeState === 2) &&
       Math.hypot(e.pos.x-this.playerPos.x,e.pos.z-this.playerPos.z) < e.radius + (e.chargeState ? 3.4 : 1.85));
     if (nearThreat) {
@@ -6016,6 +6026,18 @@ export class EmberEngine {
         pos.x = Math.cos(a) * dist;
         pos.z = Math.sin(a) * dist;
       }
+      if (!info.isBoss && !this.trainingMode) {
+        // Old center-relative rings stranded slower melee on the far edge. Prefer
+        // a safe, clear ring around the player without ever spawning in reach.
+        const preferred = (this.elapsed<8?23:18)+(this.difficulty==='nightmare'?-2:this.difficulty==='dread'?-1:0);
+        const candidates=nearSpawnCandidates(this.playerPos,this.arenaRadius,info.radius,a,preferred,12);
+        for(const candidate of candidates){
+          const yy=info.flying?pos.y:groundHeightAt(candidate.x,candidate.z,this.arenaRadius,this.settings.arenaStyle);
+          const blocked=this.arena.colliders.some(c=>resolveCircleVsArenaCollider(candidate.x,candidate.z,yy,info.height,info.radius*.8,c));
+          if(blocked||this.enemies.some(e=>(e.pos.x-candidate.x)**2+(e.pos.z-candidate.z)**2<(e.radius+info.radius+.8)**2))continue;
+          pos.set(candidate.x,yy,candidate.z);break;
+        }
+      }
       if (!info.flying) {
         pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
       }
@@ -6064,6 +6086,7 @@ export class EmberEngine {
       enraged: false,
       chargeDir: new THREE.Vector3(0, 0, -1),
       chargeState: 0,
+      chargeHit: false,
       shielded: false,
       orbitAngle: this.rng.range(0, Math.PI * 2),
       bobSeed: this.rng.range(0, Math.PI * 2),
@@ -6251,6 +6274,10 @@ export class EmberEngine {
   private updateEnemies(dt: number): void {
     const diffMod = DIFFICULTY_MODS[this.difficulty];
     let bossActiveLight = false;
+    let activeMelee=0;
+    for(const enemy of this.enemies)if(meleeProfile(enemy.kind)&&enemy.chargeState!==0)activeMelee++;
+    const meleeLimit=meleeConcurrency(this.difficulty,this.hp/Math.max(1,this.maxHp));
+    let volleyGap=0;
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
@@ -6259,10 +6286,12 @@ export class EmberEngine {
       e.hitFlash = Math.max(0, e.hitFlash - dt * 5.5);
       e.staggerTimer = Math.max(0, e.staggerTimer - dt);
       e.slowTimer = Math.max(0, e.slowTimer - dt);
-      e.actionTimer -= dt;
+      const melee=meleeProfile(e.kind);
+      const previousCharge=e.chargeState;
+      if(!melee)e.actionTimer -= dt;
       if (isShooter(e.kind) && e.actionTimer <= 0.7 && e.actionTimer + dt > 0.7) {
         if (this.nextVolley > this.elapsed) e.actionTimer = 0.7 + this.nextVolley - this.elapsed;
-        else this.nextVolley = this.elapsed + this.getPressure().volleyGap;
+        else {volleyGap ||= this.getPressure().volleyGap;this.nextVolley=this.elapsed+volleyGap;}
       }
 
       e.burnTimer = Math.max(0, e.burnTimer - dt);
@@ -6349,7 +6378,44 @@ export class EmberEngine {
         continue;
       }
 
-      if (e.kind === 'veilboss') {
+      let meleeImpact=false;
+      let meleeMotion=false;
+      if(melee){
+        const near=horizDist<=e.radius+melee.initiation
+          &&Math.abs(e.pos.y-this.playerPos.y-1)<2.1;
+        const eligible=near&&e.actionTimer<=dt&&activeMelee<meleeLimit
+          &&(e.kind!=='mimic'||!!e.mimicRevealed)&&(e.kind!=='paladin'||!e.shielded)
+          &&!this.blockedByCover(e.pos,this.playerPos,1);
+        const intent=advanceMelee({phase:e.chargeState,remaining:e.actionTimer},melee,dt*slowFactor,eligible,e.staggerTimer>0);
+        e.chargeState=intent.phase;e.actionTimer=intent.remaining;
+        if(intent.began){
+          activeMelee++;
+          e.chargeDir.set(dx,0,dz);
+          const ox=e.pos.x-this.playerPos.x,oz=e.pos.z-this.playerPos.z;
+          this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
+        }else if(previousCharge&&intent.phase===0)activeMelee=Math.max(0,activeMelee-1);
+        const ring=e.bundle.telegraphRing;
+        if(ring){
+          ring.visible=e.chargeState===1;
+          ring.rotation.y=Math.atan2(e.chargeDir.x,e.chargeDir.z);
+          (ring.material as THREE.MeshBasicMaterial).opacity=.38+.51*Math.max(0,Math.min(1,1-e.actionTimer/melee.windup));
+        }
+        meleeImpact=intent.impact;
+        meleeMotion=e.chargeState!==0||meleeImpact;
+        if(meleeMotion){
+          // Hold a readable windup, then drive exactly along the locked axis.
+          if(e.chargeState===2||meleeImpact)e.pos.addScaledVector(e.chargeDir,e.speed*melee.lunge*slowFactor*dt);
+          if(e.kind==='hound')e.pos.y=e.chargeState===2?.18:0;
+          else if(!info.flying)e.pos.y=groundHeightAt(e.pos.x,e.pos.z,this.arenaRadius,this.settings.arenaStyle);
+          if(e.bundle.weakMat&&e.chargeState===1)e.bundle.weakMat.emissiveIntensity=1.3+2.0*Math.max(0,1-e.actionTimer/melee.windup);
+          if(e.kind==='flagellant'&&e.bundle.parts.bell)e.bundle.parts.bell.rotation.x=e.chargeState===1?-.8:1.0;
+          if(e.kind==='paladin'){e.shielded=false;if(e.bundle.parts.shield)e.bundle.parts.shield.position.z=.35;}
+        }else if(e.bundle.weakMat&&previousCharge!==0)e.bundle.weakMat.emissiveIntensity=1.3;
+      }
+
+      if(meleeMotion) {
+        // Attack movement handled above; no live-player steering during a locked strike.
+      } else if (e.kind === 'veilboss') {
         e.phaseCycle = (e.phaseCycle + dt * slowFactor) % (e.enraged ? 4.8 : 6);
         const attack = cardinalAttack(e.phaseCycle, e.enraged);
         if (attack.state === 1) {
@@ -6487,23 +6553,29 @@ export class EmberEngine {
         e.pos.z += flankZ * e.speed * slowFactor * dt;
         e.pos.y = Math.max(0, Math.sin(e.age * 10 + e.bobSeed) * 0.45);
       } else if (e.kind === 'ripper') {
-        e.phaseCycle = (e.phaseCycle + dt * slowFactor) % 4.6;
-        if (e.phaseCycle >= 2.2 && e.phaseCycle < 3.0) {
-          e.chargeState = 1;
-          e.chargeDir.set(dx, 0, dz);
-          if (e.bundle.telegraphRing) {
-            e.bundle.telegraphRing.visible = true;
-            e.bundle.telegraphRing.position.set(e.pos.x, 0.06, e.pos.z);
+        const previous=e.phaseCycle;
+        let t=(previous+dt*slowFactor)%4.6;
+        // Don't waste windups well out of combat range.
+        if(previous<2.2&&t>=2.2&&horizDist>12)t=2.1;
+        e.phaseCycle=t;
+        if(t>=2.2&&t<3.0){
+          e.chargeState=1;
+          if(previousCharge!==1||t<2.48)e.chargeDir.set(dx,0,dz);
+          if(previousCharge!==1){
+            const ox=e.pos.x-this.playerPos.x,oz=e.pos.z-this.playerPos.z;
+            this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
           }
-        } else if (e.phaseCycle >= 3.0 && e.phaseCycle < 3.7) {
-          e.chargeState = 2;
-          e.pos.addScaledVector(e.chargeDir, e.speed * 2.6 * slowFactor * dt);
-        } else {
-          e.chargeState = 0;
-          e.pos.x += dx * e.speed * 0.85 * slowFactor * dt;
-          e.pos.z += dz * e.speed * 0.85 * slowFactor * dt;
-          if (e.bundle.telegraphRing) e.bundle.telegraphRing.visible = false;
+        }else if(t>=3.0&&t<3.7){
+          e.chargeState=2;e.pos.addScaledVector(e.chargeDir,e.speed*2.6*slowFactor*dt);
+        }else{
+          e.chargeState=0;e.pos.x+=dx*e.speed*.85*slowFactor*dt;e.pos.z+=dz*e.speed*.85*slowFactor*dt;
         }
+        if(e.bundle.telegraphRing){
+          e.bundle.telegraphRing.visible=e.chargeState===1;
+          e.bundle.telegraphRing.rotation.y=Math.atan2(e.chargeDir.x,e.chargeDir.z);
+          (e.bundle.telegraphRing.material as THREE.MeshBasicMaterial).opacity=.38+.48*Math.max(0,Math.min(1,(t-2.2)/.8));
+        }
+        if(e.bundle.parts.lane){e.bundle.parts.lane.visible=e.chargeState===1;e.bundle.parts.lane.scale.z=e.speed*2.6*.7;}
       } else if (e.kind === 'mimic') {
         if (!e.mimicRevealed) {
           e.bundle.group.scale.y = 0.72;
@@ -6698,7 +6770,7 @@ export class EmberEngine {
         e.pos.y = foeGroundY;
       }
       e.bundle.group.position.copy(e.pos);
-      if ((e.kind === 'centipede' || e.kind === 'veilboss') && e.chargeState) {
+      if ((e.kind === 'centipede' || e.kind === 'veilboss' || e.kind==='ripper' || melee) && (e.chargeState||meleeImpact)) {
         e.bundle.group.rotation.set(0, Math.atan2(e.chargeDir.x, e.chargeDir.z), 0);
       } else e.bundle.group.lookAt(this.playerPos.x, e.pos.y, this.playerPos.z);
       if (e.staggerTimer > 0) {
@@ -6729,10 +6801,26 @@ export class EmberEngine {
       if(e.kind==='rlyeh')animateRlyehAsset(e.bundle.group,visualFrame);
 
       const dy = Math.abs(e.pos.y - (this.playerPos.y + 1.0));
-      const canStrike = e.staggerTimer <= 0 && e.chargeState !== 1 &&
-        e.kind !== 'brute' && ((e.kind !== 'centipede' && e.kind !== 'veilboss') || e.chargeState === 2) && (e.kind !== 'ripper' || e.phaseCycle < 3.7);
-      if (canStrike && nextDist < e.radius + 1.3 && dy < (info.isBoss ? 3.8 : 1.75)) {
-        this.damagePlayer(info.damage * diffMod.enemyDamage, COPY[this.settings.lang].enemies[e.kind].name);
+      const tx=this.playerPos.x-e.pos.x,tz=this.playerPos.z-e.pos.z,hitDist=Math.hypot(tx,tz);
+      if(melee){
+        if(meleeImpact&&e.staggerTimer<=0){
+          if(melee.arcCos<=-1)this.spawnShockwave(e.pos,melee.color,e.radius+melee.reach,.24);
+          else this.spawnSparks(_vecB.copy(e.pos).addScaledVector(e.chargeDir,e.radius+.65).addScaledVector(_up,.75),melee.color,5);
+          if(dy<1.85&&inMeleeArc(melee,e.radius,tx,tz,e.chargeDir.x,e.chargeDir.z)
+              &&!this.blockedByCover(e.pos,this.playerPos,1)){
+            this.damagePlayer(info.damage*diffMod.enemyDamage,COPY[this.settings.lang].enemies[e.kind].name);
+          }
+        }
+      }else{
+        const directional=e.kind==='centipede'||e.kind==='veilboss'||e.kind==='ripper';
+        if(directional&&e.chargeState===2&&previousCharge!==2)e.chargeHit=false;
+        const canStrike=e.staggerTimer<=0&&e.chargeState!==1&&e.kind!=='brute'
+          &&(!directional||e.chargeState===2&&!e.chargeHit);
+        if(canStrike&&hitDist<e.radius+1.3&&dy<(info.isBoss?3.8:1.75)
+            &&!this.blockedByCover(e.pos,this.playerPos,1)){
+          if(directional)e.chargeHit=true;
+          this.damagePlayer(info.damage*diffMod.enemyDamage,COPY[this.settings.lang].enemies[e.kind].name);
+        }
       }
     }
 
@@ -7633,10 +7721,12 @@ export class EmberEngine {
         this.addStyle(28,'counter');
       }
       if (!info.isBoss && e.chargeState === 1) {
-        e.chargeState = 0;
-        e.phaseCycle = e.kind === 'brute' ? 4.85 : 3.75;
-        e.staggerTimer = 0.65;
-        if (e.kind === 'centipede' && e.bundle.telegraphRing) e.bundle.telegraphRing.visible = false;
+        const intent=meleeProfile(e.kind);
+        e.chargeState=0;
+        if(intent)e.actionTimer=Math.max(intent.recovery,e.actionTimer);
+        else e.phaseCycle=e.kind==='brute'?4.85:3.75;
+        e.staggerTimer=0.65;
+        if(e.bundle.telegraphRing)e.bundle.telegraphRing.visible=false;
       }
       if (isShooter(e.kind) && e.actionTimer <= 0.65) e.actionTimer = info.isBoss ? 1.2 : 2.2;
     } else if (knockback >= 2.0) {

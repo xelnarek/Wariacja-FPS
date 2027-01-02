@@ -18,7 +18,12 @@ test('natural class progression survives checkpoint and actual high post graph c
   e.startRun(config);e.clearEntities();
   const dodge=()=>{
     e.elapsed+=12;e.dashCooldown=0;e.invulnTimer=0;
-    for(const enemy of e.enemies)enemy.pos.copy(e.playerPos).add(e.playerPos.clone().set(1,0,0));
+    for(const enemy of e.enemies){
+      enemy.pos.copy(e.playerPos).add(e.playerPos.clone().set(2.4,0,0));
+      enemy.chargeState=0;enemy.actionTimer=0;enemy.staggerTimer=0;
+    }
+    for(let i=0;i<5;i++)e.updateEnemies(1/60);
+    if(e.enemies[0].chargeState!==1||e.enemies[0].actionTimer>.32)throw Error('real threat missing');
     e.triggerDash();
   };
   e.spawnEnemy('hound',e.playerPos.clone().add(e.playerPos.clone().set(1,0,0)),true);

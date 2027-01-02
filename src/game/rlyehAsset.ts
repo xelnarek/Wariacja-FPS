@@ -117,7 +117,7 @@ export function attachRlyehAsset(parent: THREE.Group, model: THREE.Group, author
   return {bodyMat:getMaterial(model,/SaltScoured_Chitin/)!, weakMat:getMaterial(model,/Amber_Weakpoint/)!, marker, tentacles:a, legs:b};
 }
 
-type RlyehPose = { age:number; bobSeed:number; moveFactor:number; hitFlash:number; staggerTimer:number };
+type RlyehPose = { age:number; bobSeed:number; moveFactor:number; hitFlash:number; staggerTimer:number; chargeState?:number };
 /** Contact attacker: independently phased reaching/gripping arms, heavier gait.
  * The chest marker and enemy root are deliberately never animated here. */
 export function animateRlyehAsset(parent: THREE.Group, frame: RlyehPose) {
@@ -128,16 +128,18 @@ export function animateRlyehAsset(parent: THREE.Group, frame: RlyehPose) {
   const seed=val(frame.bobSeed);
   const hit=THREE.MathUtils.clamp(val(frame.hitFlash),0,1);
   const stagger=THREE.MathUtils.clamp(val(frame.staggerTimer)/.55,0,1);
-  const stride=THREE.MathUtils.clamp(val(frame.moveFactor),0,1.35)*(1-.84*stagger);
+  const wind=frame.chargeState===1?1:0,swing=frame.chargeState===2?1:0;
+  const stride=THREE.MathUtils.clamp(val(frame.moveFactor),0,1.35)*(1-.84*stagger)*(wind?.15:1);
   for (let i=0;i<rig.tentacles.length;i++) {
     const t=rig.tentacles[i], rest=rig.rest.get(t)!;
     const phase=time*(i>=4?4.1:2.55)+seed+i*1.1;
     const strength=(1-.7*stagger)*(i>=4?.74:1);
     // Opposite shoulders and shorter throat appendages follow deliberately
     // different phase/sway; the strike response is visually contained.
-    t.rotation.set(rest.x+Math.sin(phase)*.24*strength-hit*.08,
-      rest.y+Math.cos(phase*.75+i)*.15*strength,
-      rest.z+Math.cos(phase*.82)*.15*strength);
+    const side=i%2===0?-1:1, reach=i>=4?.55:1;
+    t.rotation.set(rest.x+Math.sin(phase)*.24*strength-hit*.08+reach*(swing*.52-wind*.32),
+      rest.y+Math.cos(phase*.75+i)*.15*strength+side*reach*(wind*.38-swing*.24),
+      rest.z+Math.cos(phase*.82)*.15*strength+side*reach*wind*.18);
   }
   for (let i=0;i<rig.legs.length;i++) {
     const leg=rig.legs[i], rest=rig.rest.get(leg)!;
