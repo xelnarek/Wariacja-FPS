@@ -5648,6 +5648,7 @@ export class EmberEngine {
     const { group, core, halo } = pooled;
     halo.material.map = fromPlayer ? this.flight.markerFor(kind) : this.flight.hostile;
     halo.material.color.setHex(fromPlayer ? color : 0xff532a);
+    halo.material.opacity = 0.95;
     halo.material.toneMapped = false;
     group.scale.setScalar(1);
     group.quaternion.identity();
