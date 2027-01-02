@@ -451,22 +451,107 @@ for obj in [body_mesh, *arm_meshes, weak]:
         bpy.ops.object.modifier_apply(modifier=bevel.name)
     obj["lod_role"]="runtime_lod0"
 
-# Convert the Y-up authored silhouette into the same GLB axis convention used
-# by the existing Wariacja enemy source files.
-root.rotation_euler.x=pi/2
-bpy.context.view_layer.update()
-triangle_count=sum(max(0,len(poly.vertices)-2)
-                   for obj in [body_mesh,*arm_meshes,weak]
-                   for poly in obj.data.polygons)
-if triangle_count > 36000:
-    raise RuntimeError("Cultist runtime triangle budget exceeded: %d"%triangle_count)
-if triangle_count < 2500:
-    raise RuntimeError("Cultist model is unexpectedly sparse: %d"%triangle_count)
+# Preserve the editable high-poly source hierarchy. The game receives a
+# separate runtime copy with a strict triangle budget and clean pivot nodes.
+source_highpoly_triangles=sum(max(0,len(poly.vertices)-2)
+                              for obj in [body_mesh,*arm_meshes,weak]
+                              for poly in obj.data.polygons)
 
-export_objects=[root,body_mesh,weak,body_anchor,weak_anchor,*attack_pivots,*arm_meshes]
+export_collection=bpy.data.collections.new("CULTIST_RUNTIME_LOD0 | Export")
+scene.collection.children.link(export_collection)
+runtime_root=root.copy()
+runtime_root.name="Cultist_OssuaryAdept_RUNTIME_ROOT"
+runtime_root.parent=None
+export_collection.objects.link(runtime_root)
+runtime_root.location=root.location.copy()
+runtime_root.rotation_euler=(pi/2,0,0)
+runtime_root.scale=root.scale.copy()
+runtime_root["role"]="runtime_lod0"
+
+def clone_for_runtime(source,parent):
+    clone=source.copy()
+    if source.data is not None:
+        clone.data=source.data.copy()
+    export_collection.objects.link(clone)
+    clone.parent=parent
+    clone.matrix_parent_inverse=source.matrix_parent_inverse.copy()
+    clone.matrix_basis=source.matrix_basis.copy()
+    return clone
+
+body_export=clone_for_runtime(body_mesh,runtime_root)
+body_export.name="CULTIST_BODY_RUNTIME"
+weak_export=clone_for_runtime(weak,runtime_root)
+weak_export.name="WEAKPOINT_CULTIST_CORE"
+body_anchor_export=clone_for_runtime(body_anchor,runtime_root)
+weak_anchor_export=clone_for_runtime(weak_anchor,runtime_root)
+pivot_exports=[]
+arm_exports=[]
+for i,(pivot,arm_mesh) in enumerate(zip(attack_pivots,arm_meshes)):
+    pivot_export=clone_for_runtime(pivot,runtime_root)
+    pivot_export.name="RUNTIME_CULTIST_ATTACK_ARM_%d"%i
+    arm_export=clone_for_runtime(arm_mesh,pivot_export)
+    arm_export.name="CULTIST_ATTACK_ARM_%d_GEOMETRY"%i
+    pivot_exports.append(pivot_export)
+    arm_exports.append(arm_export)
+
+def triangle_count_of(obj):
+    return sum(max(0,len(poly.vertices)-2) for poly in obj.data.polygons)
+
+def decimate_to(obj,target):
+    before=triangle_count_of(obj)
+    if before<=target:
+        return before
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active=obj
+    modifier=obj.modifiers.new("Runtime_LOD0_Decimation","DECIMATE")
+    modifier.decimate_type="COLLAPSE"
+    modifier.ratio=max(.025,min(1.0,(target/before)*.86))
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+    after=triangle_count_of(obj)
+    if after>target*1.12:
+        modifier=obj.modifiers.new("Runtime_LOD0_Decimation_Pass2","DECIMATE")
+        modifier.decimate_type="COLLAPSE"
+        modifier.ratio=max(.02,min(1.0,(target/after)*.84))
+        bpy.ops.object.modifier_apply(modifier=modifier.name)
+        after=triangle_count_of(obj)
+    return after
+
+# Preserve more polygons for the torso silhouette than for tiny accessories.
+# Source .blend stays full-detail; only these export duplicates are reduced.
+runtime_parts=[
+    (body_export,24500),
+    (arm_exports[0],3800),
+    (arm_exports[1],3800),
+    (weak_export,900),
+]
+for obj,target in runtime_parts:
+    decimate_to(obj,target)
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active=obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    obj.data.update()
+    obj["lod_role"]="runtime_lod0"
+
+root.location=(0,0,0)
+root.rotation_euler=(0,0,0)
+root.scale=(1,1,1)
+runtime_triangle_count=sum(triangle_count_of(obj) for obj,_ in runtime_parts)
+if runtime_triangle_count>36000:
+    raise RuntimeError("Cultist runtime triangle budget exceeded after LOD: %d"%runtime_triangle_count)
+if runtime_triangle_count<2500:
+    raise RuntimeError("Cultist runtime model is unexpectedly sparse: %d"%runtime_triangle_count)
+
+export_objects=[runtime_root,body_export,weak_export,body_anchor_export,weak_anchor_export,
+                *pivot_exports,*arm_exports]
 bpy.ops.object.select_all(action="DESELECT")
-for obj in export_objects: obj.select_set(True)
-bpy.context.view_layer.objects.active=root
+for obj in export_objects:
+    obj.select_set(True)
+bpy.context.view_layer.objects.active=runtime_root
 output=MODEL_DIR/"cultist_ossuary_adept.glb"
 bpy.ops.export_scene.gltf(
     filepath=str(output), export_format="GLB", use_selection=True,
@@ -474,9 +559,13 @@ bpy.ops.export_scene.gltf(
     export_lights=False, export_image_format="JPEG", export_image_quality=78,
     export_draco_mesh_compression_enable=False
 )
-if not output.exists() or output.stat().st_size < 20000:
+if not output.exists() or output.stat().st_size<20000:
     raise RuntimeError("Cultist GLB export missing or suspiciously small")
 
+# Hide the reduced export in the editable source scene; it remains available
+# as a separate collection for future GLB regeneration or inspection.
+export_collection.hide_viewport=True
+export_collection.hide_render=True
 manifest={
     "asset_id":"cultist_ossuary_adept",
     "enemy_kind":"cultist",
@@ -484,7 +573,7 @@ manifest={
     "format":"GLB",
     "forward":"+Z",
     "target_height_m":2.45,
-    "runtime_lod0_triangles":triangle_count,
+    "runtime_lod0_triangles":runtime_triangle_count,\n    "source_highpoly_triangles":source_highpoly_triangles,
     "materials":["Cultist_Flesh_Wet_Burgundy","Cultist_Robe_Charcoal_Wine",
                  "Cultist_Ossuary_Aged_Ivory","Cultist_Blackened_Iron",
                  "Cultist_Ritual_Bronze","WEAKPOINT_Cultist_Living_Crux"],
