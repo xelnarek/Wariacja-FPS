@@ -6310,11 +6310,15 @@ export class EmberEngine {
     }else if(kind==='gargoyle'){
       this.spawnFireWisps(origin,0xff9a38,3,.48);
       this.spawnSparks(origin,0xffc46a,4,.58);
+    }else if(kind==='squid'){
+      this.spawnFireWisps(origin,0x7b8fd1,4,.54);
+      this.spawnBloodMist(origin,undefined,0x426b78,2,.52);
+      this.spawnSparks(origin,0x8bcbd2,5,.50);
     }else{
       this.spawnFireWisps(origin,0x74cfc3,2,.42);
       this.spawnSparks(origin,0x8fe6d9,4,.46);
     }
-    this.pulseImpactLight(origin,color,kind==='gargoyle'?3.4:2.2,kind==='gargoyle'?10:8,24);
+    this.pulseImpactLight(origin,color,kind==='gargoyle'?3.4:kind==='squid'?2.8:2.2,kind==='gargoyle'?10:kind==='squid'?9:8,24);
     for(const angle of fan)this.spawnProjectile(origin,aim.clone().applyAxisAngle(_up,angle),profile.speed,
       profile.damage*DIFFICULTY_MODS[this.difficulty].enemyDamage*(fan.length>1?.8:1),false,false,profile.radius,0,1,color);
   }
@@ -6647,6 +6651,8 @@ export class EmberEngine {
           e.pos.x = this.playerPos.x + Math.sin(flankAng) * 5.6;
           e.pos.z = this.playerPos.z + Math.cos(flankAng) * 5.6;
           this.spawnSparks(e.pos, 0x2e8f7b, 8);
+          this.spawnFireWisps(e.pos,0x52cdbf,5,.62);
+          this.spawnShockwave(e.pos,0x2e8f7b,1.8,.22);
         } else {
           e.pos.x += dx * e.speed * slowFactor * dt;
           e.pos.z += dz * e.speed * slowFactor * dt;
@@ -6675,6 +6681,8 @@ export class EmberEngine {
         }
         if (previous < impact && t >= impact) {
           this.spawnShockwave(e.pos, 0xcc1b24, 5.2, 0.32);
+          this.spawnSmokeBurst(e.pos,0x4b3432,5,.92);
+          this.spawnSparks(_vecB.copy(e.pos).add(new THREE.Vector3(0,.24,0)),0xff7936,12,1.05);
           this.shake = Math.max(this.shake, Math.max(0, 0.28 - horizDist * 0.02));
           if (horizDist < 5.2 && this.grounded) {
             this.damagePlayer(info.damage * diffMod.enemyDamage, COPY[this.settings.lang].enemies.brute.name);
@@ -6837,8 +6845,7 @@ export class EmberEngine {
       const tx=this.playerPos.x-e.pos.x,tz=this.playerPos.z-e.pos.z,hitDist=Math.hypot(tx,tz);
       if(melee){
         if(meleeImpact&&e.staggerTimer<=0){
-          if(melee.arcCos<=-1)this.spawnShockwave(e.pos,melee.color,e.radius+melee.reach,.24);
-          else this.spawnSparks(_vecB.copy(e.pos).addScaledVector(e.chargeDir,e.radius+.65).addScaledVector(_up,.75),melee.color,5);
+          this.spawnEnemyMeleeImpactFx(e.kind,e.pos,e.chargeDir,melee.color);
           if(dy<1.85&&inMeleeArc(melee,e.radius,tx,tz,e.chargeDir.x,e.chargeDir.z)
               &&!this.blockedByCover(e.pos,this.playerPos,1)){
             this.damagePlayer(info.damage*diffMod.enemyDamage,COPY[this.settings.lang].enemies[e.kind].name);
@@ -7387,6 +7394,47 @@ export class EmberEngine {
         break;
       }
     }
+  }
+
+  private spawnEnemyMeleeImpactFx(kind:EnemyKind,origin:THREE.Vector3,direction:THREE.Vector3,color:number):void {
+    // Per-species melee contact language: each attack reads differently without
+    // touching its locked heading, impact frame, damage check or collision arc.
+    const forward=direction.lengthSq()>1e-6?direction.clone().normalize():new THREE.Vector3(0,0,1);
+    const point=origin.clone().addScaledVector(forward,.78).add(new THREE.Vector3(0,.72,0));
+    if(kind==='cultist'){
+      this.spawnBloodMist(point,forward,0x842b27,4,.78);
+      this.spawnSparks(point,0xffa45d,8,.72,forward);
+      this.spawnShockwave(origin,color,2.4,.22);
+    }else if(kind==='rlyeh'){
+      this.spawnBloodMist(point,forward,0x4b8e82,2,.58);
+      this.spawnFireWisps(point,0x9362bd,5,.64);
+      this.spawnShockwave(origin,0x8750ab,2.8,.26);
+    }else if(kind==='hound'){
+      this.spawnBloodMist(point,forward,0x962d2b,4,.84);
+      this.spawnSmokeBurst(origin,0x66544a,2,.48);
+      this.spawnShockwave(origin,color,2.6,.24);
+    }else if(kind==='mimic'){
+      this.spawnBloodMist(point,forward,0x8c1f22,3,.72);
+      this.spawnSparks(point,0xc99656,8,.68,forward);
+      this.spawnShockwave(origin,color,2.5,.23);
+    }else if(kind==='wraith'){
+      this.spawnFireWisps(point,0x61d4c8,6,.72);
+      this.spawnSmokeBurst(origin,0x183a40,3,.62);
+      this.spawnShockwave(origin,0x3aa99e,2.7,.25);
+    }else if(kind==='paladin'){
+      this.spawnSparks(point,0xe8c27a,12,.92,forward);
+      this.spawnSmokeBurst(origin,0x61594c,2,.46);
+      this.spawnShockwave(origin,0xd19c44,2.8,.25);
+    }else if(kind==='flagellant'){
+      this.spawnBloodMist(point,forward,0x8a2024,3,.72);
+      this.spawnFireWisps(point,0xff7a28,6,.76);
+      this.spawnSparks(point,0xffc15c,8,.82,forward);
+      this.spawnShockwave(origin,color,3,.27);
+    }else{
+      this.spawnSparks(point,color,7,.72,forward);
+      this.spawnShockwave(origin,color,2.5,.22);
+    }
+    this.pulseImpactLight(point,color,2.2,8,22);
   }
 
   private spawnHostileProjectileImpact(origin:THREE.Vector3,color:number):void {
