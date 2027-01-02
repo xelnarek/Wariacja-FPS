@@ -46,15 +46,17 @@ function findNode(root: THREE.Object3D, name: string): THREE.Object3D | undefine
     ?? root.getObjectByName(name + '001');
 }
 
-function firstStandard(root: THREE.Object3D): THREE.MeshStandardMaterial | null {
+function firstStandard(root: THREE.Object3D, preferred?: RegExp): THREE.MeshStandardMaterial | null {
+  const materials: THREE.MeshStandardMaterial[] = [];
   for (const mesh of meshes(root)) {
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    const found = materials.find(material =>
+    const candidates = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    materials.push(...candidates.filter(material =>
       (material as THREE.MeshStandardMaterial).isMeshStandardMaterial
-    ) as THREE.MeshStandardMaterial | undefined;
-    if (found) return found;
+    ) as THREE.MeshStandardMaterial[]);
   }
-  return null;
+  return (preferred && materials.find(material => preferred.test(material.name)))
+    ?? materials[0]
+    ?? null;
 }
 
 function makeCleanHinge(model: THREE.Group, pivot: THREE.Object3D): THREE.Group {
@@ -114,7 +116,7 @@ export function attachCultistAsset(
     mesh.receiveShadow = true;
   }
 
-  const bodyMat = firstStandard(body);
+  const bodyMat = firstStandard(body, /Flesh/i);
   const weakMat = firstStandard(visualWeakPoint);
   if (!bodyMat || !weakMat) {
     for (const material of materialCopies.values()) material.dispose();
