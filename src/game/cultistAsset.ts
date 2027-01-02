@@ -40,6 +40,12 @@ function meshes(root: THREE.Object3D): THREE.Mesh[] {
   return result;
 }
 
+function findNode(root: THREE.Object3D, name: string): THREE.Object3D | undefined {
+  return root.getObjectByName(name)
+    ?? root.getObjectByName(name + '.001')
+    ?? root.getObjectByName(name + '001');
+}
+
 function firstStandard(root: THREE.Object3D): THREE.MeshStandardMaterial | null {
   for (const mesh of meshes(root)) {
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
@@ -80,10 +86,10 @@ export function attachCultistAsset(
 ): CultistVisualRig | null {
   if (parent.getObjectByName('AuthoredCultistGLB')) return null;
 
-  const body = model.getObjectByName('CULTIST_BODY_RUNTIME') as THREE.Mesh | undefined;
-  const visualWeakPoint = model.getObjectByName('WEAKPOINT_CULTIST_CORE') as THREE.Mesh | undefined;
+  const body = findNode(model, 'CULTIST_BODY_RUNTIME') as THREE.Mesh | undefined;
+  const visualWeakPoint = findNode(model, 'WEAKPOINT_CULTIST_CORE') as THREE.Mesh | undefined;
   const pivots = [0, 1].map(index =>
-    model.getObjectByName('RUNTIME_CULTIST_ATTACK_ARM_' + index)
+    findNode(model, 'RUNTIME_CULTIST_ATTACK_ARM_' + index)
   );
 
   if (!body?.isMesh || !visualWeakPoint?.isMesh || pivots.some(pivot => !pivot)
