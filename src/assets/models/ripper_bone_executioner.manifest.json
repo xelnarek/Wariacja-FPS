@@ -1,0 +1,31 @@
+{
+  "asset_id": "ripper_bone_executioner",
+  "style": "Hand Painted Grimdark Predatory Realism",
+  "format": "GLB",
+  "forward": "+Z",
+  "target_height": 2.6,
+  "target_radius": 1.15,
+  "source_highpoly_triangles": 878508,
+  "albedo_textures": 9,
+  "texture_resolution": 512,
+  "albedo_format": "JPEG quality 72",
+  "geometry_compression": "meshoptimizer simplify + Draco edge-breaker",
+  "weakpoint": "WEAKPOINT_CHEST_CORE",
+  "weakpoint_world_local": [
+    0,
+    1.34,
+    0.62
+  ],
+  "weapon_arm_pivot": "RUNTIME_RIPPER_WEAPON_ARM",
+  "source_blend": null,
+  "preview": null,
+  "notes": "Asymmetric executioner with split iron helm, exposed ribs, torn blood leather apron, serrated crescent cleaver and articulated weapon arm. Preserve existing Ripper HP, speed, radius, damage and 4.6s charge sequence.",
+  "source_decimated_triangles": 128115,
+  "runtime_lod0_triangles": 19148,
+  "primitives": 30,
+  "sha256": "6dd0c050cb5ab65bf4c0ce7fb7118694bf249dab561d722521a9799e860ee8be",
+  "leg_pivots": [
+    "RUNTIME_RIPPER_LEG_0",
+    "RUNTIME_RIPPER_LEG_1"
+  ]
+}

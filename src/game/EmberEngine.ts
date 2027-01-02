@@ -7,6 +7,7 @@ import {houndHighBudget,selectHoundDetail} from './houndBudget';
 import {backgroundDue, TopScores} from './menuBudget';
 import {renderBounds,governResolution,shadowMapSize,mobileGraphics,markerHeight} from './renderBudget';
 import {loadBruteAsset,attachBruteAsset} from './bruteAsset';
+import {loadRipperAsset,attachRipperAsset} from './ripperAsset';
 import {WeaponImpactVisuals} from './weaponImpact';
 import {makeSpellCore} from './weaponSculpt';
 import { WEAPON_FEEDBACK } from './weaponFeedback';
@@ -3655,6 +3656,7 @@ export class EmberEngine {
       if (restoredEnemy.kind === 'centipede') this.activateCentipedeAsset(restoredEnemy);
       else if(restoredEnemy.kind==='brute')this.activateBruteAsset(restoredEnemy);
       else if(restoredEnemy.kind==='hound')this.activateHoundAsset(restoredEnemy);
+      else if(restoredEnemy.kind==='ripper')this.activateRipperAsset(restoredEnemy);
     }
     for (const {pos, vel, hitIds, ...p} of c.projectiles) {
       const speed = vector(vel).length();
@@ -6054,6 +6056,7 @@ export class EmberEngine {
     if (kind === 'centipede') this.activateCentipedeAsset(enemy);
     else if(kind==='brute')this.activateBruteAsset(enemy);
     else if(kind==='hound')this.activateHoundAsset(enemy);
+    else if(kind==='ripper')this.activateRipperAsset(enemy);
   }
 
   private activateCentipedeAsset(enemy: EnemyEntity): void {
@@ -6088,6 +6091,18 @@ export class EmberEngine {
       // Original hit point is retained; visible heart is aligned with it.
       enemy.bundle.parts.bell=rig.club;
     }).catch(error=>console.warn('[Wariacja FPS] Brute GLB failed to load; keeping procedural fallback.',error));
+  }
+
+  private activateRipperAsset(enemy:EnemyEntity):void {
+    void loadRipperAsset().then(model=>{
+      if(this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='ripper'||!enemy.bundle.weakPoint||enemy.bundle.group.getObjectByName('AuthoredRipperGLB'))return;
+      const rig=attachRipperAsset(enemy.bundle.group,model,enemy.bundle.weakPoint,this.tex);
+      if(!rig)return;
+      enemy.bundle.bodyMat=rig.bodyMat;
+      enemy.bundle.weakMat=rig.weakMat;
+      enemy.bundle.parts.bell=rig.arm;
+      enemy.bundle.parts.legs=rig.legs;
+    }).catch(error=>console.warn('[Wariacja FPS] Ripper model unavailable; keeping fallback.',error));
   }
 
   private requestHoundDetail():void {
