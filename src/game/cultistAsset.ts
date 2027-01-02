@@ -1,0 +1,136 @@
+import * as THREE from 'three/webgpu';
+import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { retainTemplateGeometry } from './sceneResources';
+
+let template: Promise<THREE.Group> | null = null;
+
+async function loadTemplate(): Promise<THREE.Group> {
+  if (!template) {
+    const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG);
+    template = new GLTFLoader().setDRACOLoader(draco)
+      .loadAsync(new URL('../assets/models/cultist_ossuary_adept.glb', import.meta.url).href)
+      .then(gltf => {
+        const group = gltf.scene as unknown as THREE.Group;
+        group.traverse(object => {
+          const mesh = object as THREE.Mesh;
+          if (mesh.isMesh) retainTemplateGeometry(mesh.geometry);
+        });
+        return group;
+      })
+      .catch(error => {
+        template = null;
+        throw error;
+      })
+      .finally(() => draco.dispose());
+  }
+  return template;
+}
+
+export async function loadCultistAsset(): Promise<THREE.Group> {
+  return (await loadTemplate()).clone(true) as THREE.Group;
+}
+
+function meshes(root: THREE.Object3D): THREE.Mesh[] {
+  const result: THREE.Mesh[] = [];
+  root.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.isMesh) result.push(mesh);
+  });
+  return result;
+}
+
+function firstStandard(root: THREE.Object3D): THREE.MeshStandardMaterial | null {
+  for (const mesh of meshes(root)) {
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const found = materials.find(material =>
+      (material as THREE.MeshStandardMaterial).isMeshStandardMaterial
+    ) as THREE.MeshStandardMaterial | undefined;
+    if (found) return found;
+  }
+  return null;
+}
+
+function makeCleanHinge(model: THREE.Group, pivot: THREE.Object3D): THREE.Group {
+  const hinge = new THREE.Group();
+  hinge.name = pivot.name + '_Y_UP_HINGE';
+  hinge.position.copy(model.worldToLocal(pivot.getWorldPosition(new THREE.Vector3())));
+  model.add(hinge);
+  hinge.updateWorldMatrix(true, false);
+  hinge.attach(pivot);
+  return hinge;
+}
+
+export interface CultistVisualRig {
+  bodyMat: THREE.MeshStandardMaterial;
+  weakMat: THREE.MeshStandardMaterial;
+  visualWeakPoint: THREE.Mesh;
+  attackArms: THREE.Object3D[];
+}
+
+/**
+ * Presentation-only GLB swap. The original Three.js weakpoint object remains
+ * authoritative for combat; the imported visible eye is aligned to it.
+ * Failed structural validation leaves the procedural model untouched.
+ */
+export function attachCultistAsset(
+  parent: THREE.Group,
+  model: THREE.Group,
+  authoritativeWeakPoint: THREE.Object3D
+): CultistVisualRig | null {
+  if (parent.getObjectByName('AuthoredCultistGLB')) return null;
+
+  const body = model.getObjectByName('CULTIST_BODY_RUNTIME') as THREE.Mesh | undefined;
+  const visualWeakPoint = model.getObjectByName('WEAKPOINT_CULTIST_CORE') as THREE.Mesh | undefined;
+  const pivots = [0, 1].map(index =>
+    model.getObjectByName('RUNTIME_CULTIST_ATTACK_ARM_' + index)
+  );
+
+  if (!body?.isMesh || !visualWeakPoint?.isMesh || pivots.some(pivot => !pivot)
+    || !firstStandard(body) || !firstStandard(visualWeakPoint)) return null;
+
+  const fallback = [...parent.children];
+  const materialCopies = new Map<THREE.Material, THREE.Material>();
+  const ownMaterial = (material: THREE.Material): THREE.Material => {
+    let copy = materialCopies.get(material);
+    if (!copy) {
+      copy = material.clone();
+      materialCopies.set(material, copy);
+    }
+    return copy;
+  };
+
+  for (const mesh of meshes(model)) {
+    mesh.material = Array.isArray(mesh.material)
+      ? mesh.material.map(ownMaterial)
+      : ownMaterial(mesh.material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  }
+
+  const bodyMat = firstStandard(body);
+  const weakMat = firstStandard(visualWeakPoint);
+  if (!bodyMat || !weakMat) {
+    for (const material of materialCopies.values()) material.dispose();
+    return null;
+  }
+
+  model.name = 'AuthoredCultistGLB';
+  parent.add(model);
+  parent.updateWorldMatrix(true, true);
+
+  const desired = parent.worldToLocal(authoritativeWeakPoint.getWorldPosition(new THREE.Vector3()));
+  const actual = parent.worldToLocal(visualWeakPoint.getWorldPosition(new THREE.Vector3()));
+  model.position.add(desired.sub(actual));
+
+  // Imported Blender hierarchy carries an axis conversion. Put animation on
+  // clean local Y-up hinges while preserving the original pivot world pose.
+  const attackArms = (pivots as THREE.Object3D[]).map(pivot =>
+    makeCleanHinge(model, pivot)
+  );
+
+  fallback.forEach(object => { object.visible = false; });
+  parent.updateWorldMatrix(true, true);
+
+  return { bodyMat, weakMat, visualWeakPoint, attackArms };
+}
