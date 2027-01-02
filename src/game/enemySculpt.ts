@@ -62,7 +62,7 @@ function install(target:THREE.Object3D|undefined,key:string,materials:EnemySculp
   // Push close-up anatomy above the previous tessellation while keeping a
   // compact distance mesh. The near level is culled by THREE.LOD; no extra
   // draw calls are introduced because each material surface is still batched.
-  for(const [quality,suffix,range] of [[1.16,'near',0],[.60,'far',distance]] as const){
+  for(const [quality,suffix,range] of [[1.08,'near',0],[.60,'far',distance]] as const){
     const id=key+'_'+suffix;let cooked=cache.get(id);if(!cooked){
       // Common hordes get restrained default tessellation while bosses retain
       // their full close-up sculpture. The far level keeps every silhouette
