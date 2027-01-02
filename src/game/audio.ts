@@ -377,7 +377,7 @@ export class ProceduralAudio {
     }
   }
 
-  // The recurring twelve-kill trigger is a brief weapon-specific sound, not speech.
+  // The recurring seventy-kill trigger is a brief weapon-specific sound, not speech.
   playWeaponSpecial(mode: FocusMode): void {
     const ctx = this.ctx;
     const master = this.masterGain;

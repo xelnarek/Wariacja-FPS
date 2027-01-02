@@ -831,11 +831,11 @@ export const FOCUS_META: Record<
   daggers: {
     unlockLevel: 1,
     interval: 0.44,
-    mode2Cooldown: 2.4,
+    mode2Cooldown: 3.6,
     magSize: 6,
     reloadTime: 1.25,
     count: 1,
-    damage: 4.8,
+    damage: 3.8,
     speed: 42,
     color: 0xf0be66,
     hex: '#f0be66',
@@ -845,11 +845,11 @@ export const FOCUS_META: Record<
   lance: {
     unlockLevel: 1,
     interval: 0.92,
-    mode2Cooldown: 3.2,
+    mode2Cooldown: 4.5,
     magSize: 4,
     reloadTime: 1.55,
     count: 7,
-    damage: 1.85,
+    damage: 1.38,
     speed: 32,
     color: 0xcc1b24,
     hex: '#cc1b24',
@@ -859,11 +859,11 @@ export const FOCUS_META: Record<
   scythe: {
     unlockLevel: 2,
     interval: 0.82,
-    mode2Cooldown: 3.0,
+    mode2Cooldown: 4.2,
     magSize: 5,
     reloadTime: 1.45,
     count: 1,
-    damage: 6.8,
+    damage: 5.2,
     speed: 39,
     color: 0xe6a14a,
     hex: '#e6a14a',
@@ -873,11 +873,11 @@ export const FOCUS_META: Record<
   emberstar: {
     unlockLevel: 2,
     interval: 0.14,
-    mode2Cooldown: 2.4,
+    mode2Cooldown: 3.6,
     magSize: 28,
     reloadTime: 1.4,
     count: 2,
-    damage: 1.05,
+    damage: 0.79,
     speed: 22,
     color: 0xff7d30,
     hex: '#ff7d30',
@@ -887,11 +887,11 @@ export const FOCUS_META: Record<
   stormorb: {
     unlockLevel: 3,
     interval: 0.58,
-    mode2Cooldown: 4.5,
+    mode2Cooldown: 6.0,
     magSize: 8,
     reloadTime: 1.5,
     count: 2,
-    damage: 3.5,
+    damage: 2.45,
     speed: 21,
     color: 0x35c9a8,
     hex: '#35c9a8',
@@ -901,11 +901,11 @@ export const FOCUS_META: Record<
   halberd: {
     unlockLevel: 1,
     interval: 0.76,
-    mode2Cooldown: 2.8,
+    mode2Cooldown: 4.4,
     magSize: 6,
     reloadTime: 1.35,
     count: 1,
-    damage: 6.9,
+    damage: 5.0,
     speed: 24,
     color: 0xe0323a,
     hex: '#e0323a',
@@ -915,11 +915,11 @@ export const FOCUS_META: Record<
   mercurypistol: {
     unlockLevel: 2,
     interval: 0.36,
-    mode2Cooldown: 2.6,
+    mode2Cooldown: 3.8,
     magSize: 12,
     reloadTime: 1.2,
     count: 2,
-    damage: 2.4,
+    damage: 1.8,
     speed: 36,
     color: 0x88dcf2,
     hex: '#88dcf2',
@@ -929,11 +929,11 @@ export const FOCUS_META: Record<
   plaguebell: {
     unlockLevel: 3,
     interval: 0.70,
-    mode2Cooldown: 3.4,
+    mode2Cooldown: 5.2,
     magSize: 5,
     reloadTime: 1.45,
     count: 1,
-    damage: 5.0,
+    damage: 3.65,
     speed: 19,
     color: 0x56d184,
     hex: '#56d184',
@@ -949,9 +949,9 @@ export interface DifficultyMod {
 }
 
 export const DIFFICULTY_MODS: Record<Difficulty, DifficultyMod> = {
-  normal: { enemyDamage: 1.0, enemySpeed: 1.0, enemyHp: 1.0, scoreMult: 1.0 },
-  dread: { enemyDamage: 1.25, enemySpeed: 1.08, enemyHp: 1.16, scoreMult: 1.35 },
-  nightmare: { enemyDamage: 1.5, enemySpeed: 1.17, enemyHp: 1.34, scoreMult: 1.8 },
+  normal: { enemyDamage: 1.18, enemySpeed: 1.12, enemyHp: 1.0, scoreMult: 1.0 },
+  dread: { enemyDamage: 1.43, enemySpeed: 1.23, enemyHp: 1.16, scoreMult: 1.35 },
+  nightmare: { enemyDamage: 1.7, enemySpeed: 1.34, enemyHp: 1.34, scoreMult: 1.8 },
 };
 
 export interface ScoreEntry {
@@ -1057,6 +1057,7 @@ export interface DamagePopup {
 export interface HudSnapshot {
   phase: GamePhase;
   film: {kind: import('./cinematic').Film; duration:number} | null;
+  lootMarks?: {weapon:FocusMode;x:number;y:number;distance:number}[];
   healthMarks: {id:number; x:number; y:number; fraction:number; shield:boolean; focus:boolean}[];
   counterFlash: number;
   elapsed: number;

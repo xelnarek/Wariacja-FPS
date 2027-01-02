@@ -105,6 +105,21 @@ export function animateEnemyVisuals(
     });
   }
 
+  // The new claws, sword and flail visibly load up before impact. Their
+  // hinges remain independent of hit volumes and the shared warning sector.
+  if(kind==='cultist'&&rig.parts.attackArms){
+    rig.parts.attackArms.forEach((arm,i)=>rotateFromRest(arm,
+      -.48*windup+.68*lunge+Math.sin(time*5+i*Math.PI)*.07*(1-windup-lunge),
+      (i===0?-1:1)*(.30*windup-.25*lunge),0));
+  }
+  if(kind==='paladin'&&rig.parts.bell){
+    rotateFromRest(rig.parts.bell,-1.06*windup+.86*lunge,0,-.24*windup+.34*lunge);
+  }
+  if(kind==='flagellant'&&rig.parts.bell){
+    rotateFromRest(rig.parts.bell,-.95*windup+.95*lunge+Math.sin(time*5)*.24*(1-windup-lunge),
+      .45*lunge,Math.cos(time*4)*.16*(1-windup-lunge));
+  }
+
   // Hound jaws breathe at rest and open sharply during a rush; mimics flex their lid.
   if (rig.parts.jaw) {
     let jawOpen = 0;
@@ -144,7 +159,7 @@ export function animateEnemyVisuals(
       const frequency = kind === 'gargoyle' ? 7.2 : 2.6;
       const amplitude = kind === 'gargoyle' ? 0.48 : 0.11;
       const flap = Math.sin(time * frequency + seed) * amplitude;
-      rotateFromRest(wing, Math.cos(time * frequency + seed) * amplitude * 0.35, 0, side * flap);
+      rotateFromRest(wing, Math.cos(time * frequency + seed) * amplitude * 0.35-(kind==='wraith'?.34*windup-.43*lunge:0), 0, side * (flap+(kind==='wraith'?.32*windup:0)));
     });
   }
 }

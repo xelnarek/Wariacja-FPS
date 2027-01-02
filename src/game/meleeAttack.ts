@@ -7,13 +7,13 @@ export interface MeleeProfile {
   arcCos:number; lunge:number; color:number;
 }
 const profiles:Partial<Record<EnemyKind,MeleeProfile>>={
-  cultist:   {windup:.44,commit:.15,recovery:.88,reach:1.75,initiation:2.05,arcCos:.35,lunge:.65,color:0xe79543},
-  rlyeh:     {windup:.70,commit:.20,recovery:1.15,reach:2.70,initiation:2.65,arcCos:.12,lunge:.20,color:0xad58d3},
-  hound:     {windup:.34,commit:.27,recovery:.82,reach:1.75,initiation:3.85,arcCos:.50,lunge:1.95,color:0xe85a38},
-  mimic:     {windup:.48,commit:.17,recovery:1.02,reach:1.85,initiation:2.35,arcCos:.25,lunge:1.10,color:0xe6a13d},
-  wraith:    {windup:.50,commit:.19,recovery:.96,reach:1.95,initiation:3.10,arcCos:.25,lunge:1.20,color:0x68c9ce},
-  paladin:   {windup:.62,commit:.18,recovery:1.10,reach:2.05,initiation:2.25,arcCos:.50,lunge:.65,color:0xd19c44},
-  flagellant:{windup:.58,commit:.20,recovery:1.03,reach:2.75,initiation:2.55,arcCos:-1,lunge:.15,color:0xff6935},
+  cultist:   {windup:.44,commit:.19,recovery:.75,reach:2.05,initiation:2.65,arcCos:.25,lunge:.92,color:0xe79543},
+  rlyeh:     {windup:.62,commit:.23,recovery:1.03,reach:3.25,initiation:3.25,arcCos:.05,lunge:.32,color:0xad58d3},
+  hound:     {windup:.34,commit:.31,recovery:.78,reach:2.1,initiation:5.1,arcCos:.48,lunge:2.15,color:0xe85a38},
+  mimic:     {windup:.45,commit:.21,recovery:.90,reach:2.20,initiation:3.2,arcCos:.25,lunge:1.35,color:0xe6a13d},
+  wraith:    {windup:.46,commit:.23,recovery:.88,reach:2.2,initiation:4.2,arcCos:.22,lunge:1.55,color:0x68c9ce},
+  paladin:   {windup:.57,commit:.22,recovery:.98,reach:2.45,initiation:3.25,arcCos:.44,lunge:.90,color:0xd19c44},
+  flagellant:{windup:.58,commit:.20,recovery:.94,reach:3.15,initiation:3.15,arcCos:-1,lunge:.25,color:0xff6935},
 };
 export function meleeProfile(kind:EnemyKind){return profiles[kind];}
 export type MeleeState = {phase:number;remaining:number};

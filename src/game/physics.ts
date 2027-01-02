@@ -10,6 +10,15 @@ export function getEnemyVerticalBounds(kind: EnemyKind, baseY: number, height: n
   return [baseY + Math.min(0.22, height * 0.12), baseY + height * 1.05];
 }
 
+/** Capsule endpoints lie INSIDE the silhouette; radius is applied only once.
+ * Prevents shots above heads or outside the body counting as hits. */
+export function enemyHitCapsule(kind:EnemyKind,baseY:number,height:number,radius:number){
+ const [bottom,top]=getEnemyVerticalBounds(kind,baseY,height);
+ const lo=kind==='oracleboss'||kind==='veilboss'||kind==='squid'||kind==='prophet'||kind==='wraith'||kind==='gargoyle'?bottom:baseY;
+ const r=Math.max(.24,Math.min(radius*.90,(top-lo)*.49));
+ return {bottom:lo+r,top:top-r,radius:r};
+}
+
 export function segmentVsPointDistSq(
   ax: number,
   ay: number,

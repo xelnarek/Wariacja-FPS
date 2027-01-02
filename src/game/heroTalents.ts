@@ -32,7 +32,7 @@ export const TALENTS: Record<HeroId,Talent> = {
 
 // A single, run-bound choice paired with the first gift from level two onward.
 export const SPECIALIZATIONS = [
-  { id: 'echo', pl: 'Echo · Dzwon co 12 zabójstw aktywuje talent klasy.', en: 'Echo · Every 12 kills, the Bell activates your class talent.' },
+  { id: 'echo', pl: 'Echo · Dzwon co 70 zabójstw aktywuje talent klasy.', en: 'Echo · Every 70 kills, the Bell activates your class talent.' },
   { id: 'vigil', pl: 'Czuwanie · Każda aktywacja talentu trwa o 2 s dłużej.', en: 'Vigil · Every talent activation lasts 2 s longer.' },
   { id: 'zeal', pl: 'Gorliwość · Po zakończeniu talent odnawia się w 1 s zamiast 3 s.', en: 'Zeal · Your talent recovers 1 s after it ends instead of 3 s.' },
 ] as const;

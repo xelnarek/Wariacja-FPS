@@ -22,7 +22,7 @@ import {
   type WeaponSkinId,
 } from './types';
 import type { ProceduralTextures } from './textures';
-import { RARITY_COLORS, type WeaponDropSpec } from './worldRules';
+import type { WeaponDropSpec } from './worldRules';
 import { skinBossTentacle } from './bossMotion';
 import { attachOrnament, makeOrnamentMaterial } from './weaponFinish';
 import { attachArmoryRelief } from './armoryRelief';
@@ -46,6 +46,7 @@ export interface EnemyMeshBundle {
     legs?: THREE.Object3D[];
     petals?: THREE.Object3D[];
     wings?: THREE.Object3D[];
+    attackArms?: THREE.Object3D[];
     shield?: THREE.Object3D;
     bell?: THREE.Object3D;
     orbitEyes?: THREE.Object3D[];
@@ -547,23 +548,24 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
       if (sx > 0) weakPoint = glow;
     }
 
-    for (const s of [-1, 1]) {
-      const armCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(s * 0.38, 1.44, 0.04),
-        new THREE.Vector3(s * 0.48, 1.28, 0.32),
-        new THREE.Vector3(s * 0.4, 1.2, 0.68),
+    parts.attackArms=[];
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();pivot.position.set(side*.38,1.44,.04);
+      const armCurve=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0,0,0),new THREE.Vector3(side*.10,-.16,.28),new THREE.Vector3(side*.02,-.24,.64)
       ]);
-      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve, 12, 0.072, 10, false), bloodFleshMat);
-      const wristBand = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 0.11, 12), bronzeMat);
-      wristBand.rotation.x = Math.PI / 2;
-      wristBand.position.set(s * 0.4, 1.2, 0.64);
-      group.add(arm, wristBand);
-      for (const fi of [-0.035, 0, 0.035]) {
-        const claw = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.32, 6), ironArmorMat);
-        claw.rotation.x = Math.PI / 2 + 0.15;
-        claw.position.set(s * 0.4 + fi, 1.18, 0.84);
-        group.add(claw);
+      const arm = new THREE.Mesh(new THREE.TubeGeometry(armCurve,22,.083,14,false),bloodFleshMat);
+      const wristBand = new THREE.Mesh(new THREE.CylinderGeometry(.104,.086,.16,18),bronzeMat);
+      wristBand.rotation.x=Math.PI/2;wristBand.position.set(side*.02,-.24,.60);pivot.add(arm,wristBand);
+      // Three sharply curved, bevelled talons in a single fitted hand assembly.
+      const palm=new THREE.Mesh(new THREE.SphereGeometry(.115,18,14),boneMat);palm.scale.set(.95,.60,1.25);palm.position.set(side*.02,-.24,.73);pivot.add(palm);
+      const shape=new THREE.Shape();shape.moveTo(-.027,0);shape.quadraticCurveTo(-.052,.19,.014,.39);shape.quadraticCurveTo(.075,.20,.034,0);shape.closePath();
+      for(const fi of [-.072,0,.072]){
+        const geometry=new THREE.ExtrudeGeometry(shape,{depth:.027,curveSegments:12,bevelEnabled:true,bevelSegments:2,bevelSize:.009,bevelThickness:.008});
+        geometry.rotateX(Math.PI/2);
+        const claw=new THREE.Mesh(geometry,ironArmorMat);claw.position.set(side*.02+fi,-.22,.78);claw.rotation.z=fi*2.7;pivot.add(claw);
       }
+      group.add(pivot);parts.attackArms.push(pivot);
     }
   } else if (kind === 'rlyeh') {
     // 3. Sługa R’lyeh: pancerz głębinowy z grzebieniem grzbietowym, anatomiczne oko piersiowe
@@ -1533,101 +1535,68 @@ export function buildRelicModel(kind: RelicKind, tex?: ProceduralTextures): THRE
   return g;
 }
 
-export function buildWeaponDropModel(spec: WeaponDropSpec, tex: ProceduralTextures): THREE.Group {
-  const g = new THREE.Group();
-  const rarityColor = RARITY_COLORS[spec.rarity];
-
-  const plinthMat = new THREE.MeshStandardMaterial({
-    color: 0x4c4657,
-    map: tex.stoneMap,
-    normalMap: tex.stoneNormal,
-    roughness: 0.78,
-    metalness: 0.25,
-  });
-  const ironMat = new THREE.MeshStandardMaterial({
-    color: 0x626778,
-    roughness: 0.34,
-    metalness: 0.86,
-  });
-  const bronzeMat = new THREE.MeshStandardMaterial({
-    color: 0x9c7042,
-    map: tex.bronzeMap,
-    normalMap: tex.bronzeNormal,
-    roughness: 0.36,
-    metalness: 0.84,
-  });
-  const sigilMat = new THREE.MeshStandardMaterial({
-    color: rarityColor,
-    emissive: rarityColor,
-    emissiveIntensity: 0.85,
-    roughness: 0.25,
-  });
-
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.56, 0.28, 6), plinthMat);
-  plinth.position.y = 0.14;
-  const sigilRing = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.035, 6, 24), sigilMat);
-  sigilRing.rotation.x = Math.PI / 2;
-  sigilRing.position.y = 0.06;
-  g.add(plinth, sigilRing);
-
-  const weaponGroup = new THREE.Group();
-  weaponGroup.position.y = 0.92;
-  weaponGroup.rotation.z = 0.25;
-
-  if (spec.weapon === 'halberd') {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.04, 1.35, 6), bronzeMat);
-    const axe = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.34, 0.05), ironMat);
-    axe.position.set(0.16, 0.45, 0);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.35, 4), sigilMat);
-    tip.position.y = 0.78;
-    weaponGroup.add(pole, axe, tip);
-  } else if (spec.weapon === 'mercurypistol') {
-    for (const sx of [-0.14, 0.14]) {
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.55, 6), ironMat);
-      barrel.rotation.x = Math.PI / 2;
-      barrel.position.set(sx, 0, -0.05);
-      const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.08), bronzeMat);
-      grip.position.set(sx, -0.14, 0.15);
-      weaponGroup.add(barrel, grip);
-    }
-    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.08, 0), sigilMat);
-    weaponGroup.add(core);
-  } else if (spec.weapon === 'plaguebell') {
-    const bell = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, 0.44, 8), bronzeMat);
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), sigilMat);
-    core.position.y = -0.12;
-    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.35, 6), ironMat);
-    handle.position.y = 0.36;
-    weaponGroup.add(bell, core, handle);
-  } else if (spec.weapon === 'scythe') {
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 0.85), bronzeMat);
-    const prod = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.08), ironMat);
-    prod.position.z = -0.28;
-    weaponGroup.add(stock, prod);
-  } else if (spec.weapon === 'lance') {
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.06, 0.88, 8), ironMat);
-    barrel.rotation.x = Math.PI / 2;
-    weaponGroup.add(barrel);
-  } else if (spec.weapon === 'emberstar') {
-    const thurible = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), bronzeMat);
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), sigilMat);
-    weaponGroup.add(thurible, orb);
-  } else if (spec.weapon === 'stormorb') {
-    const book = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.56), bronzeMat);
-    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), sigilMat);
-    gem.position.y = 0.16;
-    weaponGroup.add(book, gem);
-  } else {
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.7, 6), ironMat);
-    barrel.rotation.x = Math.PI / 2;
-    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.1), bronzeMat);
-    grip.position.set(0, -0.14, 0.2);
-    weaponGroup.add(barrel, grip);
+/** Display the actual weapon silhouette on a low, non-emissive reliquary.
+ * Copies own geometry and materials, sharing only the engine texture atlas. */
+export function buildWeaponDropModel(spec: WeaponDropSpec, tex: ProceduralTextures, source:THREE.Group): THREE.Group {
+ const g=new THREE.Group();
+ const stone=new THREE.MeshStandardMaterial({color:0x706963,map:tex.stoneMap,normalMap:tex.stoneNormal,roughness:.89,metalness:.08});
+ const iron=new THREE.MeshStandardMaterial({color:0x5d5954,roughness:.63,metalness:.72});
+ const bronze=new THREE.MeshStandardMaterial({color:0x99805e,map:tex.bronzeMap,normalMap:tex.bronzeNormal,roughness:.64,metalness:.58});
+ const linen=new THREE.MeshStandardMaterial({color:0xc2b7a0,roughness:.96,metalness:0});
+ const base=new THREE.Mesh(new THREE.CylinderGeometry(.86,.99,.22,12),stone);base.position.y=.11;g.add(base);
+ const lower=new THREE.Mesh(new THREE.CylinderGeometry(.63,.78,.13,12),bronze);lower.position.y=.27;g.add(lower);
+ for(const side of [-1,1]){
+  const rail=new THREE.Mesh(new THREE.CylinderGeometry(.055,.078,.91,12),iron);rail.position.set(side*.67,.78,0);g.add(rail);
+  const finial=new THREE.Mesh(new THREE.SphereGeometry(.09,14,10),bronze);finial.position.set(side*.67,1.27,0);g.add(finial);
+ }
+ const table=new THREE.Mesh(new RoundedBoxGeometry(1.82,.13,1.02,3,.04),stone);table.position.y=1.15;g.add(table);
+ const runner=new THREE.Mesh(new RoundedBoxGeometry(1.59,.035,.80,2,.014),linen);runner.position.y=1.235;g.add(runner);
+ // A high, narrow pennant works as a recognizable silhouette at distance.
+ const pole=new THREE.Mesh(new THREE.CylinderGeometry(.025,.037,2.1,14),iron);pole.position.set(.82,1.28,-.38);g.add(pole);
+ const knob=new THREE.Mesh(new THREE.OctahedronGeometry(.10,1),bronze);knob.position.set(.82,2.39,-.38);g.add(knob);
+ const cloth=new THREE.MeshStandardMaterial({color:0x67433b,roughness:.96,side:THREE.DoubleSide});
+ const bannerShape=new THREE.Shape();bannerShape.moveTo(-.23,.33);bannerShape.lineTo(.23,.33);bannerShape.lineTo(.23,-.26);bannerShape.lineTo(0,-.39);bannerShape.lineTo(-.23,-.26);bannerShape.closePath();
+ const flag=new THREE.Mesh(new THREE.ShapeGeometry(bannerShape,8),cloth);flag.position.set(.58,2.03,-.35);g.add(flag);
+ const emblem=new THREE.Mesh(new THREE.TorusGeometry(.11,.017,8,4),linen);emblem.rotation.z=Math.PI/4;emblem.position.set(.58,2.08,-.326);g.add(emblem);
+ // Three engraved notches signify the rarity without neon.
+ const rank=spec.rarity==='ancient'?3:spec.rarity==='cursed'?2:1;
+ for(let i=0;i<rank;i++){
+  const mark=new THREE.Mesh(new THREE.BoxGeometry(.075,.035,.035),bronze);
+  mark.position.set((i-(rank-1)/2)*.14,.28,.66);g.add(mark);
+ }
+ const weaponGroup=new THREE.Group();weaponGroup.name='LootWeaponDisplay';
+ const display=source.clone(true);display.visible=true;display.rotation.set(0,0,0);display.position.set(0,0,0);
+ const omit:THREE.Object3D[]=[];
+ display.traverse(o=>{if(o!==display&&(o.name==='HeldGripGlove'||!o.visible))omit.push(o)});
+ for(const o of omit)o.removeFromParent();
+ const mats=new Map<THREE.Material,THREE.Material>(),geos=new Map<THREE.BufferGeometry,THREE.BufferGeometry>();
+ const material=(m:THREE.Material)=>{
+  let copy=mats.get(m);
+  if(!copy){copy=m.clone();if(copy instanceof THREE.MeshStandardMaterial){
+    copy.emissive.setHex(0);copy.emissiveIntensity=0;copy.roughness=Math.max(.56,copy.roughness);
+    copy.color.lerp(new THREE.Color(0x9a8d7b),.22);
+   }mats.set(m,copy);}
+  return copy;
+ };
+ display.traverse(o=>{
+  if(o instanceof THREE.Mesh){
+   const old=o.geometry as THREE.BufferGeometry;const geo=geos.get(old)??old.clone();geos.set(old,geo);o.geometry=geo;
+   o.material=Array.isArray(o.material)?o.material.map(material):material(o.material);
+   o.castShadow=false;o.receiveShadow=true;
   }
-
-  g.add(weaponGroup);
-  g.userData.weaponMesh = weaponGroup;
-  return g;
+ });
+ // Horizontal weapons are displayed broadside; polearms stay diagonal upright.
+ display.rotation.y=Math.PI/2;
+ if(spec.weapon==='halberd')display.rotation.z=-.42;
+ weaponGroup.add(display);weaponGroup.updateMatrixWorld(true);
+ const box=new THREE.Box3().setFromObject(display);
+ const size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());
+ const scale=Math.min(2.5,1.8/Math.max(.15,size.x,size.y,size.z));
+ display.scale.multiplyScalar(scale);display.position.sub(center.multiplyScalar(scale));
+ display.position.y+=size.y*scale/2+.035;
+ weaponGroup.position.y=1.255;
+ g.add(weaponGroup);g.userData.weaponMesh=weaponGroup;
+ return g;
 }
 
 export function buildGauntletRig(

@@ -226,7 +226,7 @@ export function BlackAltarModal({
                 {t.forgeBtn} · {t.dualAltNames[hud.focusMode]}
               </div>
               <div className="mt-1 text-xs sm:text-sm text-[#ddd1bf]">
-                <div className="text-[#a5ddc5] tabular-nums">AUTO ×12 · {forgeBonus(28)} {lang==='pl'?'obrażeń':'damage'}</div>
+                <div className="text-[#a5ddc5] tabular-nums">AUTO ×70 · {forgeBonus(28)} {lang==='pl'?'obrażeń':'damage'}</div>
                 <div>{lang==='pl'?'Promień':'Radius'} {forgeBonus(15)} · {lang==='pl'?'Fala':'Wave'} {forgeBonus(20)}</div>
                 {!forgeMax && <div>{lang==='pl'?'Zakup natychmiast odnawia PPM.':'Purchase resets alt fire immediately.'}</div>}
               </div>

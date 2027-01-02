@@ -9,8 +9,8 @@ export function shotEffects(weapon: FocusMode | undefined, hero: HeroId, drop: W
   const pearl = amulets.includes('blackPearl');
   const virtue = mind === 'virtue';
   const baseChance = virtue ? 0.2 : inLight || pearl || campCrit > 0 ? 0.1 : 0;
-  const burn = weapon === 'plaguebell' ? 2.1 : weapon === 'emberstar' ? 1.9 : 0;
-  const bleed = weapon === 'halberd' ? 2.1 : weapon === 'scythe' ? 1.85 : 0;
+  const burn = weapon === 'plaguebell' ? 1.08 : weapon === 'emberstar' ? .92 : 0;
+  const bleed = weapon === 'halberd' ? 1.12 : weapon === 'scythe' ? .98 : 0;
   const salt = amulets.includes('ironLantern') && amulets.includes('saltPouch') ? 1.3 : 1;
   return {
     critChance: Math.min(1, baseChance + (pearl ? 0.1 : 0) + campCrit + (affix?.critAdd ?? 0)),
@@ -19,7 +19,7 @@ export function shotEffects(weapon: FocusMode | undefined, hero: HeroId, drop: W
     executeRank: skills.executioner ?? 0,
     burn: burn * damage * salt + (affix?.affix === 'ember' ? affix.dotBonus : 0),
     bleed: bleed * damage + (affix?.affix === 'bleeding' ? affix.dotBonus : 0),
-    healOnHit: bleed > 0 && amulets.includes('bleedingChalice') ? 2 : 0,
+    healOnHit: bleed > 0 && amulets.includes('bleedingChalice') ? 1 : 0,
     healOnKill: affix?.lifesteal ?? 0,
     slow: (perks.anchor ?? 0) > 0,
     chain: perks.bloodchain ?? 0,

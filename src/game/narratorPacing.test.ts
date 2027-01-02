@@ -4,7 +4,7 @@ import { COPY } from './i18n';
 import { hasRecordedPolishLine } from './narration';
 
 describe('narrator pacing', () => {
-  it('never speaks the automatically repeated twelve-kill chain', () => {
+  it('never speaks the automatically repeated seventy-kill chain', () => {
     const pacing = new NarratorPacing();
     for (const key of ['nova','dualAlt','undertow','afterimage','lantern','execute'] as const) {
       expect(pacing.select(key, 100)).toBeNull();

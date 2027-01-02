@@ -414,7 +414,7 @@ export function ArmoryModal({
             <div className="space-y-1 text-[13px] leading-relaxed text-[#e2d4c2]">
               <p><b className="text-[#ffce89]">{pl?'LPM':'LMB'} · </b>{t.weaponModes[previewMode].mode1}</p>
               <p><b className="text-[#ffce89]">{pl?'PPM':'RMB'} · </b>{t.weaponModes[previewMode].mode2} · {cost} · {number(stats.mode2Cooldown)} s</p>
-              <p><b className="text-[#ffce89]">AUTO ×12 · </b>{t.dualAltNames[previewMode]} · {pl?'po 12 zabójstwach':'after 12 kills'}</p>
+              <p><b className="text-[#ffce89]">AUTO ×70 · </b>{t.dualAltNames[previewMode]} · {pl?'po 70 zabójstwach':'after 70 kills'}</p>
             </div>
             <div className="grid gap-2 sm:grid-cols-2">
               {(['a','b'] as const).map(choice => {
