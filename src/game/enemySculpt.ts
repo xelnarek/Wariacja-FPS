@@ -367,9 +367,7 @@ export function sculptEnemyDetails(kind:EnemyKind,group:THREE.Group,parts:EnemyM
       for(const side of [-1,1]){
         b.tube('bone',[[side*.16,1.53,.28],[side*.23,1.42,.39],[side*.18,1.30,.42]],.025,.007,13,9);
         b.tube('bronze',[[side*.18,1.16,.52],[side*.28,.93,.58],[side*.20,.72,.61]],.013,.005,16,8);
-        b.band('bronze',[side*.47,1.10,.48],.047,.008,[0,side*.12,side*.24],Math.PI*1.15,[.78,1,1]);
       }
-      b.ell('bronze',[0,1.34,.40],[.055,.12,.038],[0,0,0],.08,16,10);
     },15);
   }else if(kind==='mimic'){
     micro(b=>{
