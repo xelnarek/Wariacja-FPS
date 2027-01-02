@@ -45,8 +45,8 @@ class FormBatch {
 
   tube(surface: Surface, points: Point[], radius: number, tip = 0.003, radial = 7, axial = 14): void {
     const curve = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
-    const safeAxial = Math.min(14, Math.max(7, axial));
-    const safeRadial = Math.min(7, Math.max(5, radial));
+    const safeAxial = Math.min(12, Math.max(7, axial));
+    const safeRadial = Math.min(6, Math.max(5, radial));
     const geometry = new THREE.TubeGeometry(curve, safeAxial, radius, safeRadial, false);
     const position = geometry.getAttribute('position');
     const center = new THREE.Vector3();
@@ -71,7 +71,7 @@ class FormBatch {
     const delta = to.clone().sub(from);
     const length = delta.length();
     if (length < 0.025) return;
-    const geometry = new THREE.ConeGeometry(radius, length, radial, 2);
+    const geometry = new THREE.ConeGeometry(radius, length, Math.min(6, radial), 2);
     const orientation = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
     const midpoint = from.clone().add(to).multiplyScalar(0.5);
     geometry.applyMatrix4(new THREE.Matrix4().compose(midpoint, orientation, new THREE.Vector3(1, 1, 1)));
@@ -93,7 +93,7 @@ class FormBatch {
   }
 
   arc(surface: Surface, center: Point, radius: number, thickness: number, start: number, arc: number, rotation = 0): void {
-    const geometry = new THREE.TorusGeometry(radius, thickness, 6, 24, arc);
+    const geometry = new THREE.TorusGeometry(radius, thickness, 4, 14, arc);
     geometry.rotateZ(rotation);
     geometry.translate(...center);
     this.add(surface, geometry);
