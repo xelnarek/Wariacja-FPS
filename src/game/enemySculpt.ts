@@ -59,13 +59,17 @@ class Relief {
 function install(target:THREE.Object3D|undefined,key:string,materials:EnemySculptMaterials,make:(b:Relief)=>void,distance=14){
   if(!target)return;
   const lod=new THREE.LOD();lod.name='EnemySculpt_'+key;
-  for(const [quality,suffix,range] of [[1,'near',0],[.55,'far',distance]] as const){
+  // Push close-up anatomy above the previous tessellation while keeping a
+  // compact distance mesh. The near level is culled by THREE.LOD; no extra
+  // draw calls are introduced because each material surface is still batched.
+  for(const [quality,suffix,range] of [[1.16,'near',0],[.60,'far',distance]] as const){
     const id=key+'_'+suffix;let cooked=cache.get(id);if(!cooked){
       // Common hordes get restrained default tessellation while bosses retain
       // their full close-up sculpture. The far level keeps every silhouette
       // feature with fewer radial/axial segments rather than hiding anatomy.
       const boss=key.startsWith('oracle')||key.startsWith('veilboss')||key.startsWith('cardinal');
-      const builder=new Relief(boss?quality:quality*(range===0?.81:.80));make(builder);cooked=builder.cook();cache.set(id,cooked);
+      const sculptQuality=boss?quality:quality*(range===0?.80:.80);
+      const builder=new Relief(sculptQuality);make(builder);cooked=builder.cook();cache.set(id,cooked);
     }
     const g=new THREE.Group();g.name='Sculpt_'+suffix;
     for(const [surface,geometry] of cooked){const m=new THREE.Mesh(geometry,materials[surface]);m.name=surface+' relief';m.castShadow=surface!=='weak'&&surface!=='socket';m.receiveShadow=true;g.add(m);}
