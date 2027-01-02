@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('Polish clips decode and twelve actual kills activate SFX without repetitive speech', async ({page}) => {
+test('Polish clips decode and seventy actual kills activate SFX without repetitive speech', async ({page}) => {
   const errors: string[] = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.route('http://127.0.0.1:4263/audio-qa', r => r.fulfill({ contentType:'text/html', body:'<body><button id="unlock">Unlock audio</button><div id="game" style="width:960px;height:540px"></div></body>' }));
@@ -34,12 +34,13 @@ test('Polish clips decode and twelve actual kills activate SFX without repetitiv
       decoded.push([key,narrator.source.buffer.duration]);
     }
     narrator.stop();spoken.length=0;
-    for(let i=0;i<24;i++){
+    for(let i=0;i<140;i++){
       e.spawnEnemy('squid',e.playerPos.clone().set(0,0,9),true);
       e.damageEnemy(e.enemies.length-1,9999,false,false);
       if(e.phase!=='playing') throw Error('Unexpected game phase '+e.phase);
       e.advanceChain(.01);
       if(e.echoWeapon)e.advanceChain(.7);
+      if(special.length!==Math.floor((i+1)/70))throw Error('Incorrect special threshold at kill ' +(i+1));
     }
     // The follow-up echo is also speech-free.
     e.updateBellEcho(1.0);e.updateBellEcho(1.0);
@@ -48,7 +49,7 @@ test('Polish clips decode and twelve actual kills activate SFX without repetitiv
   });
   console.log('NARRATOR',result);
   expect(result.decoded).toBe(32);
-  expect(result.kills).toBe(24);
+  expect(result.kills).toBe(140);
   expect(result.special).toHaveLength(2);
   expect(result.spoken.filter(k=>['nova','dualAlt','undertow','afterimage','lantern','execute'].includes(k))).toEqual([]);
   expect(errors).toEqual([]);

@@ -112,8 +112,8 @@ function renderBlip(blip: RadarBlip, idx: number) {
       <polygon
         key={idx}
         points={`${cx},${cy - 4} ${cx + 3.8},${cy} ${cx},${cy + 4} ${cx - 3.8},${cy}`}
-        fill="#f09a42"
-        stroke="#ffd166"
+        fill="none"
+        stroke="#e0d4bc"
         strokeWidth="0.8"
       />
     );
@@ -227,6 +227,12 @@ export function HudOverlay({
         />
       )}
 
+      {hud.lootMarks?.map((mark,i)=><div key={i} aria-hidden className="pointer-events-none absolute -translate-x-1/2 -translate-y-full flex flex-col items-center"
+        style={{left:`${mark.x}%`,top:`${mark.y}%`}}>
+        <div className="flex items-center gap-1 border border-[#beb19b]/70 bg-[#151312]/90 px-2 py-1 text-[10px] font-semibold text-[#e1d7c3]">
+          <span className="text-[#beb19b]">◇</span>{t.focusNames[mark.weapon]} <span className="text-[#a99c86]">{mark.distance} m</span>
+        </div><span className="h-2 w-px bg-[#beb19b]/80" />
+      </div>)}
       {hud.healthMarks.map(m => <div key={m.id} aria-hidden className="absolute -translate-x-1/2 -translate-y-full"
         style={{left:m.x+'%',top:m.y+'%',width:m.focus?'clamp(48px,8dvh,88px)':'clamp(29px,5dvh,56px)',opacity:m.focus?1:.86}}>
         {m.focus && <div className="text-center text-[10px] font-bold text-amber-50 tabular-nums [text-shadow:0_1px_3px_black,0_0_3px_black]">{Math.ceil(m.fraction*100)}%</div>}
@@ -732,10 +738,10 @@ export function HudOverlay({
             onClick={onPickupWeaponDrop}
             className="pointer-events-auto absolute left-1/2 top-28 flex w-max max-w-[92vw] -translate-x-1/2 cursor-pointer items-center gap-1.5 whitespace-normal border px-3.5 py-1.5 text-xs font-bold tracking-[0.12em] shadow-xl transition-all hover:scale-105"
             style={{
-              borderColor: RARITY_HEX[hud.nearWeaponDrop.rarity],
+              borderColor: '#b2a38c',
               backgroundColor: 'rgba(14, 10, 18, 0.96)',
-              color: RARITY_HEX[hud.nearWeaponDrop.rarity],
-              boxShadow: `0 0 18px ${RARITY_HEX[hud.nearWeaponDrop.rarity]}48`,
+              color: '#e1d7c3',
+              boxShadow: '0 4px 12px #080708aa',
             }}
           >
             <Sparkles className="h-3.5 w-3.5" />

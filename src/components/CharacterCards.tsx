@@ -161,7 +161,7 @@ function CharacterCard({
         <div className="flex items-start gap-1.5 text-[#f0cf95]">
           <Swords className="mt-0.5 h-3.5 w-3.5 shrink-0" style={{ color: meta.accentHex }} />
           <span className="font-semibold">{t.focusNames[meta.startForm]}
-            <span className="block pt-1 font-normal text-stone-300">AUTO ×12 · {t.dualAltNames[meta.startForm]}</span>
+            <span className="block pt-1 font-normal text-stone-300">AUTO ×70 · {t.dualAltNames[meta.startForm]}</span>
             <span className="block pt-1 font-normal text-teal-200">{t.tier} 2 + {AMULET_DEFS[EVOLUTION[meta.startForm]].name[lang]} → {t.evolvedNames[meta.startForm]}</span>
           </span>
         </div>

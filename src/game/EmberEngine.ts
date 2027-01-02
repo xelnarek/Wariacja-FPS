@@ -1,3 +1,5 @@
+import {makeHostileCore,hostileCoreFor,type HostileCore} from './hostileCore';
+import {SPECIAL_KILLS,recoverLegacySpecialKills,effectiveRunDamage,rangedLead,weakPointHitRadius,crowdControlScale,HOSTILE_SHOT} from './challengeBalance';
 import {advanceMelee,inMeleeArc,meleeConcurrency,meleeProfile,nearSpawnCandidates} from './meleeAttack';
 import { enemyDetailBudget,selectEnemyDetails,speciesDetailLimit,type EnemyDetailCandidate } from './enemyLodBudget';
 import { NarratorPacing } from './narratorPacing';
@@ -30,7 +32,7 @@ import { weaponStats, shotEffects, EVOLUTION, relicEvolution, secondaryRecipe } 
 import { cardinalAttack, chooseThreat, isShooter, pactToll, pressure } from './director';
 import { FireBuffer, movementAxes, resolveKey } from './input';
 import { FrameTimes, SimulationClock } from './simulation';
-import { _colHit, _segHit, getEnemyVerticalBounds, resolveCircleVsArenaCollider, segmentVsArenaCollider, segmentVsPointDistSq, segmentVsVerticalCapsuleDistSq } from './physics';
+import { _colHit, _segHit, getEnemyVerticalBounds, enemyHitCapsule, resolveCircleVsArenaCollider, segmentVsArenaCollider, segmentVsPointDistSq, segmentVsVerticalCapsuleDistSq } from './physics';
 import * as THREE from 'three/webgpu';
 import {
   ARENA_CONSTANTS,
@@ -426,6 +428,7 @@ export class EmberEngine {
 
   // Shared geometries
   private spellCores = new Map<FocusMode, THREE.BufferGeometry>();
+  private hostileCores = new Map<HostileCore,THREE.BufferGeometry>();
   private projGeo: THREE.OctahedronGeometry;
   private spireGeo: THREE.ConeGeometry;
   private orbGeo: THREE.IcosahedronGeometry;
@@ -676,7 +679,7 @@ export class EmberEngine {
   }
   private nearWeaponDrop: WeaponDropEntity | null = null;
   private killstreakCount = 0;
-  private readonly killstreakTarget = 12;
+  private readonly killstreakTarget = SPECIAL_KILLS;
   private pendingSpecial: FocusMode | null = null;
   private echoWeapon: FocusMode | null = null;
   private echoDelay = 0;
@@ -905,6 +908,7 @@ export class EmberEngine {
 
     // Shared geometries
     for(const mode of FOCUS_ORDER) this.spellCores.set(mode,makeSpellCore(WEAPON_FEEDBACK[mode].mark));
+    for(const kind of ['eye','venom','cinder'] as const)this.hostileCores.set(kind,makeHostileCore(kind));
     this.projGeo = new THREE.OctahedronGeometry(0.24, 0);
     this.spireGeo = new THREE.ConeGeometry(0.16, 0.84, 6);
     this.spireGeo.rotateX(Math.PI / 2);
@@ -2291,7 +2295,7 @@ export class EmberEngine {
     const muzzleWorld = _vecC;
     this.gauntlet.syncMuzzle(this.focusMode,this.shotParity);
     this.gauntlet.flare.getWorldPosition(muzzleWorld);
-    const dmg = meta.damage * this.bonusDmgMult * dropBonus * (relic ? relic.damageScale : evolved ? 1.28 : 1.0);
+    const dmg = meta.damage * effectiveRunDamage(this.bonusDmgMult) * dropBonus * (relic ? relic.damageScale : evolved ? 1.28 : 1.0);
     const color = this.getActiveWeaponColor();
 
     this.recoil = Math.min(0.36, this.recoil + 0.28);
@@ -2351,9 +2355,9 @@ export class EmberEngine {
         if (foe.pos.distanceTo(this.playerPos) <= cleaveR + foe.radius) {
           foe.slowTimer = Math.max(foe.slowTimer, 2.8);
           foe.bleedTimer = Math.max(foe.bleedTimer, 4.5);
-          foe.bleedDps = Math.max(foe.bleedDps, 2.2 * this.bonusDmgMult);
+          foe.bleedDps = Math.max(foe.bleedDps, 1.15 * effectiveRunDamage(this.bonusDmgMult));
           const push = foe.pos.clone().sub(this.playerPos).setY(0).normalize();
-          this.damageEnemy(k, dmg * 1.4, true, false, false, foe.pos, push, (relic ? 6.1 : 4.2) * (heavy ? 1.5 : 1));
+          this.damageEnemy(k, dmg * 1.15, false, false, false, foe.pos, push, (relic ? 6.1 : 4.2) * (heavy ? 1.5 : 1));
         }
       }
       if (this.ammoMap.halberd <= 0) this.reloadWeapon();
@@ -2395,7 +2399,7 @@ export class EmberEngine {
         if (foe.pos.distanceTo(this.playerPos) <= 13.5 + foe.radius) {
           foe.slowTimer = Math.max(foe.slowTimer, 4.2);
           foe.burnTimer = Math.max(foe.burnTimer, 4.4);
-          foe.burnDps = Math.max(foe.burnDps, 2.1 * this.bonusDmgMult);
+          foe.burnDps = Math.max(foe.burnDps, 1.12 * effectiveRunDamage(this.bonusDmgMult));
           const push = foe.pos.clone().sub(this.playerPos).setY(0).normalize();
           this.damageEnemy(k, dmg * 1.35, false, false, false, foe.pos, push, 3.2);
         }
@@ -2418,7 +2422,7 @@ export class EmberEngine {
         maxLife: (relic ? 4.2 : 3.4) + (this.armory.mods.stormorb === 'b' ? 0 : .8),
         pullRadius: relic ? 12.5 : 9.5 * (this.amulets.includes('voidHeart') ? 1.25 : 1),
         tickTimer: 0.25,
-        damage: dmg * 1.45,
+        damage: dmg * 1.08,
       });
       this.spawnShockwave(targetPos, 0x35c9a8, relic ? 8.5 : 5.5, 0.48);
     }
@@ -3496,7 +3500,7 @@ export class EmberEngine {
     if (saved.checkpoint) {
       this.restoreCheckpoint(saved.checkpoint);
     } else {
-      this.killstreakCount = Math.max(0, Math.min(this.killstreakTarget, Math.round(saved.novaCharge * this.killstreakTarget / 100)));
+      this.killstreakCount = recoverLegacySpecialKills(saved.novaCharge);
       this.spawnEnemy('cultist');
       this.spawnEnemy('squid');
       if (this.wave >= 3) this.spawnEnemy('ripper');
@@ -3717,8 +3721,9 @@ export class EmberEngine {
       this.relics.push({kind, age, pos: vector(pos), group});
     }
     for (const {spec, age, pos} of c.drops) {
-      const group = buildWeaponDropModel(spec, this.tex);
+      const group = buildWeaponDropModel(spec, this.tex, this.gauntlet.weaponForms[spec.weapon]);
       group.position.fromArray(pos);
+      group.rotation.y=Math.atan2(this.playerPos.x-pos[0],this.playerPos.z-pos[2]);
       this.scene.add(group);
       this.weaponDrops.push({spec, age, pos: vector(pos), group});
     }
@@ -4736,7 +4741,7 @@ export class EmberEngine {
         for (let k = this.enemies.length - 1; k >= 0; k--) {
           const e = this.enemies[k];
           if (e.pos.distanceTo(bh.pos) <= pullRadius * 0.72 + e.radius) {
-            this.damageEnemy(k, bh.damage * 0.55, false, true, false, e.pos);
+            this.damageEnemy(k, bh.damage * 0.42, false, true, false, e.pos);
           }
         }
       }
@@ -5012,8 +5017,8 @@ export class EmberEngine {
       drop.group.position.copy(drop.pos);
       const weaponMesh = drop.group.userData.weaponMesh as THREE.Object3D | undefined;
       if (weaponMesh) {
-        weaponMesh.rotation.y += dt * 1.8;
-        weaponMesh.position.y = 0.88 + Math.sin(drop.age * 2.8) * 0.14;
+        // Static physical stand; rotate the whole display only when the drop is placed.
+        weaponMesh.position.y = 1.255;
       }
       const d = Math.hypot(this.playerPos.x - drop.pos.x, this.playerPos.z - drop.pos.z);
       if (d < 3.2 && d < nearestDist) {
@@ -5060,12 +5065,29 @@ export class EmberEngine {
       pos = new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
     }
     pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
-    const group = buildWeaponDropModel(spec, this.tex);
+    // A reward must never be embedded in altar/column geometry.
+    const start=pos.clone();
+    const clear=(p:THREE.Vector3)=>!this.arena.colliders.some(c=>resolveCircleVsArenaCollider(p.x,p.z,0,2.4,.85,c))&&
+      !this.weaponDrops.some(w=>w.pos.distanceToSquared(p)<3.2);
+    let placed=false;
+    for(const centre of [start,this.playerPos,new THREE.Vector3()]){
+      for(let i=0;i<33;i++){
+        const angle=i*2.39996323,r=i===0?0:1.55+Math.floor(i/4)*1.3;
+        pos.set(centre.x+Math.cos(angle)*r,0,centre.z+Math.sin(angle)*r);
+        const d=Math.hypot(pos.x,pos.z);if(d>this.arenaRadius-1.6)pos.multiplyScalar((this.arenaRadius-1.6)/d);
+        if(clear(pos)){placed=true;break;}
+      }
+      if(placed)break;
+    }
+    // The player cannot occupy solid cover; use their location only in the
+    // pathological case that all three searches fail.
+    if(!placed)pos.set(this.playerPos.x,0,this.playerPos.z);
+    const group = buildWeaponDropModel(spec, this.tex, this.gauntlet.weaponForms[spec.weapon]);
     group.position.copy(pos);
+    group.rotation.y=Math.atan2(this.playerPos.x-pos.x,this.playerPos.z-pos.z);
     this.scene.add(group);
     this.weaponDrops.push({ spec, group, pos, age: 0 });
-    this.spawnShockwave(pos, RARITY_COLORS[spec.rarity], 3.8, 0.4);
-    this.spawnSparks(pos, RARITY_COLORS[spec.rarity], 10);
+    this.audio.playRelic();
   }
 
   private updateExecuteTarget(): void {
@@ -5442,7 +5464,7 @@ export class EmberEngine {
     const dropDmg = (this.activeWeaponDrop && this.activeWeaponDrop.weapon === this.focusMode)
       ? this.activeWeaponDrop.dmgMult
       : 1.0;
-    const dmg = meta.damage * focusDmgMult * pactDmg * mindDmgMult * this.bonusDmgMult * dropDmg * (relic ? 1.10 : evolved ? 1.26 : 1.0);
+    const dmg = meta.damage * focusDmgMult * pactDmg * mindDmgMult * effectiveRunDamage(this.bonusDmgMult) * dropDmg * (relic ? 1.10 : evolved ? 1.26 : 1.0);
     const spreadTight = Math.pow(0.75, this.perks.focus ?? 0);
     const extraEcho = (this.perks.echo ?? 0) > 0 && this.shotParity % 2 === 0 ? this.perks.echo! : 0;
     let totalCount = meta.count + extraEcho;
@@ -5572,7 +5594,7 @@ export class EmberEngine {
     }
     let geo: THREE.BufferGeometry = this.projGeo;
     if (!fromPlayer) {
-      geo = this.orbGeo;
+      geo = this.hostileCores.get(hostileCoreFor(color)) ?? this.orbGeo;
     } else if (kind === 'halberd') {
       geo = this.crescentGeo;
     } else if (kind === 'plaguebell') {
@@ -5630,7 +5652,8 @@ export class EmberEngine {
     group.scale.setScalar(1);
     group.quaternion.identity();
     const coreColor=(core.material as THREE.MeshBasicMaterial).color;
-    coreColor.setHex(fromPlayer?color:0xffcf78);
+    coreColor.setHex(color);
+    if(!fromPlayer)coreColor.lerp(_whiteHot,.18);
     if(fromPlayer && kind!=='halberd' && kind!=='plaguebell')coreColor.lerp(_whiteHot,.21);
     group.position.copy(origin);
     core.rotation.set(0, 0, 0);
@@ -5652,7 +5675,7 @@ export class EmberEngine {
     } else {
       core.scale.setScalar(baseScale * 0.85);
     }
-    if (kind === 'daggers') group.lookAt(_vecB.copy(origin).add(dir));
+    if (!fromPlayer || kind === 'daggers') group.lookAt(_vecB.copy(origin).add(dir));
     const trailAnchor = origin.clone();
     if (fromPlayer && origin.distanceToSquared(this.camera.position) < 1.5) {
       // Twin relics originate at distinct visible muzzle positions, even within a salvo.
@@ -5665,7 +5688,7 @@ export class EmberEngine {
 
     const effects = shotEffects(kind, this.runConfig.hero, this.activeWeaponDrop, this.amulets,
       this.perks, this.skillTree, this.inLight, this.mindState, this.bloodfuryRemaining > 0,
-      this.campCritBonus, this.bonusCritBonus, this.bonusDmgMult, this.hasSynergy('cryoVolley'));
+      this.campCritBonus, this.bonusCritBonus, effectiveRunDamage(this.bonusDmgMult), this.hasSynergy('cryoVolley'));
     if (fromPlayer && !restored && this.talentUntil > this.elapsed) {
       const mastery=talentMastery(this.runConfig.hero,this.talentActivations);
       switch (this.runConfig.hero) {
@@ -6029,7 +6052,7 @@ export class EmberEngine {
       if (!info.isBoss && !this.trainingMode) {
         // Old center-relative rings stranded slower melee on the far edge. Prefer
         // a safe, clear ring around the player without ever spawning in reach.
-        const preferred = (this.elapsed<8?23:18)+(this.difficulty==='nightmare'?-2:this.difficulty==='dread'?-1:0);
+        const preferred = (this.elapsed<8?22:16.5)+(this.difficulty==='nightmare'?-2:this.difficulty==='dread'?-1:0);
         const candidates=nearSpawnCandidates(this.playerPos,this.arenaRadius,info.radius,a,preferred,12);
         for(const candidate of candidates){
           const yy=info.flying?pos.y:groundHeightAt(candidate.x,candidate.z,this.arenaRadius,this.settings.arenaStyle);
@@ -6271,6 +6294,17 @@ export class EmberEngine {
     );
   }
 
+  private fireHostileVolley(e:EnemyEntity,kind:keyof typeof HOSTILE_SHOT,origin:THREE.Vector3,color:number){
+    const profile=HOSTILE_SHOT[kind], distance=Math.hypot(this.playerPos.x-origin.x,this.playerPos.z-origin.z);
+    const lead=rangedLead(distance,profile.speed,this.playerVel.x,this.playerVel.z,profile.lead);
+    const target=this.playerPos.clone().add(new THREE.Vector3(lead.x,1.05,lead.z));
+    if(this.arena.colliders.some(c=>segmentVsArenaCollider(origin.x,origin.y,origin.z,target.x,target.y,target.z,profile.radius,c)))return;
+    const aim=target.sub(origin).normalize();
+    const fan=kind==='gargoyle'&&this.wave>=2?[-.125,0,.125]:kind==='arachnid'&&this.wave>=3?[-.085,.085]:[0];
+    for(const angle of fan)this.spawnProjectile(origin,aim.clone().applyAxisAngle(_up,angle),profile.speed,
+      profile.damage*DIFFICULTY_MODS[this.difficulty].enemyDamage*(fan.length>1?.8:1),false,false,profile.radius,0,1,color);
+  }
+
   private updateEnemies(dt: number): void {
     const diffMod = DIFFICULTY_MODS[this.difficulty];
     let bossActiveLight = false;
@@ -6390,7 +6424,8 @@ export class EmberEngine {
         e.chargeState=intent.phase;e.actionTimer=intent.remaining;
         if(intent.began){
           activeMelee++;
-          e.chargeDir.set(dx,0,dz);
+          const lead=rangedLead(horizDist,Math.max(9,e.speed*melee.lunge),this.playerVel.x,this.playerVel.z,.45);
+          e.chargeDir.set(this.playerPos.x+lead.x-e.pos.x,0,this.playerPos.z+lead.z-e.pos.z).normalize();
           const ox=e.pos.x-this.playerPos.x,oz=e.pos.z-this.playerPos.z;
           this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
         }else if(previousCharge&&intent.phase===0)activeMelee=Math.max(0,activeMelee-1);
@@ -6408,7 +6443,6 @@ export class EmberEngine {
           if(e.kind==='hound')e.pos.y=e.chargeState===2?.18:0;
           else if(!info.flying)e.pos.y=groundHeightAt(e.pos.x,e.pos.z,this.arenaRadius,this.settings.arenaStyle);
           if(e.bundle.weakMat&&e.chargeState===1)e.bundle.weakMat.emissiveIntensity=1.3+2.0*Math.max(0,1-e.actionTimer/melee.windup);
-          if(e.kind==='flagellant'&&e.bundle.parts.bell)e.bundle.parts.bell.rotation.x=e.chargeState===1?-.8:1.0;
           if(e.kind==='paladin'){e.shielded=false;if(e.bundle.parts.shield)e.bundle.parts.shield.position.z=.35;}
         }else if(e.bundle.weakMat&&previousCharge!==0)e.bundle.weakMat.emissiveIntensity=1.3;
       }
@@ -6497,9 +6531,12 @@ export class EmberEngine {
         }
       } else if (e.kind === 'squid') {
         e.orbitAngle += dt * 0.48 * slowFactor;
-        const desiredR = this.arenaRadius * 0.52;
-        e.pos.x += (Math.cos(e.orbitAngle) * desiredR - e.pos.x) * dt * 1.2;
-        e.pos.z += (Math.sin(e.orbitAngle) * desiredR - e.pos.z) * dt * 1.2;
+        const desiredR = Math.min(19,this.arenaRadius*.48);
+        const gx=this.playerPos.x+Math.cos(e.orbitAngle)*desiredR-e.pos.x;
+        const gz=this.playerPos.z+Math.sin(e.orbitAngle)*desiredR-e.pos.z;
+        const gd=Math.hypot(gx,gz)||1;
+        const step=Math.min(gd,e.speed*1.35*slowFactor*dt);
+        e.pos.x+=gx/gd*step;e.pos.z+=gz/gd*step;
         e.pos.y = 2.5 + Math.sin(e.age * 2.4 + e.bobSeed) * 0.45;
         if (e.actionTimer > 0 && e.actionTimer <= 0.55) {
           const charge = 1 - e.actionTimer / 0.55;
@@ -6507,10 +6544,9 @@ export class EmberEngine {
           if (Math.random() < dt * 9) this.spawnSparks(e.pos, 0x46efff, 1, 0.5);
         }
         if (e.actionTimer <= 0) {
-          e.actionTimer = 3.8;
+          e.actionTimer = HOSTILE_SHOT.squid.interval;
           if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.2;
-          const aim = this.playerPos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(e.pos).normalize();
-          this.spawnProjectile(e.pos.clone(), aim, 12, 14 * diffMod.enemyDamage, false, false, 0.28, 0, 1, 0x2e8f7b);
+          this.fireHostileVolley(e,'squid',e.pos.clone(),0x2e8f7b);
           if (this.enemies.length < 26 && this.rng.next() < 0.45) {
             this.spawnEnemy('cultist', e.pos);
           }
@@ -6556,7 +6592,7 @@ export class EmberEngine {
         const previous=e.phaseCycle;
         let t=(previous+dt*slowFactor)%4.6;
         // Don't waste windups well out of combat range.
-        if(previous<2.2&&t>=2.2&&horizDist>12)t=2.1;
+        if(previous<2.2&&t>=2.2&&horizDist>16)t=2.1;
         e.phaseCycle=t;
         if(t>=2.2&&t<3.0){
           e.chargeState=1;
@@ -6566,7 +6602,7 @@ export class EmberEngine {
             this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
           }
         }else if(t>=3.0&&t<3.7){
-          e.chargeState=2;e.pos.addScaledVector(e.chargeDir,e.speed*2.6*slowFactor*dt);
+          e.chargeState=2;e.pos.addScaledVector(e.chargeDir,e.speed*3.05*slowFactor*dt);
         }else{
           e.chargeState=0;e.pos.x+=dx*e.speed*.85*slowFactor*dt;e.pos.z+=dz*e.speed*.85*slowFactor*dt;
         }
@@ -6575,7 +6611,7 @@ export class EmberEngine {
           e.bundle.telegraphRing.rotation.y=Math.atan2(e.chargeDir.x,e.chargeDir.z);
           (e.bundle.telegraphRing.material as THREE.MeshBasicMaterial).opacity=.38+.48*Math.max(0,Math.min(1,(t-2.2)/.8));
         }
-        if(e.bundle.parts.lane){e.bundle.parts.lane.visible=e.chargeState===1;e.bundle.parts.lane.scale.z=e.speed*2.6*.7;}
+        if(e.bundle.parts.lane){e.bundle.parts.lane.visible=e.chargeState===1;e.bundle.parts.lane.scale.z=e.speed*3.05*.7;}
       } else if (e.kind === 'mimic') {
         if (!e.mimicRevealed) {
           e.bundle.group.scale.y = 0.72;
@@ -6642,9 +6678,8 @@ export class EmberEngine {
         e.pos.z += (dz + dx * zig) * e.speed * slowFactor * dt;
         e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
         if (e.actionTimer <= 0) {
-          e.actionTimer = 3.2;
-          const aim = this.playerPos.clone().add(new THREE.Vector3(0, 0.8, 0)).sub(e.pos).normalize();
-          this.spawnProjectile(e.pos.clone().add(new THREE.Vector3(0, 0.6, 0)), aim, 14, 12 * diffMod.enemyDamage, false, false, 0.26, 0, 1, 0x4ba870);
+          e.actionTimer = HOSTILE_SHOT.arachnid.interval;
+          this.fireHostileVolley(e,'arachnid',e.pos.clone().add(new THREE.Vector3(0,.6,0)),0x4ba870);
         }
       } else if (e.kind === 'paladin') {
         e.phaseCycle = (e.phaseCycle + dt * slowFactor) % 5.5;
@@ -6662,10 +6697,6 @@ export class EmberEngine {
         e.pos.x += (dx - dz * Math.sin(e.orbitAngle) * 0.3) * e.speed * burst * slowFactor * dt;
         e.pos.z += (dz + dx * Math.sin(e.orbitAngle) * 0.3) * e.speed * burst * slowFactor * dt;
         e.pos.y = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
-        if (e.bundle.parts.bell) {
-          e.bundle.parts.bell.rotation.x = Math.sin(e.age * 9.5) * 0.75;
-          e.bundle.parts.bell.rotation.z = Math.cos(e.age * 6.0) * 0.4;
-        }
         if (e.bundle.parts.crown) {
           e.bundle.parts.crown.rotation.z += dt * 1.4 * slowFactor;
         }
@@ -6697,21 +6728,9 @@ export class EmberEngine {
           }
         }
         if (e.actionTimer <= 0) {
-          e.actionTimer = 3.4;
+          e.actionTimer = HOSTILE_SHOT.gargoyle.interval;
           if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = 1.4;
-          const aim = this.playerPos.clone().add(new THREE.Vector3(0, 1.0, 0)).sub(e.pos).normalize();
-          this.spawnProjectile(
-            e.pos.clone().add(new THREE.Vector3(0, 1.2, 0)),
-            aim,
-            16,
-            14 * diffMod.enemyDamage,
-            false,
-            false,
-            0.28,
-            0,
-            1,
-            0xff7a24
-          );
+          this.fireHostileVolley(e,'gargoyle',e.pos.clone().add(new THREE.Vector3(0,1.2,0)),0xff7a24);
         }
       } else {
         // cultist, rlyeh
@@ -7391,7 +7410,7 @@ export class EmberEngine {
       p.prevPos.copy(p.pos);
       p.pos.addScaledVector(p.vel, projDt);
       p.group.position.copy(p.pos);
-      if(p.fromPlayer&&p.guided&&p.weaponKind) p.group.lookAt(_vecC.copy(p.pos).add(p.vel));
+      if((!p.fromPlayer||p.guided)&&p.vel.lengthSq()>0) p.group.lookAt(_vecC.copy(p.pos).add(p.vel));
       if (p.weaponKind === 'plaguebell') {
         const expand = 0.9 + Math.min(2.6, p.life * 2.1);
         p.core.scale.setScalar(expand);
@@ -7501,7 +7520,7 @@ export class EmberEngine {
                 this.addStyle(22, 'eye');
                 p.hitIds.add(e.id);
                 _vecB.copy(p.vel).normalize();
-                this.damageEnemy(j, p.damage * 2.2, true, p.guided, false, _vecC, _vecB, p.knockback, true, p.effects.healOnKill);
+                this.damageEnemy(j, p.damage * 1.8, true, p.guided, false, _vecC, _vecB, p.knockback, true, p.effects.healOnKill);
                 break;
               }
             }
@@ -7517,8 +7536,9 @@ export class EmberEngine {
           }
 
           // Swept segment-vs-vertical-capsule hit detection covers feet, torso, and head reliably at any projectile speed
-          const [cy0, cy1] = getEnemyVerticalBounds(e.kind, e.pos.y, eInfo.height);
-          const bodyHitR = (eInfo.isBoss ? e.radius * 1.08 : Math.max(e.radius, 0.82)) + p.radius;
+          const capsule=enemyHitCapsule(e.kind,e.pos.y,eInfo.height,e.radius);
+          const cy0=capsule.bottom,cy1=capsule.top;
+          const bodyHitR=capsule.radius+p.radius;
           if (
             segmentVsVerticalCapsuleDistSq(
               p.prevPos.x, p.prevPos.y, p.prevPos.z,
@@ -7533,7 +7553,7 @@ export class EmberEngine {
             let isCrit = false;
             if (e.bundle.weakPoint) {
               e.bundle.weakPoint.getWorldPosition(_vecC);
-              const critR = (eInfo.isBoss ? 1.65 : e.kind === 'centipede' ? 0.39 : e.kind === 'brute' ? 0.63 : 0.96) + p.radius;
+              const critR = weakPointHitRadius(e.kind,p.radius);
               if (
                 segmentVsPointDistSq(
                   p.prevPos.x, p.prevPos.y, p.prevPos.z,
@@ -7549,7 +7569,7 @@ export class EmberEngine {
             if (!isCrit && fx.critChance > 0) isCrit = this.rng.next() < fx.critChance;
             const protectedAura = this.isProtectedByProphet(e) && !isCrit;
             const shieldMult = (e.shielded || protectedAura) && !isCrit ? 0.35 : 1.0;
-            const critFactor = isCrit ? fx.critScale * p.critBonus * (isHeadshot ? 1.22 : 1) : 1;
+            const critFactor = isCrit ? fx.critScale * p.critBonus * (isHeadshot ? 1.12 : 1) : 1;
             const execRank = fx.executeRank;
             const execMult =
               execRank > 0 && (e.hp / e.maxHp < 0.4 || ENEMY_INFO[e.kind].isBoss) ? 1 + execRank * 0.25 : 1.0;
@@ -7705,7 +7725,7 @@ export class EmberEngine {
     e.hp -= dmg;
     e.hitFlash = 1.0;
     if (knockback > 0 && hitDir && !info.isBoss) {
-      const kbPush = knockback * (e.kind === 'brute' || e.kind === 'paladin' ? 0.38 : 0.78);
+      const kbPush = knockback * crowdControlScale(e.kind,e.chargeState===2);
       e.pos.x += hitDir.x * kbPush;
       e.pos.z += hitDir.z * kbPush;
     }
@@ -7729,8 +7749,8 @@ export class EmberEngine {
         if(e.bundle.telegraphRing)e.bundle.telegraphRing.visible=false;
       }
       if (isShooter(e.kind) && e.actionTimer <= 0.65) e.actionTimer = info.isBoss ? 1.2 : 2.2;
-    } else if (knockback >= 2.0) {
-      e.staggerTimer = Math.max(e.staggerTimer, info.isBoss ? 0.08 : 0.24);
+    } else if (knockback >= 2.6 && e.chargeState!==1 && e.chargeState!==2 && e.staggerTimer<=0) {
+      e.staggerTimer = Math.max(e.staggerTimer, info.isBoss ? 0.06 : 0.14);
     }
     if (hitDir) {
       e.staggerDirX = hitDir.x;
@@ -8788,6 +8808,23 @@ export class EmberEngine {
     });
   }
 
+  private lootMarks(): NonNullable<HudSnapshot['lootMarks']> {
+    if(this.phase!=='playing')return [];
+    this.camera.updateMatrixWorld();
+    const marks:NonNullable<HudSnapshot['lootMarks']>=[];
+    for(const drop of this.weaponDrops){
+      if(drop===this.nearWeaponDrop)continue;
+      const d=drop.pos.distanceTo(this.playerPos);
+      if(d>32)continue;
+      const y=drop.pos.y+2.55,eye=this.camera.position;
+      if(this.arena.colliders.some(c=>segmentVsArenaCollider(eye.x,eye.y,eye.z,drop.pos.x,drop.pos.y+1.4,drop.pos.z,0,c)))continue;
+      _proj.set(drop.pos.x,y,drop.pos.z).project(this.camera);
+      if(_proj.z<0||_proj.z>1||Math.abs(_proj.x)>.84||Math.abs(_proj.y)>.80)continue;
+      marks.push({weapon:drop.spec.weapon,x:50+50*_proj.x,y:50-50*_proj.y,distance:Math.round(d)});
+    }
+    return marks;
+  }
+
   private healthMarks(): HudSnapshot['healthMarks'] {
     if (this.phase !== 'playing' || !this.settings.showEnemyHealth) return [];
     this.camera.updateMatrixWorld();
@@ -8951,6 +8988,7 @@ export class EmberEngine {
       phase: this.phase,
       film: this.film ? {kind:this.film.kind,duration:this.film.duration} : null,
       healthMarks: this.healthMarks(),
+      lootMarks: this.lootMarks(),
       counterFlash: this.counterFlash,
       elapsed: this.elapsed,
       wave: this.wave,
@@ -9221,6 +9259,7 @@ export class EmberEngine {
     this.tex.dispose();
     for(const g of this.spellCores.values()) g.dispose();
     this.spellCores.clear();
+    for(const g of this.hostileCores.values())g.dispose();this.hostileCores.clear();
     this.projGeo.dispose();
     this.spireGeo.dispose();
     this.orbGeo.dispose();
