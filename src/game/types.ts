@@ -1018,7 +1018,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   showDamageNumbers: true,
   quality: 'ultra',
   autoDpr: true,
-  renderScale:1,
+  renderScale:1.5,
   arenaStyle: 'cathedral',
   lang: 'pl',
   muted: false,

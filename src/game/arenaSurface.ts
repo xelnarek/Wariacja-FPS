@@ -47,3 +47,28 @@ export function makeFloorInlays(radius:number,style:GroundBiomeStyle):THREE.Buff
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
+
+// Bake soft contact shading into existing stone vertices once per layout.
+// No screen-space pass or extra draw calls on mobile. Never touch collision data.
+export function shadeArchitecture(geometry: THREE.BufferGeometry, obstacles: readonly import('./arenaBuilder').ArenaCollider[]) {
+  const pos = geometry.getAttribute('position');
+  const colors = geometry.getAttribute('color');
+  for (const obstacle of obstacles) {
+    if (obstacle.baseY > .3 || obstacle.height < 1) continue;
+    const c = Math.cos(obstacle.rotY ?? 0), s = Math.sin(obstacle.rotY ?? 0);
+    const falloff = Math.min(3.4, 1.6 + obstacle.height * .25);
+    const reachX = (obstacle.halfW ?? obstacle.r) + falloff;
+    const reachZ = (obstacle.halfD ?? obstacle.r) + falloff;
+    for (let i=0; i<pos.count; i++) {
+      const dx = pos.getX(i) - obstacle.x, dz = pos.getZ(i) - obstacle.z;
+      const x = Math.abs(c * dx - s * dz), z = Math.abs(s * dx + c * dz);
+      if (x >= reachX || z >= reachZ) continue;
+      const gap = obstacle.kind === 'box'
+        ? Math.hypot(Math.max(0, x - (obstacle.halfW ?? obstacle.r)), Math.max(0, z - (obstacle.halfD ?? obstacle.r)))
+        : Math.max(0, Math.hypot(x,z) - obstacle.r);
+      const shade = 1 - .42 * Math.max(0, 1 - gap / falloff) ** 2;
+      colors.setXYZ(i, colors.getX(i)*shade, colors.getY(i)*shade, colors.getZ(i)*shade);
+    }
+  }
+  colors.needsUpdate = true;
+}

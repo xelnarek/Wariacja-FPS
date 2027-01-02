@@ -1,9 +1,10 @@
+import { EMBER_LIMIT, EmberBatch, EmberParticle } from './emberBatch';
 import { BellEcho, echoStage, forgetEcho, recordFootsteps, summonEcho } from './bellEcho';
 import {animateEnemyVisuals} from './enemyAnimation';
 import {attachHoundAsset,loadHoundAsset,loadHoundHighTemplate,warmHoundAsset,type HoundVisualRig} from './houndAsset';
 import {houndHighBudget,selectHoundDetail} from './houndBudget';
 import {backgroundDue, TopScores} from './menuBudget';
-import {renderBounds,governResolution,shadowMapSize} from './renderBudget';
+import {renderBounds,governResolution,shadowMapSize,mobileGraphics,markerHeight} from './renderBudget';
 import {loadBruteAsset,attachBruteAsset} from './bruteAsset';
 import {WeaponImpactVisuals} from './weaponImpact';
 import {makeSpellCore} from './weaponSculpt';
@@ -245,7 +246,7 @@ interface RelicEntity {
 }
 
 interface SparkEntity {
-  mesh: THREE.Mesh;
+  particle: EmberParticle;
   vel: THREE.Vector3;
   life: number;
   maxLife: number;
@@ -256,7 +257,7 @@ interface SparkEntity {
 }
 
 interface FireWispEntity {
-  sprite: THREE.Sprite;
+  particle: EmberParticle;
   vel: THREE.Vector3;
   life: number;
   maxLife: number;
@@ -352,6 +353,7 @@ export class EmberEngine {
   private container: HTMLElement;
   private callbacks: EngineCallbacks;
   private renderer: THREE.WebGPURenderer;
+  private releaseTargets?: () => void;
   private postProcessing: THREE.PostProcessing | null = null;
   private bloomNode: ReturnType<typeof import('three/addons/tsl/display/BloomNode.js').bloom> | null = null;
   private rgbShiftNode: ReturnType<typeof import('three/addons/tsl/display/RGBShiftNode.js').rgbShift> | null = null;
@@ -367,6 +369,10 @@ export class EmberEngine {
   private bloomRadius = 0.4;
   private bloomThreshold = 0.82;
   private isTouchDevice: boolean;
+  private readonly mobileGpu = mobileGraphics();
+  private viewportHeight = 1;
+  private readonly logicalSize = new THREE.Vector2();
+  private readonly recentFrames = new FrameTimes();
   private touchLookId: number | null = null;
   private touchLookX = 0;
   private touchLookY = 0;
@@ -387,11 +393,9 @@ export class EmberEngine {
   private rimLight: THREE.DirectionalLight;
   private handLight: THREE.PointLight;
   private bossLight: THREE.PointLight;
-  private impactLight: THREE.PointLight;
   private impactLights: ImpactLightSlot[] = [];
   private projLights: THREE.PointLight[] = [];
   private projScoreBuf = new TopScores(3);
-  private maxProjLights = 3;
   private flashlight: THREE.SpotLight;
   private flashlightTarget: THREE.Object3D;
   private flashlightOn = true;
@@ -428,7 +432,8 @@ export class EmberEngine {
   private splatterDecalGeo: THREE.PlaneGeometry;
   private critRingGeo: THREE.PlaneGeometry;
   private critCoreGeo: THREE.PlaneGeometry;
-  private sparkStreakGeo: THREE.BufferGeometry;
+  private sparkBatch: EmberBatch;
+  private wispBatch: EmberBatch;
 
   // Game config & state
   titleCovered = true;
@@ -467,6 +472,7 @@ export class EmberEngine {
 
   private resetClock() {
     this.frames.reset();
+    this.recentFrames.reset();
     this.fpsSamples=this.fpsTimer=this.lowFpsAccum=this.highFpsAccum=0;
     this.clock.reset();
     this.cameraPrimed = false;
@@ -545,8 +551,7 @@ export class EmberEngine {
   private menuParallaxY = 0;
   private menuCamPos = new THREE.Vector3(0, 7.6, 18.7);
   private menuCamLook = new THREE.Vector3(0, 3.8, 0);
-  private sparkPool: THREE.Mesh[] = [];
-  private fireWispPool: THREE.Sprite[] = [];
+  private emberPool: EmberParticle[] = [];
   private bloodMistPool: THREE.Sprite[] = [];
   private bloodDropPool: THREE.Mesh[] = [];
   private bloodDecalPool: THREE.Mesh[] = [];
@@ -821,7 +826,7 @@ export class EmberEngine {
       h,
       this.settings.quality,
       this.isSoftwareGl,
-      this.forceWebGL
+      this.forceWebGL, this.mobileGpu, this.settings.renderScale
     );
     container.appendChild(this.renderer.domElement);
 
@@ -839,7 +844,7 @@ export class EmberEngine {
     this.keyLight.position.set(16, 30, 12);
     if (!this.isSoftwareGl) {
       this.keyLight.castShadow = true;
-      const sMap=shadowMapSize(this.settings.quality,this.effectiveTouch,this.isSoftwareGl);
+      const sMap=shadowMapSize(this.settings.quality,this.mobileGpu,this.isSoftwareGl);
       this.keyLight.shadow.mapSize.set(sMap, sMap);
       const d = 32;
       this.keyLight.shadow.camera.left = -d;
@@ -874,35 +879,7 @@ export class EmberEngine {
     this.bossLight.position.set(0, 5, 0);
     this.scene.add(this.bossLight);
 
-    // Fixed pre-allocated dynamic PointLight pools (zero runtime shader recompilation on WebGPU/WebGL2)
-    this.impactLights = [];
-    const impactSlotCount = this.isSoftwareGl ? 1 : 3;
-    for (let i = 0; i < impactSlotCount; i++) {
-      const light = new THREE.PointLight(0xd47a28, 0, 24, 1.65);
-      light.position.set(0, 2, 0);
-      this.scene.add(light);
-      this.impactLights.push({
-        light,
-        intensity: 0,
-        maxIntensity: 1,
-        decay: 22,
-        baseRange: 24,
-        startColor: new THREE.Color(0xd47a28),
-        endColor: new THREE.Color(0x9a1c14),
-        age: 0,
-        flickerSeed: i * 1.97,
-      });
-    }
-    this.impactLight = this.impactLights[0].light;
-
-    this.maxProjLights = this.isSoftwareGl ? 1 : this.settings.quality === 'low' ? 1 : this.settings.quality === 'medium' ? 2 : 3;
-    this.projLights = [];
-    for (let i = 0; i < this.maxProjLights; i++) {
-      const pl = new THREE.PointLight(0xff8c3a, 0, 14, 1.7);
-      pl.position.set(0, -100, 0);
-      this.scene.add(pl);
-      this.projLights.push(pl);
-    }
+    this.configureEffectLights();
 
     // Shared geometries
     for(const mode of FOCUS_ORDER) this.spellCores.set(mode,makeSpellCore(WEAPON_FEEDBACK[mode].mark));
@@ -965,9 +942,9 @@ export class EmberEngine {
       )
     );
     sg.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-    this.sparkStreakGeo = sg;
-
     this.tex = createProceduralTextures();
+    this.sparkBatch = new EmberBatch(this.scene, this.tex.sparkHot, sg);
+    this.wispBatch = new EmberBatch(this.scene, this.tex.flameWisp);
     this.arena = buildArenaEnvironment(this.tex, this.settings.arenaStyle, this.runConfig.arenaSize);
     this.scene.add(this.arena.group);
     this.gate = new PortalGate(this.arena.portalGroup, this.tex, this.settings.quality === 'low');
@@ -1060,6 +1037,7 @@ export class EmberEngine {
       depthWrite: false,
     });
     this.weatherPoints = new THREE.Points(wGeo, this.weatherMat);
+    this.weatherPoints.visible = false;
     this.weatherPoints.frustumCulled = false;
     this.scene.add(this.weatherPoints);
 
@@ -1103,7 +1081,7 @@ export class EmberEngine {
         const w = this.container.clientWidth || window.innerWidth;
         const h = Math.max(1, this.container.clientHeight || window.innerHeight);
         this.forceWebGL = true;
-        this.renderer = createConfiguredRenderer(w, h, this.settings.quality, this.isSoftwareGl, true);
+        this.renderer = createConfiguredRenderer(w, h, this.settings.quality, this.isSoftwareGl, true, this.mobileGpu, this.settings.renderScale);
         this.container.appendChild(this.renderer.domElement);
         this.bindDomEvents(this.renderer.domElement);
         try {
@@ -1176,6 +1154,7 @@ export class EmberEngine {
       this.settings.quality,
       this.isSoftwareGl
     );
+    this.releaseTargets = pp.releaseTargets;
     this.postProcessing = pp.postProcessing;
     this.bloomNode = pp.bloomNode;
     this.rgbShiftNode = pp.rgbShiftNode;
@@ -1194,6 +1173,35 @@ export class EmberEngine {
     if (style === 'city') return 0x5c2e82;
     if (style === 'corridors') return 0x8a0f18;
     return 0xd47a28;
+  }
+
+  // Resize both light pools on preset changes only, never during a volley.
+  private configureEffectLights(): void {
+    const count = this.isSoftwareGl || this.mobileGpu || this.settings.quality === 'low'
+      ? 1 : this.settings.quality === 'medium' ? 2 : 3;
+    while (this.projLights.length > count) this.projLights.pop()!.removeFromParent();
+    while (this.impactLights.length > count) this.impactLights.pop()!.light.removeFromParent();
+    for (let i = this.impactLights.length; i < count; i++) {
+      const light = new THREE.PointLight(0xd47a28, 0, 24, 1.65);
+      light.position.set(0, 2, 0);
+      this.scene.add(light);
+      this.impactLights.push({
+        light,
+        intensity: 0,
+        maxIntensity: 1,
+        decay: 22,
+        baseRange: 24,
+        startColor: new THREE.Color(0xd47a28),
+        endColor: new THREE.Color(0x9a1c14),
+        age: 0,
+        flickerSeed: i * 1.97,
+      });
+    }
+    for (let i = this.projLights.length; i < count; i++) {
+      const light = new THREE.PointLight(0xff8c3a, 0, 14, 1.7);
+      this.scene.add(light);
+      this.projLights.push(light);
+    }
   }
 
   private pulseImpactLight(
@@ -1229,25 +1237,38 @@ export class EmberEngine {
     slot.decay = decayRate;
     slot.age = 0;
     slot.light.intensity = slot.intensity;
-    this.impactLightIntensity = Math.max(...this.impactLights.map((s) => s.intensity));
+    this.impactLightIntensity = Math.max(this.impactLightIntensity, slot.intensity);
   }
 
   private fxBudgetMult(): number {
-    if (this.isSoftwareGl) return 0.45;
-    if (this.settings.quality === 'low') return 0.45;
-    if (this.settings.quality === 'medium') return 0.7;
-    if (this.settings.quality === 'high') return 0.9;
-    return 1.0;
+    if (this.isSoftwareGl) return .45;
+    const preset = {low:.45, medium:.7, high:.9, ultra:1}[this.settings.quality];
+    const base = this.mobileGpu ? Math.min(.7, preset) : preset;
+    return this.settings.autoDpr ? base * Math.max(.65, this.dynamicDpr / this.maxDynamicDpr) : base;
   }
 
-  private applyQualityPixelRatio(q: GraphicsQuality,preserve=false): void {
-    const bounds=renderBounds(q,this.effectiveTouch,this.isSoftwareGl,
-      this.container.clientWidth||window.innerWidth,this.container.clientHeight||window.innerHeight,
-      window.devicePixelRatio||1,this.settings.renderScale);
-    this.maxDynamicDpr=bounds.max;this.minDynamicDpr=bounds.min;
-    this.dynamicDpr=preserve&&this.settings.autoDpr?Math.max(bounds.min,Math.min(bounds.max,this.dynamicDpr)):bounds.max;
-    this.lowFpsAccum=this.highFpsAccum=0;
-    this.renderer.setPixelRatio(this.dynamicDpr);
+  private applyQualityPixelRatio(q: GraphicsQuality, preserve = false): void {
+    const w = Math.max(1, this.container.clientWidth || window.innerWidth);
+    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
+    const bounds = renderBounds(q, this.mobileGpu, this.isSoftwareGl, w, h,
+      window.devicePixelRatio || 1, this.settings.renderScale);
+    const old = this.renderer.getSize(this.logicalSize);
+    if (preserve && w === old.x && h === old.y && bounds.max === this.maxDynamicDpr && bounds.min === this.minDynamicDpr) return;
+    this.viewportHeight = h;
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    // Preserve the pixel load across rotation if the governor has already scaled down.
+    const loaded = preserve && this.dynamicDpr < this.maxDynamicDpr - .005;
+    const retained = this.dynamicDpr * Math.sqrt(old.x * old.y / (w * h));
+    this.dynamicDpr = this.settings.autoDpr && loaded
+      ? Math.max(bounds.min, Math.min(bounds.max, retained)) : bounds.max;
+    this.maxDynamicDpr = bounds.max;
+    this.minDynamicDpr = bounds.min;
+    this.fpsSamples = this.fpsTimer = this.lowFpsAccum = this.highFpsAccum = 0;
+    this.recentFrames.reset();
+    if (w !== old.x || h !== old.y || this.dynamicDpr !== this.renderer.getPixelRatio()) {
+      this.renderer.setDrawingBufferSize(w, h, this.dynamicDpr);
+    }
   }
 
   private get effectiveTouch(): boolean {
@@ -1318,13 +1339,19 @@ export class EmberEngine {
     }
   }
 
-  private releasePasses(): void {
+  private releasePost(): void {
+    this.releaseTargets?.();
+    this.releaseTargets = undefined;
     this.postProcessing?.dispose();
     this.bloomNode?.dispose();
     this.postProcessing = null;
     this.bloomNode = null;
     this.rgbShiftNode = null;
     this.filmIntensityNode = null;
+  }
+
+  private releasePasses(): void {
+    this.releasePost();
     this.scene.environment = null;
     this.environmentTarget?.dispose();
     this.environmentTarget = null;
@@ -1340,7 +1367,7 @@ export class EmberEngine {
     this.unbindDomEvents(previous.domElement);
     const { clientWidth, clientHeight } = this.container;
     this.forceWebGL = true;
-    this.renderer = createConfiguredRenderer(clientWidth, clientHeight, this.settings.quality, this.isSoftwareGl, true);
+    this.renderer = createConfiguredRenderer(clientWidth, clientHeight, this.settings.quality, this.isSoftwareGl, true, this.mobileGpu, this.settings.renderScale);
     previous.domElement.replaceWith(this.renderer.domElement);
     this.bindDomEvents(this.renderer.domElement);
     this.releasePasses();
@@ -1435,12 +1462,8 @@ export class EmberEngine {
   };
 
   private onResize = (): void => {
-    const w = Math.max(1, this.container.clientWidth || window.innerWidth);
-    const h = Math.max(1, this.container.clientHeight || window.innerHeight);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w,h,false);
-    this.applyQualityPixelRatio(this.settings.quality,true);
+    this.applyQualityPixelRatio(this.settings.quality, true);
+    if (this.rendererReady && this.menuCovered) this.emitHud();
   };
 
   private onContextMenu = (e: MouseEvent): void => {
@@ -1637,6 +1660,7 @@ export class EmberEngine {
     const styleChanged = next.arenaStyle !== this.settings.arenaStyle;
     const fovChanged = next.fov !== this.settings.fov;
     const qualChanged = next.quality !== this.settings.quality;
+    const gateDetailChanged = (next.quality === 'low') !== (this.settings.quality === 'low');
     const autoDprChanged = next.autoDpr !== this.settings.autoDpr;
     const scaleChanged=next.renderScale!==this.settings.renderScale;
     const controlChanged=next.controlMode!==this.settings.controlMode;
@@ -1651,18 +1675,23 @@ export class EmberEngine {
       this.camera.fov = next.fov;
       this.camera.updateProjectionMatrix();
     }
-    if (qualChanged || scaleChanged || controlChanged || autoDprChanged) {
+    if (qualChanged || scaleChanged || autoDprChanged) {
       this.applyQualityPixelRatio(next.quality);
     }
-    if(qualChanged||controlChanged){
-      const size=shadowMapSize(next.quality,this.effectiveTouch,this.isSoftwareGl);
-      this.keyLight.shadow.mapSize.set(size,size);this.keyLight.shadow.needsUpdate=true;
-    }
     if (qualChanged) {
+      this.configureEffectLights();
+      if (gateDetailChanged) {
+        this.gate.dispose();
+        this.gate = new PortalGate(this.arena.portalGroup, this.tex, next.quality === 'low');
+      }
+      const size=shadowMapSize(next.quality,this.mobileGpu,this.isSoftwareGl);
+      this.keyLight.shadow.mapSize.set(size,size);this.keyLight.shadow.needsUpdate=true;
+      if (next.quality === 'low') this.releasePost();
       this.renderer.shadowMap.enabled = !this.isSoftwareGl && next.quality !== 'low';
       this.bloomStrength = updateBloomStrength(this.bloomNode, next.quality);
-      if (!this.postProcessing && next.quality !== 'low' && !this.isSoftwareGl) {
+      if (this.rendererReady && !this.postProcessing && next.quality !== 'low' && !this.isSoftwareGl) {
         const pp = attachPostProcessing(this.renderer, this.scene, this.camera, next.quality, this.isSoftwareGl);
+        this.releaseTargets = pp.releaseTargets;
         this.postProcessing = pp.postProcessing;
         this.bloomNode = pp.bloomNode;
         this.rgbShiftNode = pp.rgbShiftNode;
@@ -1698,8 +1727,6 @@ export class EmberEngine {
   setControlMode(mode: ControlMode): void {
     this.settings = { ...this.settings, controlMode: mode };
     if (mode === 'touch') this.exitPointerLock();
-    this.applyQualityPixelRatio(this.settings.quality);
-    const size=shadowMapSize(this.settings.quality,this.effectiveTouch,this.isSoftwareGl);this.keyLight.shadow.mapSize.set(size,size);this.keyLight.shadow.needsUpdate=true;
     this.emitHud();
   }
 
@@ -3900,18 +3927,9 @@ export class EmberEngine {
     this.gemsList = [];
     for (const r of this.relics) { this.scene.remove(r.group); releaseTree(r.group); }
     this.relics = [];
-    for (const s of this.sparks) {
-      this.scene.remove(s.mesh);
-      s.mesh.visible = false;
-      this.sparkPool.push(s.mesh);
-    }
-    this.sparks = [];
-    for (const fw of this.fireWisps) {
-      this.scene.remove(fw.sprite);
-      fw.sprite.visible = false;
-      this.fireWispPool.push(fw.sprite);
-    }
-    this.fireWisps = [];
+    for (const s of this.sparks) this.emberPool.push(s.particle);
+    for (const fw of this.fireWisps) this.emberPool.push(fw.particle);
+    this.sparks.length = this.fireWisps.length = 0;
     for (const bm of this.bloodMists) {
       this.scene.remove(bm.sprite);
       bm.sprite.visible = false;
@@ -4004,17 +4022,29 @@ export class EmberEngine {
       const dt = Math.max(0, Math.min(rawDt, (this.phase==='playing'||this.phase==='deathsdoor') ? .05 : .125));
       this.clockTime += dt;
 
-      this.fpsSamples++;
-      this.fpsTimer += rawDt;
-      if (this.fpsTimer >= 0.5) {
-        this.currentFps = Math.round(this.fpsSamples / this.fpsTimer);
-        this.fpsSamples = 0;
-        this.fpsTimer = 0;
-        if (!this.isSoftwareGl && this.settings.autoDpr && this.phase === 'playing') {
-          const next=governResolution({ratio:this.dynamicDpr,bad:this.lowFpsAccum,good:this.highFpsAccum},
-            {min:this.minDynamicDpr,max:this.maxDynamicDpr},1000/Math.max(1,this.currentFps),this.frames.p95);
-          this.lowFpsAccum=next.bad;this.highFpsAccum=next.good;
-          if(Math.abs(next.ratio-this.dynamicDpr)>.005){this.dynamicDpr=next.ratio;this.renderer.setPixelRatio(next.ratio);}
+      if (this.phase === 'playing' && !changed && this.rendererReady && !this.contextLost) {
+        this.frames.record(rawDt * 1000);
+        // Cap individual stalls in the governor only, keeping raw FPS and percentiles.
+        if (rawDt > 0) {
+          this.fpsSamples++;
+          this.fpsTimer += rawDt;
+          this.recentFrames.record(Math.min(100, rawDt * 1000));
+        }
+        if (this.fpsTimer >= .5 && this.fpsSamples >= 5) {
+          const mean = 1000 * this.fpsTimer / this.fpsSamples;
+          this.currentFps = Math.round(1000 / mean);
+          if (!this.isSoftwareGl && this.settings.autoDpr) {
+            const next = governResolution({ratio:this.dynamicDpr,bad:this.lowFpsAccum,good:this.highFpsAccum},
+              {min:this.minDynamicDpr,max:this.maxDynamicDpr},this.recentFrames.average,this.recentFrames.p95);
+            this.lowFpsAccum = next.bad;
+            this.highFpsAccum = next.good;
+            if (Math.abs(next.ratio - this.dynamicDpr) > .005) {
+              this.dynamicDpr = next.ratio;
+              this.renderer.setPixelRatio(next.ratio);
+            }
+          }
+          this.recentFrames.reset();
+          this.fpsSamples = this.fpsTimer = 0;
         }
       }
 
@@ -4032,7 +4062,6 @@ export class EmberEngine {
       if (this.phase === 'title') {
         if (!hiddenTitle) this.updateTitleShowcase(dt);
       } else if (this.phase === 'playing') {
-        this.frames.record(rawDt * 1000);
         alpha = this.clock.advance(rawDt, this.simulate);
       } else if (this.phase === 'deathsdoor' && this.deathsDoorCinematic) {
         this.deathsDoorCinematic.remaining = Math.max(0, this.deathsDoorCinematic.remaining - dt);
@@ -4064,7 +4093,7 @@ export class EmberEngine {
           if(this.weaponPrimed){this.gauntlet.root.position.lerpVectors(this.previousWeaponPos,this.currentWeaponPos,alpha);this.gauntlet.root.quaternion.slerpQuaternions(this.previousWeaponRot,this.currentWeaponRot,alpha);}
         }
         try {
-          this.flight.update(this.projectiles, this.camera, this.renderer.domElement.height, this.settings.reduceMotion,this.isSoftwareGl||this.settings.quality==='low');
+          this.flight.update(this.projectiles, this.camera, markerHeight(this.viewportHeight, this.mobileGpu), this.settings.reduceMotion,this.isSoftwareGl||this.settings.quality==='low');
           this.weaponImpacts.update(this.elapsed,this.camera,this.settings.reduceMotion);
           this.renderFrame();
           rendered=true;
@@ -4090,6 +4119,8 @@ export class EmberEngine {
   }
 
   private renderFrame() {
+    this.sparkBatch.update(this.sparks);
+    this.wispBatch.update(this.fireWisps, this.camera);
     if (this.postProcessing && !this.isSoftwareGl && this.settings.quality !== 'low') {
       if (this.settings.reduceMotion) {
         updatePostProcessingParams(
@@ -4149,10 +4180,7 @@ export class EmberEngine {
       } catch (err) {
         this.postPass='fallback';
         console.warn('[EmberEngine] postProcessing failed, falling back to direct render:', err);
-        this.postProcessing = null;
-        this.bloomNode = null;
-        this.rgbShiftNode = null;
-        this.filmIntensityNode = null;
+        this.releasePost();
         this.renderer.render(this.scene, this.camera);
       }
     } else {
@@ -4285,6 +4313,8 @@ export class EmberEngine {
     } else if (this.weatherMat.opacity > 0.01) {
       this.weatherMat.opacity = THREE.MathUtils.lerp(this.weatherMat.opacity, 0, dt * 2.2);
     }
+
+    this.weatherPoints.visible = this.weatherMat.opacity > .01;
 
     // Dynamic pooled explosion & impact flash lights (temperature shift + flicker)
     let peakImpact = 0;
@@ -5097,10 +5127,16 @@ export class EmberEngine {
     }
 
     // Snap-tracked shadow frustum follows player so shadows stay crisp across entire 46m/64m arena
-    if (!this.isSoftwareGl && this.keyLight.castShadow) {
-      const snap = 2.0;
-      const sx = Math.round(this.playerPos.x / snap) * snap;
-      const sz = Math.round(this.playerPos.z / snap) * snap;
+    if (this.renderer.shadowMap.enabled && this.keyLight.castShadow) {
+      // Snap in the light's image plane. Its offset is (16,30,12), so its
+      // horizontal axis is (.6,0,-.8) and the perpendicular is foreshortened.
+      const texel = 64 / this.keyLight.shadow.mapSize.x;
+      const depthStep = texel * Math.hypot(30, 20) / 30;
+      const {x,z} = this.playerPos;
+      const across = Math.round((.6*x - .8*z) / texel) * texel;
+      const along = Math.round((.8*x + .6*z) / depthStep) * depthStep;
+      const sx = .6*across + .8*along;
+      const sz = -.8*across + .6*along;
       this.keyLight.target.position.set(sx, 0, sz);
       this.keyLight.position.set(sx + 16, 30, sz + 12);
     }
@@ -6021,7 +6057,7 @@ export class EmberEngine {
   }
 
   private requestHoundDetail():void {
-    if(this.disposed||this.houndHighPending||this.houndHighTemplate||performance.now()<this.houndHighRetryAt||houndHighBudget(this.settings.quality,this.effectiveTouch,this.isSoftwareGl)===0)return;
+    if(this.disposed||this.houndHighPending||this.houndHighTemplate||performance.now()<this.houndHighRetryAt||houndHighBudget(this.settings.quality,this.mobileGpu,this.isSoftwareGl)===0)return;
     this.houndHighPending=true;
     void loadHoundHighTemplate().then(template=>{if(!this.disposed)this.houndHighTemplate=template;}).catch(err=>{this.houndHighRetryAt=performance.now()+15000;console.warn('[Wariacja FPS] Hound detail unavailable; using lightweight authored model.',err);}).finally(()=>{this.houndHighPending=false;});
   }
@@ -6039,7 +6075,7 @@ export class EmberEngine {
   }
   private updateHoundDetail(dt:number,force=false):void {
     this.houndLODAccum+=dt;if(!force&&this.houndLODAccum<.15)return;this.houndLODAccum=0;
-    const capacity=houndHighBudget(this.settings.quality,this.effectiveTouch,this.isSoftwareGl);
+    const capacity=houndHighBudget(this.settings.quality,this.mobileGpu,this.isSoftwareGl);
     const template=this.houndHighTemplate;
     // Only request the heavy geometry once, and only while a Hound is relevant.
     const candidates=this.enemies.filter(e=>e.kind==='hound'&&this.houndRigs.has(e.bundle.group));
@@ -7937,7 +7973,7 @@ export class EmberEngine {
     dir?: THREE.Vector3,
     visualScale = 1
   ): void {
-    const maxSparks = Math.round(180 * this.fxBudgetMult());
+    const maxSparks = Math.round(EMBER_LIMIT * this.fxBudgetMult());
     const budget = Math.min(count, Math.max(0, maxSparks - this.sparks.length));
     _tmpColorC.setHex(color);
     _tmpColorA.copy(_tmpColorC).lerp(_whiteHot, 0.52);
@@ -7945,27 +7981,13 @@ export class EmberEngine {
     for (let i = 0; i < budget; i++) {
       const startColor = _tmpColorA.clone();
       const endColor = _tmpColorB.clone();
-      let mesh = this.sparkPool.pop();
-      if (mesh) {
-        const mat = mesh.material as THREE.MeshBasicMaterial;
-        mat.color.copy(startColor);
-        mat.opacity = 0.96;
-        mesh.visible = true;
-      } else {
-        const mat = new THREE.MeshBasicMaterial({
-          map: this.tex.sparkHot,
-          color: startColor,
-          transparent: true,
-          opacity: 0.96,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        mesh = new THREE.Mesh(this.sparkStreakGeo, mat);
-      }
+      const particle = this.emberPool.pop() ?? new EmberParticle();
+      particle.color.copy(startColor);
+      particle.opacity = 0.96;
+      particle.quaternion.identity();
       const baseScale = (0.16 + Math.random() * 0.16) * (0.8 + power * 0.25) * visualScale;
-      mesh.position.copy(origin);
-      mesh.scale.set(baseScale, baseScale * 2.2, baseScale);
+      particle.position.copy(origin);
+      particle.scale.set(baseScale, baseScale * 2.2, baseScale);
 
       const a = Math.random() * Math.PI * 2;
       const spd = (3.4 + Math.random() * 7.8) * power;
@@ -7979,9 +8001,8 @@ export class EmberEngine {
         vz += dir.z * jet;
       }
 
-      this.scene.add(mesh);
       this.sparks.push({
-        mesh,
+        particle,
         vel: new THREE.Vector3(vx, vy, vz),
         life: 0,
         maxLife: 0.34 + Math.random() * 0.38,
@@ -7998,19 +8019,17 @@ export class EmberEngine {
       const s = this.sparks[i];
       s.life += dt;
       if (s.life >= s.maxLife) {
-        this.scene.remove(s.mesh);
-        s.mesh.visible = false;
-        this.sparkPool.push(s.mesh);
+        this.emberPool.push(s.particle);
         this.sparks.splice(i, 1);
         continue;
       }
       s.vel.y -= 17.5 * dt;
-      s.mesh.position.addScaledVector(s.vel, dt);
+      s.particle.position.addScaledVector(s.vel, dt);
 
       // Physical bounce off the stone/mud floor with tangential friction
-      const floorY = groundHeightAt(s.mesh.position.x, s.mesh.position.z, this.arenaRadius, this.settings.arenaStyle);
-      if (s.mesh.position.y <= floorY + 0.04) {
-        s.mesh.position.y = floorY + 0.04;
+      const floorY = groundHeightAt(s.particle.position.x, s.particle.position.z, this.arenaRadius, this.settings.arenaStyle);
+      if (s.particle.position.y <= floorY + 0.04) {
+        s.particle.position.y = floorY + 0.04;
         if (s.bounces < 2 && Math.abs(s.vel.y) > 1.2) {
           s.vel.y = Math.abs(s.vel.y) * (0.42 + Math.random() * 0.16);
           s.vel.x *= 0.68;
@@ -8029,13 +8048,13 @@ export class EmberEngine {
       if (spd > 0.25) {
         _vecA.copy(s.vel).divideScalar(spd);
         _quat.setFromUnitVectors(_up, _vecA);
-        s.mesh.quaternion.copy(_quat);
+        s.particle.quaternion.copy(_quat);
       }
       const stretch = Math.min(4.8, 1.15 + spd * 0.24);
       const thick = s.baseScale * (0.45 + frac * 0.65);
-      s.mesh.scale.set(thick, s.baseScale * stretch, thick);
+      s.particle.scale.set(thick, s.baseScale * stretch, thick);
 
-      const mat = s.mesh.material as THREE.MeshBasicMaterial;
+      const mat = s.particle;
       mat.color.lerpColors(s.startColor, s.endColor, t);
       mat.opacity = Math.pow(frac, 0.85) * 0.96;
     }
@@ -8049,7 +8068,7 @@ export class EmberEngine {
     dir?: THREE.Vector3,
     maxLifeBase = 0.42
   ): void {
-    const maxWisps = Math.round(180 * this.fxBudgetMult());
+    const maxWisps = Math.round(EMBER_LIMIT * this.fxBudgetMult());
     const budget = Math.min(count, Math.max(0, maxWisps - this.fireWisps.length));
     _tmpColorC.setHex(color);
     _tmpColorA.copy(_tmpColorC).lerp(_flameHot, 0.45);
@@ -8063,33 +8082,18 @@ export class EmberEngine {
       const startColor = _tmpColorA.clone();
       const endColor = _tmpColorB.clone();
 
-      let sprite = this.fireWispPool.pop();
-      if (sprite) {
-        const mat = sprite.material as THREE.SpriteMaterial;
-        mat.color.copy(startColor);
-        mat.opacity = 0.72;
-        mat.rotation = Math.random() * Math.PI * 2;
-        sprite.visible = true;
-      } else {
-        const mat = new THREE.SpriteMaterial({
-          map: this.tex.flameWisp,
-          color: startColor,
-          transparent: true,
-          opacity: 0.72,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          rotation: Math.random() * Math.PI * 2,
-        });
-        sprite = new THREE.Sprite(mat);
-      }
+      const particle = this.emberPool.pop() ?? new EmberParticle();
+      particle.color.copy(startColor);
+      particle.opacity = 0.72;
+      particle.rotation = Math.random() * Math.PI * 2;
       const jitter = 0.25 * scale;
-      sprite.position.set(
+      particle.position.set(
         origin.x + (Math.random() - 0.5) * jitter,
         origin.y + (Math.random() - 0.5) * jitter,
         origin.z + (Math.random() - 0.5) * jitter
       );
       const startScale = (0.48 + Math.random() * 0.28) * scale;
-      sprite.scale.set(startScale, startScale * 1.15, 1);
+      particle.scale.set(startScale, startScale * 1.15, 1);
 
       const a = Math.random() * Math.PI * 2;
       const spd = (0.4 + Math.random() * 1.8) * scale;
@@ -8102,9 +8106,8 @@ export class EmberEngine {
         vz += dir.z * (2.6 + Math.random() * 2.8);
       }
 
-      this.scene.add(sprite);
       this.fireWisps.push({
-        sprite,
+        particle,
         vel: new THREE.Vector3(vx, vy, vz),
         life: 0,
         maxLife: maxLifeBase + Math.random() * (maxLifeBase * 0.65),
@@ -8124,9 +8127,7 @@ export class EmberEngine {
       const fw = this.fireWisps[i];
       fw.life += dt;
       if (fw.life >= fw.maxLife) {
-        this.scene.remove(fw.sprite);
-        fw.sprite.visible = false;
-        this.fireWispPool.push(fw.sprite);
+        this.emberPool.push(fw.particle);
         this.fireWisps.splice(i, 1);
         continue;
       }
@@ -8135,12 +8136,12 @@ export class EmberEngine {
       fw.vel.x += Math.sin(this.clockTime * 8 + i) * dt * 0.8;
       fw.vel.z += Math.cos(this.clockTime * 7 + i) * dt * 0.8;
       fw.vel.multiplyScalar(Math.max(0, 1 - dt * 2.4));
-      fw.sprite.position.addScaledVector(fw.vel, dt);
+      fw.particle.position.addScaledVector(fw.vel, dt);
 
       const sc = THREE.MathUtils.lerp(fw.startScale, fw.endScale, 1 - Math.pow(1 - t, 2));
-      fw.sprite.scale.set(sc * (1 - t * 0.18), sc * (1.1 + t * 0.25), 1);
+      fw.particle.scale.set(sc * (1 - t * 0.18), sc * (1.1 + t * 0.25), 1);
 
-      const mat = fw.sprite.material as THREE.SpriteMaterial;
+      const mat = fw.particle;
       mat.rotation += fw.rotSpeed * dt;
       mat.color.lerpColors(fw.startColor, fw.endColor, t);
       mat.opacity = fw.baseOpacity * Math.pow(1 - t, 1.35);
@@ -8865,10 +8866,7 @@ export class EmberEngine {
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.clearEntities();
-    for (const m of this.sparkPool) (m.material as THREE.Material).dispose();
-    this.sparkPool = [];
-    for (const s of this.fireWispPool) (s.material as THREE.Material).dispose();
-    this.fireWispPool = [];
+    this.emberPool.length = 0;
     for (const s of this.bloodMistPool) (s.material as THREE.Material).dispose();
     this.bloodMistPool = [];
     for (const m of this.bloodDropPool) (m.material as THREE.Material).dispose();
@@ -8918,7 +8916,6 @@ export class EmberEngine {
     this.splatterDecalGeo.dispose();
     this.critRingGeo.dispose();
     this.critCoreGeo.dispose();
-    this.sparkStreakGeo.dispose();
     this.audio.narrator.stop();
     this.audio.dispose();
     this.releasePasses();

@@ -18,3 +18,20 @@ test('adaptive resolution only changes after sustained bad/good frame time and r
  a=governResolution(a,b,14,16);expect(a.ratio).toBeGreaterThan(before);
  for(let i=0;i<100;i++)a=governResolution(a,b,35,48);expect(a.ratio).toBeGreaterThanOrEqual(b.min);
 });
+
+test('Ultra starts at the selected ceiling and recovers after a sustained overload', async () => {
+  const {defaultSaveData} = await import('./storage');
+  const {settings} = defaultSaveData();
+  expect(settings).toMatchObject({quality:'ultra',renderScale:1.5,autoDpr:true});
+  const bounds = renderBounds('ultra',false,false,2560,1440,1,1.5);
+  expect(bounds.max * 2560).toBe(3840);
+  const phone = renderBounds('ultra',true,false,844,390,3,1.5);
+  expect(phone).toEqual(renderBounds('ultra',true,false,390,844,3,1.5));
+  let state = {ratio:phone.max,good:0,bad:0};
+  state = governResolution(state,phone,35,45);
+  expect(state.ratio).toBe(phone.max);
+  state = governResolution(state,phone,35,44);
+  expect(state.ratio).toBeLessThan(phone.max);
+  for (let i=0;i<48;i++) state = governResolution(state,phone,16.7,17);
+  expect(state.ratio).toBe(phone.max);
+});

@@ -20,9 +20,11 @@ import { rgbShift } from 'three/addons/tsl/display/RGBShiftNode.js';
 import type RGBShiftNode from 'three/addons/tsl/display/RGBShiftNode.js';
 import { film } from 'three/addons/tsl/display/FilmNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
+import { renderBounds } from './renderBudget';
 import type { GraphicsQuality } from './types';
 
 export interface PostProcessingHandles {
+  releaseTargets?: () => void;
   postProcessing: THREE.PostProcessing | null;
   bloomNode: ReturnType<typeof bloom> | null;
   rgbShiftNode: ReturnType<typeof rgbShift> | null;
@@ -96,10 +98,13 @@ export function createConfiguredRenderer(
   h: number,
   quality: GraphicsQuality,
   isSoftware: boolean,
-  forceWebGL: boolean
+  forceWebGL: boolean,
+  mobile: boolean,
+  scale: number
 ): THREE.WebGPURenderer {
   const renderer = new THREE.WebGPURenderer({
-    antialias: !isSoftware && quality !== 'low',
+    // FXAA runs after tone mapping. Avoid a second multisample buffer for the full-screen quad.
+    antialias: false,
     powerPreference: 'high-performance',
     forceWebGL,
   });
@@ -109,17 +114,8 @@ export function createConfiguredRenderer(
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = !isSoftware && quality !== 'low';
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.setSize(w, h, false);
-  const cap = isSoftware
-    ? 1
-    : quality === 'low'
-      ? 1.15
-      : quality === 'medium'
-        ? 1.65
-        : quality === 'high'
-          ? 2.0
-          : 2.5;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cap));
+  const { max } = renderBounds(quality, mobile, isSoftware, w, h, window.devicePixelRatio || 1, scale);
+  renderer.setDrawingBufferSize(w, h, max);
   return renderer;
 }
 
@@ -162,7 +158,10 @@ export function attachPostProcessing(
       .add(sceneColor.sample(uv.sub(vec2(invTex.x,0))).rgb)
       .add(sceneColor.sample(uv.add(vec2(0,invTex.y))).rgb)
       .add(sceneColor.sample(uv.sub(vec2(0,invTex.y))).rgb).mul(.25);
-    const fineDetail=clamp(sceneColor.rgb.sub(average),vec3(-.065),vec3(.065)).mul(.16);
+    // Recover fine masonry and weapon engraving without ringing around bright hits.
+    const delta = sceneColor.rgb.sub(average);
+    const edge = smoothstep(float(.04), float(.25), length(delta));
+    const fineDetail = clamp(delta,vec3(-.045),vec3(.045)).mul(mix(float(.30),float(.06),edge));
     const aberratedRgb = mix(sceneColor.rgb, shiftNode.rgb, caMask).add(fineDetail);
 
     // Subtle gothic edge vignette preserving central combat clarity and stone detail
@@ -176,9 +175,15 @@ export function attachPostProcessing(
     const postProcessing = new THREE.PostProcessing(renderer);
     postProcessing.outputColorTransform = false;
     const outputPass = renderOutput(filmed);
-    postProcessing.outputNode = fxaa(outputPass);
+    const filter = fxaa(outputPass);
+    postProcessing.outputNode = filter;
+    const target = filter.textureNode as THREE.TextureNode & {renderTarget?: THREE.RenderTarget};
     return {
       postProcessing,
+      releaseTargets: () => {
+        scenePass.dispose();
+        target.renderTarget?.dispose();
+      },
       bloomNode: bNode,
       rgbShiftNode: shiftNode,
       filmIntensityNode,

@@ -185,7 +185,8 @@ export function loadSaveData(): SaveData {
         volume: audioLevel(parsed.settings?.volume, base.settings.volume),
         sfxVolume: audioLevel(parsed.settings?.sfxVolume, base.settings.sfxVolume),
         arenaStyle: normalizeArenaStyle(parsed.settings?.arenaStyle),
-        renderScale:normalizeRenderScale(parsed.settings?.renderScale),
+        quality: (["low","medium","high","ultra"] as const).find(q => q === parsed.settings?.quality) ?? base.settings.quality,
+        renderScale:normalizeRenderScale(parsed.settings?.renderScale ?? base.settings.renderScale),
         autoDpr:
           typeof parsed.settings?.autoDpr === 'boolean'
             ? parsed.settings.autoDpr

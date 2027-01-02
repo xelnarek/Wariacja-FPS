@@ -1,7 +1,7 @@
 import {castRelief} from './relicCraft';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { makeFlutedColumn, makeArchMasonry,makeTatteredBanner,pointedArchPaths,makeStoneWing,makeStoneWingRibs } from './arenaArchitecture';
-import { makeArenaSurface, makeFloorInlays } from './arenaSurface';
+import { makeArenaSurface, makeFloorInlays, shadeArchitecture } from './arenaSurface';
 import { batchArchitecture, releaseTree } from './sceneResources';
 import * as THREE from 'three/webgpu';
 import {
@@ -1418,6 +1418,8 @@ export function buildArenaEnvironment(
       ...crows.map(c => c.pivot), ...chains.map(c => c.pivot), ...firePlumes.map(f => f.group),
     ]);
     if (trackingEye) moving.add(trackingEye);
+    shadeArchitecture(surfaceGeo, colliders);
+    shadeArchitecture(inlays.geometry, colliders);
     batchArchitecture(dynamicRoot, moving);
   };
 

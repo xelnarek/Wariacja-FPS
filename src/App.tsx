@@ -1711,6 +1711,7 @@ export default function App() {
       {/* Secondary modals */}
       <GameModal
         tab={modal}
+        display={hud?.debugInfo}
         save={save}
         mode={runConfig.mode}
         difficulty={runConfig.difficulty}

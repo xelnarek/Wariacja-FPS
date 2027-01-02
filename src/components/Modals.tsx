@@ -12,6 +12,7 @@ import {
   type ArenaStyle,
   type ControlMode,
   type Difficulty,
+  type DebugTelemetry,
   type GameMode,
   type GameSettings,
   type GraphicsQuality,
@@ -26,6 +27,7 @@ export type ModalTab = 'none' | 'bestiary' | 'hall' | 'options' | 'guide';
 
 interface ModalProps {
   tab: ModalTab;
+  display?: DebugTelemetry;
   save: SaveData;
   mode: GameMode;
   difficulty: Difficulty;
@@ -38,6 +40,7 @@ interface ModalProps {
 
 export function GameModal({
   tab,
+  display,
   save,
   mode,
   difficulty,
@@ -54,6 +57,8 @@ export function GameModal({
   if (tab === 'none') return null;
   const lang: Lang = save.settings.lang;
   const t = COPY[lang];
+  const pl = lang === 'pl';
+  const maxQuality = save.settings.quality === 'ultra' && save.settings.renderScale === 1.5;
   const hallEntries = save.hallOfFame[variantKey(mode, difficulty)] ?? [];
 
   const title =
@@ -238,13 +243,24 @@ export function GameModal({
               {optionsPage==='graphics'&&<>
               {/* Graphics Quality */}
               <div className="gothic-card p-4">
-                <div className="mb-2.5 text-xs font-bold tracking-[0.18em] text-[#e6b162]">
-                  {t.quality}
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-bold tracking-widest text-[#e6b162]">{t.quality}</div>
+                    {display && <div className="mt-1 text-sm tabular-nums text-[#f3e7d2]" aria-live="polite">
+                      {display.backend} · {display.width} × {display.height}
+                      {display.software && (pl ? ' · Tryb programowy' : ' · Software renderer')}
+                    </div>}
+                  </div>
+                  <button type="button" className="gothic-btn-primary min-h-[44px] px-4 text-sm font-bold text-[#fff2ce]"
+                    aria-pressed={maxQuality} onClick={() => {click(); onUpdateSettings({quality:'ultra', renderScale:1.5});}}>
+                    {maxQuality && '✓ '}{pl ? 'Maksymalna jakość' : 'Maximum quality'}
+                  </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                   {(['low', 'medium', 'high', 'ultra'] as GraphicsQuality[]).map((q) => (
                     <button
                       key={q}
+                      aria-pressed={save.settings.quality === q}
                       type="button"
                       onClick={() => {
                         click();
@@ -263,11 +279,25 @@ export function GameModal({
               </div>
 
               <div className="gothic-card p-4">
-                <div className="mb-2 text-xs font-bold tracking-wider text-[#e6b162]">{lang==='pl'?'SKALA RENDEROWANIA':'RENDER SCALE'}</div>
-                <div className="grid grid-cols-5 gap-1">
-                  {[.7,.85,1,1.25,1.5].map(scale=><button key={scale} type="button" className={'min-h-[40px] border text-xs font-semibold '+(Math.abs(save.settings.renderScale-scale)<.01?'gothic-card-active text-[#fff3de]':'gothic-inset text-[#cbbca7]')} onClick={()=>{click();onUpdateSettings({renderScale:scale});}}>{Math.round(scale*100)}%</button>)}
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold tracking-wider text-[#e6b162]">{pl ? 'SKALA RENDEROWANIA' : 'RENDER SCALE'}</span>
+                  <button type="button" aria-pressed={save.settings.autoDpr}
+                    className="gothic-btn min-h-[42px] px-3 text-xs font-semibold text-[#f3dbb3]"
+                    onClick={() => {click(); onUpdateSettings({autoDpr:!save.settings.autoDpr});}}>
+                    {t.autoDpr} · {save.settings.autoDpr ? t.on : t.off}
+                  </button>
                 </div>
-                <p className="mt-2 text-xs text-[#b8a795]">{lang==='pl'?'125–150%: ostrzejszy obraz kosztem GPU. Automat ogranicza skalę dla telefonu i przy wolnych klatkach. F3 pokazuje faktyczny rozmiar renderu.':'125–150%: sharper image at higher GPU cost. Auto caps mobile and slow frames. F3 shows actual render dimensions.'}</p>
+                <div className="grid grid-cols-5 gap-1">
+                  {[.7,.85,1,1.25,1.5].map(scale=><button key={scale} type="button" aria-pressed={save.settings.renderScale === scale} className={'min-h-[40px] border text-xs font-semibold '+(Math.abs(save.settings.renderScale-scale)<.01?'gothic-card-active text-[#fff3de]':'gothic-inset text-[#cbbca7]')} onClick={()=>{click();onUpdateSettings({renderScale:scale});}}>{Math.round(scale*100)}%</button>)}
+                </div>
+                <p className="mt-3 text-xs leading-relaxed text-[#d3c5b3]">
+                  {save.settings.autoDpr
+                    ? pl ? 'Gra startuje od wybranego maksimum. Gdy płynność spada, obniża rozdzielczość sceny i stopniowo ją przywraca. Interfejs pozostaje ostry.'
+                         : 'Start at the selected ceiling. The game scales the scene down under load and restores detail as performance recovers. The interface stays sharp.'
+                    : pl ? 'Stała skala obrazu. Przy spadkach płynności włącz automatyczne skalowanie.'
+                         : 'Fixed render scale. Enable automatic scaling if frame rates drop.'}
+                  {' '}{pl ? 'Rozdzielczość ogranicza budżet pikseli urządzenia.' : 'The device pixel budget limits output resolution.'}
+                </p>
               </div>
 
               </>}
@@ -460,17 +490,12 @@ export function GameModal({
                     val: save.settings.reduceMotion,
                   },
                   {
-                    key: 'autoDpr' as const,
-                    label: t.autoDpr,
-                    val: save.settings.autoDpr,
-                  },
-                  {
                     key: 'narratorMuted' as const,
                     label: t.narratorLabel,
                     val: !save.settings.narratorMuted,
                   },
                 ].filter(item=>optionsPage===(
-                  item.key==='narratorMuted'?'audio':item.key==='autoDpr'||item.key==='reduceMotion'||item.key==='showRadar'||item.key==='showDamageNumbers'?'graphics':'controls'
+                  item.key==='narratorMuted'?'audio':item.key==='reduceMotion'||item.key==='showRadar'||item.key==='showDamageNumbers'?'graphics':'controls'
                 )).map((item) => (
                   <button
                     key={item.key}

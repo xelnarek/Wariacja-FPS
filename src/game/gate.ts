@@ -14,6 +14,7 @@ export class PortalGate {
   constructor(parent: THREE.Group, tex: ProceduralTextures, low: boolean) {
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
     const original = parent.children[0];
+    original.visible = true;
     const load = async (url: string, distance: number) => {
       const {scene,animations} = await loader.loadAsync(url);
       if (this.disposed) { releaseTree(scene); return; }
@@ -40,5 +41,7 @@ export class PortalGate {
   dispose() {
     this.disposed = true;
     this.mixer?.stopAllAction();
+    this.lod.removeFromParent();
+    releaseTree(this.lod);
   }
 }
