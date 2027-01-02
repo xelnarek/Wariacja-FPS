@@ -28,7 +28,7 @@ test('authored Hound pack shares geometry, preserves hit points, animates, and c
   const highTriangles=count(high);
   // Exercise the real GPU-independent quality selection and rig switches on a
   // software adapter; this is not a hardware performance claim.
-  engine.isSoftwareGl=false;engine.settings.quality='high';engine.updateHoundDetail(0,true);
+  engine.isSoftwareGl=false;engine.settings.quality='high';engine.updateEnemyDetail(0,true);
   const highCounts=engine.enemies.map(e=>count(getModel(e)));
   const detailed=engine.enemies.filter(e=>engine.houndRigs.get(e.bundle.group).detailed);
   const maxError=Math.max(...engine.enemies.map(e=>{const rig=engine.houndRigs.get(e.bundle.group);const old=e.bundle.weakPoint.getWorldPosition(e.pos.clone());return rig.weakPoint.getWorldPosition(e.pos.clone()).distanceTo(old);}));
@@ -39,7 +39,7 @@ test('authored Hound pack shares geometry, preserves hit points, animates, and c
   const frame=()=>{const t=performance.now();engine.renderer.info.reset();engine.renderFrame();engine.renderer.getContext?.()?.finish?.();return performance.now()-t;};
   const coldHighMs=frame();await new Promise(r=>setTimeout(r,20));
   const highSamples=[];for(let i=0;i<5;i++){highSamples.push(frame());await new Promise(r=>setTimeout(r,20));}
-  engine.settings.quality='low';engine.isSoftwareGl=true;engine.updateHoundDetail(0,true);
+  engine.settings.quality='low';engine.isSoftwareGl=true;engine.updateEnemyDetail(0,true);
   frame();await new Promise(r=>setTimeout(r,20));
   const lowSamples=[];for(let i=0;i<5;i++){lowSamples.push(frame());await new Promise(r=>setTimeout(r,20));}
   const p95=s=>s.slice().sort((a,b)=>a-b)[Math.ceil(s.length*.95)-1];

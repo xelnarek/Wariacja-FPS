@@ -27,5 +27,12 @@
   "jaw_pivot": "HOUND_JAW_PIVOT",
   "source_blend": "art/blender/source/hound_shadow_predator.blend",
   "preview": "art/previews/hound_shadow_predator_preview.jpg",
-  "notes": "High-poly anatomical Hound with scarred hide, deep rib cage, layered chitin plates, swept horns, exposed fangs, saliva, dorsal weak point and four animated digitigrade leg pivots. Preserve current ENEMY_INFO gameplay stats."
+  "notes": "High-poly anatomical Hound with scarred hide, deep rib cage, layered chitin plates, swept horns, exposed fangs, saliva, dorsal weak point and four animated digitigrade leg pivots. Preserve current ENEMY_INFO gameplay stats.",
+  "runtime_high": {
+    "bytes": 719896,
+    "sha256": "da5ebb93845c5aa7dd5923a2d7167ba52f44d78d37abc307158460b422780b1d",
+    "textures": 0,
+    "geometry_only": true,
+    "previous_textured_bytes": 830336
+  }
 }

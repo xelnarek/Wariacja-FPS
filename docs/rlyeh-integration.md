@@ -35,3 +35,5 @@ node derive_rlyeh_runtime.mjs \
 
 The raw Glb is intermediate only (do not commit). This verification is software
 WebGL2, not a physical GPU performance measurement or WebGPU test.
+
+Runtime high LOD is now geometry-only; run the lossless repacker after generating both textured variants. See [mixed encounter LOD budget](enemy-lod-budget.md). The low template supplies unchanged textures.

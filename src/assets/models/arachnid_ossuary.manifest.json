@@ -35,11 +35,13 @@
   "variants": {
     "near": {
       "file": "arachnid_ossuary.glb",
-      "bytes": 1077596,
+      "bytes": 148968,
       "triangles": 22614,
       "primitives": 29,
-      "textures": 12,
-      "sha256": "2973260de6bbedef9a713056c294d5873938a5409c899349d115f23d50e933e6"
+      "textures": 0,
+      "sha256": "b1ca022373c4f7a5d7a140c4ae2ce9a1ca4c47db9cbc86a563b808f78e5ec63d",
+      "geometry_only": true,
+      "previous_textured_bytes": 1077596
     },
     "default": {
       "file": "arachnid_ossuary_low.glb",

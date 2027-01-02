@@ -10,3 +10,5 @@ Base Main e9a104f; Codex combat-visual-overhaul snapshot a8f9a6e. Only complete 
 ## Verification
 - 46 unit tests, TypeScript, PWA build; browser test verifies six simultaneous authored Hounds, exact triangle counts, two near LOD0 on High, shared geometry ownership, per-enemy materials, weak-point error 0, real leg/jaw animation and WebGL2 draws. Replay/menu/Stonoga/Kolos regression coverage included.
 - CPU/GPU timings on software adapters are diagnostic only. Target RTX and mobile FPS require physical-device measurements; no claim of hardware acceleration results.
+
+Runtime high LOD is now geometry-only; run the lossless repacker after generating both textured variants. See [mixed encounter LOD budget](enemy-lod-budget.md). The low template supplies unchanged textures.
