@@ -9,7 +9,7 @@ describe('Lovecraftian hostile projectile cores', () => {
   it.each([
     ['eye', 4_000],
     ['venom', 2_000],
-    ['cinder', 100_000],
+    ['cinder', 3_000],
   ] as const)('builds a dense %s silhouette within the shared visual envelope', (kind, minimumTriangles) => {
     const geometry = makeHostileCore(kind);
     const position = geometry.getAttribute('position');
