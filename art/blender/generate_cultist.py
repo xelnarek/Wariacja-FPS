@@ -404,10 +404,10 @@ bpy.ops.mesh.primitive_plane_add(size=10, location=(0,0,-.045))
 floor=bpy.context.object; floor.name="STUDIO_FLOOR"; floor.data.materials.append(studio_mat)
 for old in list(floor.users_collection): old.objects.unlink(floor)
 studio.objects.link(floor)
-bpy.ops.object.camera_add(location=(3.9,-6.8,3.2))
+bpy.ops.object.camera_add(location=(0,-7.2,1.8))
 camera=bpy.context.object
 camera.rotation_euler=(Vector((0,0,1.25))-camera.location).to_track_quat("-Z","Y").to_euler()
-camera.data.type="ORTHO"; camera.data.ortho_scale=3.45; scene.camera=camera
+camera.data.type="ORTHO"; camera.data.ortho_scale=3.7; scene.camera=camera
 for old in list(camera.users_collection): old.objects.unlink(camera)
 studio.objects.link(camera)
 def area_light(name, location, energy, color, size):
