@@ -332,7 +332,7 @@ function oraclebossForm(b: FormBatch, variant: EnemyMorphologyVariant): void {
     // Tendril corona: six outward-curving rays with hooked tips.
     for (let i = 0; i < 6; i++) {
       const a = i * Math.PI / 3 + .18, x = Math.cos(a), y = Math.sin(a);
-      b.tube('flesh', [[x * 2.96, y * 2.96, -.18], [x * 3.30, y * 3.30, -.24], [x * 3.62, y * 3.62, -.46]], .095, .005, 8, 18);
+      b.tube('flesh', [[x * 2.96, y * 2.96, -.18], [x * 3.30, y * 3.30, -.24], [x * 3.62, y * 3.62, -.46]], .095, .005, 5, 10);
       b.spike('bone', [x * 3.52, y * 3.52, -.42], [x * 3.82, y * 3.82, -.55], .072);
     }
   } else {
