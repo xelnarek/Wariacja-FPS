@@ -1,3 +1,5 @@
+import { NarratorPacing } from './narratorPacing';
+import { narratorCaptionSeconds } from './narration';
 import {loadRlyehAsset,attachRlyehAsset,animateRlyehAsset,updateRlyehDetails} from './rlyehAsset';
 import {attachArachnidAsset,loadArachnidAsset,loadArachnidHighTemplate,animateArachnidVisuals,arachnidHighBudget,selectArachnidDetail,type ArachnidVisualRig} from './arachnidAsset';
 import {poseBoss} from './bossMotion';
@@ -681,6 +683,7 @@ export class EmberEngine {
   private narratorCaption: NarratorCaption | null = null;
   private narratorTimer = 0;
   private narratorCooldown = 0;
+  private readonly narratorPacing = new NarratorPacing();
   private nextNarratorId = 1;
 
   // Darkest Dungeon expedition systems: Death's Door, Curio Corridor & Campfire Respite
@@ -1793,7 +1796,6 @@ export class EmberEngine {
     if (stage === 'lantern') {
       if (previous !== stage) {
         this.audio.playBell(.23, 329.6);
-        this.sayNarrator('lantern', 2, 'cyan');
       }
       if (this.playerPos.distanceToSquared(position) <= 1.8 ** 2 && !this.blockedByCover(position, this.playerPos, 1)) {
         this.echoMemory.walk = null;
@@ -1809,7 +1811,6 @@ export class EmberEngine {
     if (previous !== stage) {
       this.audio.playBell(.38, 82.4);
       this.spawnShockwave(position, color, 4.2, .5);
-      if (this.altCasts % 3 === 1) this.sayNarrator(bound ? 'undertow' : 'afterimage', 1, bound ? 'gold' : 'cyan');
     }
     // Never call a hit handler from inside the projectile integration loop.
     for (let i=this.projectiles.length-1;i>=0;i--) {
@@ -1859,7 +1860,6 @@ export class EmberEngine {
       this.ringBell();
       if (this.specialization === 'echo') this.activateTalent(this.runConfig.hero, true);
       this.releaseWeaponSpecial(mode);
-      if (this.altCasts % 3 !== 1) this.sayNarrator(this.altCasts % 2 ? 'nova' : 'dualAlt', 1, 'gold');
     }
 
     if (this.phase !== 'playing') return;
@@ -2025,7 +2025,6 @@ export class EmberEngine {
     const currentIndex = this.enemies.indexOf(target);
     if (currentIndex >= 0) this.damageEnemy(currentIndex, target.hp + 999, true, false, false, targetPos, toTarget);
     this.showBanner(COPY[this.settings.lang].execute, `+${healAmt} HP · +${clarity} ${COPY[this.settings.lang].sanity}`, 'gold', 1.4);
-    this.sayNarrator('execute', 3, 'gold');
     this.emitHud();
   }
 
@@ -2140,6 +2139,7 @@ export class EmberEngine {
         'cyan',
         1.5
       );
+      this.sayNarrator('perfectDodge', 3, 'cyan');
     }
 
     // Dash Gem Vacuum Pulse
@@ -2660,8 +2660,7 @@ export class EmberEngine {
     this.shake = Math.max(this.shake, 0.28);
     this.shakeCrit = Math.max(this.shakeCrit, 0.34);
     this.critFovKick = Math.max(this.critFovKick, 2.0);
-    this.audio.playExplosion(false);
-    this.audio.playBell(0.24, mode === 'stormorb' ? 146.8 : mode === 'lance' ? 220 : 185);
+    this.audio.playWeaponSpecial(mode);
 
     if (mode === 'daggers') {
       // Rozbłysk Pieczęci: detonate all markStacks on enemies
@@ -3256,6 +3255,7 @@ export class EmberEngine {
     this.narratorCaption = null;
     this.narratorTimer = 0;
     this.narratorCooldown = 0;
+    this.narratorPacing.newRun();
     this.deathsDoor = false;
     this.deathsDoorHits = 0;
     this.deathsDoorEntries = 0;
@@ -4915,17 +4915,19 @@ export class EmberEngine {
     if (this.settings.narratorMuted) return;
     if (priority >= 3 && this.narratorCooldown > 0) return;
     if (this.narratorCaption && this.narratorTimer > 0 && priority > 0 && priority >= this.narratorCaption.priority) return;
-    const text = COPY[this.settings.lang].narratorLines[key];
+    const line = this.narratorPacing.select(key, this.clockTime);
+    if (!line) return;
+    const text = COPY[this.settings.lang].narratorLines[line];
     this.narratorCaption = {
       id: this.nextNarratorId++,
       text,
       priority,
       tone,
     };
-    this.narratorTimer = Math.min(6, Math.max(2.6, text.length * 0.075));
+    this.narratorTimer = narratorCaptionSeconds(this.settings.lang, line, text);
     if (priority >= 3) this.narratorCooldown = 12;
     this.audio.playNarratorCue(tone);
-    this.audio.narrate(this.settings.lang, key, text);
+    this.audio.narrate(this.settings.lang, line, text);
   }
 
   private updateSanityAndLantern(dt: number): void {
