@@ -4,7 +4,7 @@ import { addAuthoredEnemyRelief } from './authoredRelief';
 
 function addMaterialMesh(parent: THREE.Object3D, materialName: string) {
   const mesh = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(0.18, 1),
+    new THREE.BoxGeometry(0.30, 0.30, 0.30),
     new THREE.MeshStandardMaterial({ name: materialName })
   );
   parent.add(mesh);
@@ -34,9 +34,10 @@ describe('authored enemy relief geometry', () => {
     }
     root.updateMatrixWorld(true);
 
-    const before = bodyMesh.geometry.index!.count / 3;
+    const triangleCount = (geometry: THREE.BufferGeometry) => (geometry.index?.count ?? geometry.getAttribute('position').count) / 3;
+    const before = triangleCount(bodyMesh.geometry);
     addAuthoredEnemyRelief(root, 'hound');
-    const after = bodyMesh.geometry.index!.count / 3;
+    const after = triangleCount(bodyMesh.geometry);
     const metadata = root.userData.authoredRelief as { triangles: number; applied: number; expected: number };
 
     expect(after).toBeGreaterThan(before);
