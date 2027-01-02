@@ -20,12 +20,13 @@ function batch(g:THREE.BufferGeometry){
 function makeStar(points=6){
  const path=new THREE.Shape();
  for(let i=0;i<points*2;i++){const a=i*Math.PI/points,r=i%2?.13:.5,x=Math.cos(a)*r,y=Math.sin(a)*r;if(!i)path.moveTo(x,y);else path.lineTo(x,y);}
- path.closePath();return new THREE.ShapeGeometry(path);
+ path.closePath();return new THREE.ExtrudeGeometry(path,{depth:.045,curveSegments:1,steps:1,
+  bevelEnabled:true,bevelSegments:2,bevelSize:.018,bevelThickness:.014});
 }
 export class WeaponImpactVisuals {
  private readonly items:Impact[]=Array.from({length:MAX},()=>({mode:'daggers',position:new THREE.Vector3(),direction:new THREE.Vector3(),time:-100,color:0xffffff,critical:false}));
  private cursor=0;
- private readonly shapes={star:batch(makeStar()),shard:batch(makeStar(4)),ring:batch(new THREE.TorusGeometry(.48,.025,6,40)),arc:batch(new THREE.TorusGeometry(.44,.033,6,30,Math.PI*1.35))};
+ private readonly shapes={star:batch(makeStar()),shard:batch(makeStar(4)),ring:batch(new THREE.TorusGeometry(.48,.025,10,52)),arc:batch(new THREE.TorusGeometry(.44,.033,9,44,Math.PI*1.35))};
  private readonly matrix=new THREE.Matrix4();private readonly scale=new THREE.Vector3();private readonly axis=new THREE.Vector3();private readonly pos=new THREE.Vector3();
  private readonly q=new THREE.Quaternion();private readonly combined=new THREE.Quaternion();private readonly roll=new THREE.Quaternion();private readonly z=new THREE.Vector3(0,0,1);private readonly col=new THREE.Color();private readonly tint=new THREE.Color();
  constructor(scene:THREE.Scene){scene.add(...Object.values(this.shapes));}

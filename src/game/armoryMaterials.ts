@@ -26,10 +26,19 @@ export function makeSurfaceTile(kind:ArmorySurface,size=512){
     kind==='hide'?macro*.34+(micro>.72?-.09:.045)+micro*.075:
     kind==='bone'?macro*.27+Math.abs(lines)*.07+fibre*.19:
     macro*.23+micro*.075+lines*.045;
-  const light=.67+d+grain*.035;
-  color[k]=Math.round(r*light);color[k+1]=Math.round(g*light);color[k+2]=Math.round(b*light);color[k+3]=255;
-  height[i]=kind==='hide'?(micro*.65+grain*.12+macro*.08):kind==='iron'?lines*.04+macro*.12+micro*.16:micro*.20+lines*.08+fibre*.18;
-  const roughness=Math.round(Math.max(.12,Math.min(.98,rr+(macro-.5)*.24+(micro-.5)*.10))*255);
+  // Explicit hand-worn surface features: sparse scoring in metal, old cuts
+  // in leather, hairline mineral fissures in ivory and torn paper fibres.
+  // Continuous periodic noise/sine preserve the tile seam.
+  const wear=noise(u*16,v*16,16,seed+21);
+  const groove=Math.pow(Math.max(0,Math.sin((u*31-v*7+fibre*.7)*Math.PI*2)),18)*(.35+.65*wear);
+  const pores=kind==='hide'?Math.max(0,(micro-.67)*2.5):0;
+  const fissure=kind==='bone'?Math.pow(Math.max(0,Math.sin((u*6+v*15+fibre*1.1)*Math.PI*2)),28)*wear:0;
+  const corrosion=kind==='iron'?Math.max(0,macro-.56)*wear:0;
+  const cut=kind==='iron'?groove*.065:kind==='hide'?groove*.04+pores*.055:kind==='bone'?fissure*.085:groove*.021;
+  const light=.67+d+grain*.035-cut;
+  color[k]=Math.round(r*light+corrosion*28);color[k+1]=Math.round(g*light-corrosion*14);color[k+2]=Math.round(b*light-corrosion*23);color[k+3]=255;
+  height[i]=(kind==='hide'?(micro*.65+grain*.12+macro*.08-pores*.12):kind==='iron'?lines*.04+macro*.12+micro*.16-corrosion*.10:micro*.20+lines*.08+fibre*.18)-cut*.60;
+  const roughness=Math.round(Math.max(.12,Math.min(.98,rr+(macro-.5)*.24+(micro-.5)*.10+corrosion*.22+cut*.20))*255);
   rough[k]=rough[k+1]=rough[k+2]=roughness;rough[k+3]=255;
  }
  const at=(x:number,y:number)=>height[((y+size)%size)*size+(x+size)%size];
