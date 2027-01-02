@@ -196,11 +196,17 @@ export class FlightVisuals {
       const scale = d * pixel;
       const profile=p.weaponKind?WEAPON_FEEDBACK[p.weaponKind]:undefined;
       const minPixels = hostile ? 29 : profile?.minPixels ?? (scatter ? 9 : 15);
-      const pulse = hostile && !reduced ? 1 + 0.08 * Math.sin(p.life * 11) : 1;
+      const hostileFrequency=hostile
+        ? p.color===0x4ba870?15.5:p.color===0xff7a24?21:12.5
+        : 11;
+      const hostileAmplitude=p.color===0x4ba870?.11:p.color===0xff7a24?.065:.085;
+      const pulse = hostile && !reduced ? 1 + hostileAmplitude * Math.sin(p.life * hostileFrequency) : 1;
       const size = THREE.MathUtils.clamp(p.radius * (hostile ? 5.2 : 3.2),
         minPixels * scale, (hostile ? 86 : profile?.maxPixels ?? (scatter ? 23 : 38)) * scale);
       p.halo.scale.setScalar(size * pulse);
-      p.halo.material.opacity = hostile ? 1 : scatter ? .36 : .49;
+      p.halo.material.opacity = hostile
+        ? .84 + .12 * (.5 + .5 * Math.sin(p.life * hostileFrequency))
+        : scatter ? .36 : .49;
       // Let the muzzle flash own the first few frames instead of filling the
       // centre of the display with a full-size mesh right in front of the lens.
       const wide = p.weaponKind === 'halberd' || p.weaponKind === 'plaguebell';
@@ -219,7 +225,8 @@ export class FlightVisuals {
       this.matrix.scale(this.direction.set(width,width,len));
       this.matrix.setPosition(this.direction.lerpVectors(tip,p.trailAnchor,0.5));
       tails.setMatrixAt(tails.count,this.matrix);
-      tails.setColorAt(tails.count++,this.color.setHex(hostile ? 0xff532a : p.color));
+      const hostileTrail=p.color===0x4ba870?0x9bc96d:p.color===0xff7a24?0xff944b:0x65bcb1;
+      tails.setColorAt(tails.count++,this.color.setHex(hostile ? hostileTrail : p.color));
     }
     for(let i=shots.length-1;i>=0;i--){const p=shots[i];if(p.fromPlayer&&p.weaponKind)this.renderPlayerTrail(p,p.group.position,camera,pixel,low,reduced);}
     for(const batch of this.historyBatches){

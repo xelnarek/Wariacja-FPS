@@ -5760,6 +5760,7 @@ export class EmberEngine {
     const { group, core, halo } = pooled;
     halo.material.map = fromPlayer ? this.flight.markerFor(kind) : this.flight.hostile;
     halo.material.color.setHex(fromPlayer ? color : 0xff532a);
+    halo.material.opacity = 0.95;
     halo.material.toneMapped = false;
     group.scale.setScalar(1);
     group.quaternion.identity();
@@ -6450,6 +6451,22 @@ export class EmberEngine {
     if(this.arena.colliders.some(c=>segmentVsArenaCollider(origin.x,origin.y,origin.z,target.x,target.y,target.z,profile.radius,c)))return;
     const aim=target.sub(origin).normalize();
     const fan=kind==='gargoyle'&&this.wave>=2?[-.125,0,.125]:kind==='arachnid'&&this.wave>=3?[-.085,.085]:[0];
+    // Muzzle feedback is visual only; keep projectile profile, fan and attack cadence intact.
+    if(kind==='arachnid'){
+      this.spawnSparks(origin,0x9bd66b,5,.54);
+      this.spawnBloodMist(origin,undefined,0x4b8f3d,1,.48);
+    }else if(kind==='gargoyle'){
+      this.spawnFireWisps(origin,0xff9a38,3,.48);
+      this.spawnSparks(origin,0xffc46a,4,.58);
+    }else if(kind==='squid'){
+      this.spawnFireWisps(origin,0x7b8fd1,4,.54);
+      this.spawnBloodMist(origin,undefined,0x426b78,2,.52);
+      this.spawnSparks(origin,0x8bcbd2,5,.50);
+    }else{
+      this.spawnFireWisps(origin,0x74cfc3,2,.42);
+      this.spawnSparks(origin,0x8fe6d9,4,.46);
+    }
+    this.pulseImpactLight(origin,color,kind==='gargoyle'?3.4:kind==='squid'?2.8:2.2,kind==='gargoyle'?10:kind==='squid'?9:8,24);
     for(const angle of fan)this.spawnProjectile(origin,aim.clone().applyAxisAngle(_up,angle),profile.speed,
       profile.damage*DIFFICULTY_MODS[this.difficulty].enemyDamage*(fan.length>1?.8:1),false,false,profile.radius,0,1,color);
   }
@@ -6602,6 +6619,11 @@ export class EmberEngine {
       } else if (e.kind === 'veilboss') {
         e.phaseCycle = (e.phaseCycle + dt * slowFactor) % (e.enraged ? 4.8 : 6);
         const attack = cardinalAttack(e.phaseCycle, e.enraged);
+        if(attack.state===2&&previousCharge===1){
+          this.spawnBloodMist(e.pos,undefined,0x512d62,3,.62);
+          this.spawnFireWisps(e.pos,0x9567c6,7,.82);
+          this.spawnShockwave(e.pos,0x8d45bf,3.6,.32);
+        }
         if (attack.state === 1) {
           if (e.chargeState !== 1) this.audio.playBell(0.17, 103);
           if (e.chargeState !== 1 || attack.progress < 0.36) e.chargeDir.set(dx,0,dz);
@@ -6648,6 +6670,10 @@ export class EmberEngine {
         if (e.actionTimer <= 0 && !e.shielded) {
           e.actionTimer = e.enraged ? 1.4 : 2.1;
           const aim = this.playerPos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(e.pos).normalize();
+          this.spawnFireWisps(e.pos,0x55c9bb,7,.78);
+          this.spawnBloodMist(e.pos,undefined,0x315e61,3,.72);
+          this.spawnShockwave(e.pos,0x2e8f7b,2.25,.24);
+          this.pulseImpactLight(e.pos,0x55b9ad,3,11,26);
           this.spawnProjectile(e.pos, aim, 14, 18 * diffMod.enemyDamage, false, false, 0.38, 0, 1, 0x2e8f7b);
           if (e.enraged && eyesAlive) {
             for (const angle of [-0.24,0.24]) {
@@ -6687,6 +6713,8 @@ export class EmberEngine {
         if (e.actionTimer <= 0 && this.enemies.length < 24) {
           e.actionTimer = 5.8;
           this.spawnShockwave(e.pos, 0x8d45bf, 5.2, 0.55);
+          this.spawnFireWisps(e.pos,0xa36bd0,7,.88);
+          this.spawnSparks(e.pos,0xd7b8ff,9,.72);
           this.spawnEnemy('cultist', e.pos);
         }
       } else if (e.kind === 'squid') {
@@ -6726,6 +6754,11 @@ export class EmberEngine {
           const ox=e.pos.x-this.playerPos.x, oz=e.pos.z-this.playerPos.z;
           this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
         } else if (e.chargeState === 2) {
+          if(previous<3.1&&t>=3.1){
+            this.spawnBloodMist(e.pos,e.chargeDir,0x8e2828,3,.78);
+            this.spawnSparks(_vecB.copy(e.pos).addScaledVector(e.chargeDir,.75),0xff8a42,11,.88,e.chargeDir);
+            this.spawnShockwave(e.pos,0xc45a43,2.7,.24);
+          }
           e.pos.addScaledVector(e.chargeDir, 3.35 * e.speed * slowFactor * dt);
         }
         if (e.bundle.telegraphRing) {
@@ -6762,6 +6795,10 @@ export class EmberEngine {
             this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
           }
         }else if(t>=3.0&&t<3.7){
+          if(previousCharge!==2){
+            this.spawnSparks(_vecB.copy(e.pos).add(new THREE.Vector3(0,.82,0)),0xc3b39a,12,.9,e.chargeDir);
+            this.spawnFireWisps(e.pos,0x9d553b,5,.65);
+          }
           e.chargeState=2;e.pos.addScaledVector(e.chargeDir,e.speed*3.05*slowFactor*dt);
         }else{
           e.chargeState=0;
@@ -6781,6 +6818,8 @@ export class EmberEngine {
             e.mimicRevealed = true;
             e.bundle.group.scale.y = 1.0;
             this.spawnShockwave(e.pos, 0xd47a28, 4.2, 0.38);
+            this.spawnBloodMist(e.pos,undefined,0x852628,4,.72);
+            this.spawnFireWisps(e.pos,0xd77b3f,4,.66);
             this.spawnSparks(e.pos, 0xcc1b24, 12);
           }
         } else {
@@ -6789,7 +6828,13 @@ export class EmberEngine {
           e.pos.z += dz * e.speed * 1.15 * slowFactor * dt;
         }
       } else if (e.kind === 'wraith') {
+        const previousPhase=e.phaseCycle;
         e.phaseCycle=(e.phaseCycle+dt*slowFactor)%3.6;
+        if(previousPhase<=2.65&&e.phaseCycle>2.65){
+          this.spawnFireWisps(e.pos,0x52cdbf,5,.62);
+          this.spawnSmokeBurst(e.pos,0x183a40,3,.58);
+          this.spawnShockwave(e.pos,0x2e8f7b,1.8,.22);
+        }
         const steer=roleApproach(e.kind,e.id,dx,dz,horizDist,this.playerVel.x,this.playerVel.z);
         const rush=e.phaseCycle>2.65&&horizDist>5?1.32:1;
         e.pos.x+=steer.x*e.speed*rush*slowFactor*dt;e.pos.z+=steer.z*e.speed*rush*slowFactor*dt;
@@ -6817,6 +6862,8 @@ export class EmberEngine {
         }
         if (previous < impact && t >= impact) {
           this.spawnShockwave(e.pos, 0xcc1b24, 5.2, 0.32);
+          this.spawnSmokeBurst(e.pos,0x4b3432,5,.92);
+          this.spawnSparks(_vecB.copy(e.pos).add(new THREE.Vector3(0,.24,0)),0xff7936,12,1.05);
           this.shake = Math.max(this.shake, Math.max(0, 0.28 - horizDist * 0.02));
           if (horizDist < 5.2 && this.grounded) {
             this.damagePlayer(info.damage * diffMod.enemyDamage, COPY[this.settings.lang].enemies.brute.name);
@@ -6981,8 +7028,7 @@ export class EmberEngine {
       const tx=this.playerPos.x-e.pos.x,tz=this.playerPos.z-e.pos.z,hitDist=Math.hypot(tx,tz);
       if(melee){
         if(meleeImpact&&e.staggerTimer<=0){
-          if(melee.arcCos<=-1)this.spawnShockwave(e.pos,melee.color,e.radius+melee.reach,.24);
-          else this.spawnSparks(_vecB.copy(e.pos).addScaledVector(e.chargeDir,e.radius+.65).addScaledVector(_up,.75),melee.color,5);
+          this.spawnEnemyMeleeImpactFx(e.kind,e.pos,e.chargeDir,melee.color);
           if(dy<1.85&&inMeleeArc(melee,e.radius,tx,tz,e.chargeDir.x,e.chargeDir.z)
               &&!this.blockedByCover(e.pos,this.playerPos,1)){
             this.damagePlayer(info.damage*diffMod.enemyDamage,COPY[this.settings.lang].enemies[e.kind].name);
@@ -7533,7 +7579,67 @@ export class EmberEngine {
     }
   }
 
-  private updateProjectiles(dt: number): void {
+private spawnEnemyMeleeImpactFx(kind:EnemyKind,origin:THREE.Vector3,direction:THREE.Vector3,color:number):void {
+    // Per-species melee contact language: each attack reads differently without
+    // touching its locked heading, impact frame, damage check or collision arc.
+    const forward=direction.lengthSq()>1e-6?direction.clone().normalize():new THREE.Vector3(0,0,1);
+    const point=origin.clone().addScaledVector(forward,.78).add(new THREE.Vector3(0,.72,0));
+    if(kind==='cultist'){
+      this.spawnBloodMist(point,forward,0x842b27,4,.78);
+      this.spawnSparks(point,0xffa45d,8,.72,forward);
+      this.spawnShockwave(origin,color,2.4,.22);
+    }else if(kind==='rlyeh'){
+      this.spawnBloodMist(point,forward,0x4b8e82,2,.58);
+      this.spawnFireWisps(point,0x9362bd,5,.64);
+      this.spawnShockwave(origin,0x8750ab,2.8,.26);
+    }else if(kind==='hound'){
+      this.spawnBloodMist(point,forward,0x962d2b,4,.84);
+      this.spawnSmokeBurst(origin,0x66544a,2,.48);
+      this.spawnShockwave(origin,color,2.6,.24);
+    }else if(kind==='mimic'){
+      this.spawnBloodMist(point,forward,0x8c1f22,3,.72);
+      this.spawnSparks(point,0xc99656,8,.68,forward);
+      this.spawnShockwave(origin,color,2.5,.23);
+    }else if(kind==='wraith'){
+      this.spawnFireWisps(point,0x61d4c8,6,.72);
+      this.spawnSmokeBurst(origin,0x183a40,3,.62);
+      this.spawnShockwave(origin,0x3aa99e,2.7,.25);
+    }else if(kind==='paladin'){
+      this.spawnSparks(point,0xe8c27a,12,.92,forward);
+      this.spawnSmokeBurst(origin,0x61594c,2,.46);
+      this.spawnShockwave(origin,0xd19c44,2.8,.25);
+    }else if(kind==='flagellant'){
+      this.spawnBloodMist(point,forward,0x8a2024,3,.72);
+      this.spawnFireWisps(point,0xff7a28,6,.76);
+      this.spawnSparks(point,0xffc15c,8,.82,forward);
+      this.spawnShockwave(origin,color,3,.27);
+    }else{
+      this.spawnSparks(point,color,7,.72,forward);
+      this.spawnShockwave(origin,color,2.5,.22);
+    }
+    this.pulseImpactLight(point,color,2.2,8,22);
+  }
+
+  private spawnHostileProjectileImpact(origin:THREE.Vector3,color:number):void {
+    // Surface impact identity: venom leaves a wet ichor burst, eye-bolts a
+    // cold membrane ripple, and cinders shed sparks and ash. Visual only.
+    if(color===0x4ba870){
+      this.spawnBloodMist(origin,undefined,0x568b3d,3,.72);
+      this.spawnSparks(origin,0xa7df68,7,.66);
+      this.spawnShockwave(origin,0x4ba870,1.35,.20);
+      this.pulseImpactLight(origin,0x7fbf55,2.5,9,24);
+    }else if(color===0xff7a24){
+      this.spawnExplosionFX(origin,0xff7a24,1.55,.46,0x3e241d);
+      this.spawnSparks(origin,0xffbf69,5,.62);
+    }else{
+      this.spawnBloodMist(origin,undefined,0x3b8f88,3,.66);
+      this.spawnFireWisps(origin,0x8edbd0,3,.48);
+      this.spawnShockwave(origin,0x2e8f7b,1.2,.18);
+      this.pulseImpactLight(origin,0x55b9ad,2.6,10,26);
+    }
+  }
+
+    private updateProjectiles(dt: number): void {
     if (this.projectiles.length > 1) this.counterBolts(dt);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
@@ -7569,6 +7675,12 @@ export class EmberEngine {
       p.pos.addScaledVector(p.vel, projDt);
       p.group.position.copy(p.pos);
       if((!p.fromPlayer||p.guided)&&p.vel.lengthSq()>0) p.group.lookAt(_vecC.copy(p.pos).add(p.vel));
+      if(!p.fromPlayer){
+        const frequency=p.color===0x4ba870?15.5:p.color===0xff7a24?21:12.5;
+        const amplitude=p.color===0x4ba870?.055:p.color===0xff7a24?.075:.06;
+        p.core.scale.setScalar(1+amplitude*Math.sin(p.life*frequency));
+        p.core.rotation.z+=dt*(p.color===0xff7a24?2.4:p.color===0x4ba870?1.35:.85);
+      }
       if (p.weaponKind === 'plaguebell') {
         const expand = 0.9 + Math.min(2.6, p.life * 2.1);
         p.core.scale.setScalar(expand);
@@ -7596,6 +7708,7 @@ export class EmberEngine {
         if (p.splashRadius > 0) this.spawnProjectileBlast(_vecA,p);
         else {
           if(p.fromPlayer && p.weaponKind) this.spawnWeaponSurfaceFX(_vecA,p);
+          else if(!p.fromPlayer)this.spawnHostileProjectileImpact(_vecA,p.color);
           else {this.spawnSparks(_vecA, p.color, 9, 1.1);this.spawnFireWisps(_vecA, p.color, 2, 0.42);this.pulseImpactLight(_vecA, p.color, 3.8, 13, 28);}
           if (p.fromPlayer) this.audio.playRicochet(false);
         }
@@ -7609,6 +7722,7 @@ export class EmberEngine {
           this.spawnProjectileBlast(p.pos,p);
         } else {
           if(p.fromPlayer && p.weaponKind) this.spawnWeaponSurfaceFX(p.pos,p);
+          else if(!p.fromPlayer)this.spawnHostileProjectileImpact(p.pos,p.color);
           else {this.spawnSparks(p.pos, p.color, 7, 0.9);this.spawnFireWisps(p.pos, p.color, 2, 0.42);this.pulseImpactLight(p.pos, p.color, 3.6, 12, 30);}
         }
         this.removeProjectile(i);
