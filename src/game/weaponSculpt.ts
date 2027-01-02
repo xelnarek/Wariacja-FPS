@@ -38,11 +38,18 @@ export function makeCenserCage(){
 }
 export function makeForgedBlade(){
  const path=new THREE.Shape();
- path.moveTo(0,-.076);path.bezierCurveTo(-.12,-.1,-.20,-.125,-.247,-.04);
- path.bezierCurveTo(-.28,.018,-.22,.136,-.143,.164);
+ path.moveTo(0,-.076);path.bezierCurveTo(-.092,-.088,-.156,-.113,-.194,-.095);
+ path.lineTo(-.185,-.081);path.lineTo(-.224,-.083);
+ path.quadraticCurveTo(-.241,-.069,-.247,-.04);
+ path.bezierCurveTo(-.265,.002,-.248,.064,-.227,.092);
+ path.lineTo(-.213,.087);path.lineTo(-.216,.11);
+ path.quadraticCurveTo(-.181,.149,-.143,.164);
  path.bezierCurveTo(-.10,.089,-.045,.086,0,.115);path.lineTo(.013,.052);
  path.lineTo(.013,-.064);path.closePath();
- const geo=new THREE.ExtrudeGeometry(path,{steps:3,depth:.016,curveSegments:36,bevelEnabled:true,bevelSegments:7,bevelSize:.008,bevelThickness:.006});
+ const eye=new THREE.Path();eye.moveTo(-.143,.045);
+ eye.quadraticCurveTo(-.172,.017,-.142,-.021);
+ eye.quadraticCurveTo(-.107,.018,-.143,.045);eye.closePath();path.holes.push(eye);
+ const geo=new THREE.ExtrudeGeometry(path,{steps:3,depth:.016,curveSegments:30,bevelEnabled:true,bevelSegments:5,bevelSize:.005,bevelThickness:.005});
  geo.translate(0,0,-.008);return geo;
 }
 export function makePageLayers(){
@@ -56,17 +63,86 @@ export function makePageLayers(){
  }
  return combine(parts);
 }
+/** Sculpted closed cross-section with varying ridge count. The profile is
+ * authored in the existing +Z flight coordinates; radius is presentation only. */
+function spectralLoft(profilePoints:readonly [number,number][],sides:number,ridges:number,depth:number,twist=0){
+ const g=new THREE.LatheGeometry(profilePoints.map(([r,y])=>new THREE.Vector2(r,y)),sides);
+ const p=g.getAttribute('position');
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i),z=p.getZ(i),y=p.getY(i),a=Math.atan2(x,z);
+  const relief=1+depth*(.72*Math.cos(a*ridges+twist*y)+.28*Math.cos(a*ridges*2+twist*y*.6));
+  p.setXYZ(i,x*relief,y,z*relief);
+ }
+ g.computeVertexNormals();g.rotateX(Math.PI/2);return g;
+}
+function shapedFin(length:number,width:number,offset:number,turn:number){
+ const s=new THREE.Shape();s.moveTo(0,-length*.5);s.quadraticCurveTo(width,-length*.45,width,length*.1);
+ s.quadraticCurveTo(width*.8,length*.34,0,length*.5);s.closePath();
+ const g=new THREE.ExtrudeGeometry(s,{depth:.009,curveSegments:9,bevelEnabled:true,bevelSegments:2,bevelThickness:.004,bevelSize:.004});
+ g.rotateX(Math.PI/2);g.translate(offset,0,-.30);g.rotateZ(turn);return g;
+}
 function makeSpellCoreGeometry(mark:WeaponFeedback['mark']):THREE.BufferGeometry {
  // Player-only cores, independent of collision radius and hostile silhouettes.
  switch(mark){
- case 'needle':{const g=profile([[0,-.34],[.022,-.32],[.035,-.27],[.052,-.19],[.06,-.13],[.052,.04],[.045,.15],[.026,.27],[0,.36]],24);g.rotateX(Math.PI/2);return g;}
- case 'scatter':{const g=profile([[0,-.65],[.039,-.58],[.075,-.48],[.087,-.32],[.105,-.18],[.091,-.04],[.055,.23],[.025,.48],[0,.66]],28);g.rotateX(Math.PI/2);return g;}
- case 'fletch':{const shaft=new THREE.CylinderGeometry(.035,.035,.94,20);shaft.rotateX(Math.PI/2);const tip=new THREE.ConeGeometry(.115,.36,16);tip.rotateX(Math.PI/2);tip.translate(0,0,.5);const fins:THREE.BufferGeometry[]=[];for(let i=0;i<3;i++){const f=new THREE.BoxGeometry(.012,.14,.23);f.translate(0,.067,-.38);f.rotateZ(i*Math.PI*2/3);fins.push(f);}return combine([shaft,tip,...fins]);}
- case 'flame':{const g=new THREE.IcosahedronGeometry(.23,5);const p=g.getAttribute('position');for(let i=0;i<p.count;i++){const n=1+.09*Math.sin(p.getX(i)*38)*Math.cos(p.getY(i)*37);p.setXYZ(i,p.getX(i)*n,p.getY(i)*n,p.getZ(i)*n);}g.computeVertexNormals();return g;}
- case 'eye':{const eye=new THREE.SphereGeometry(.18,32,20);eye.scale(1,.7,1);const ring=new THREE.TorusGeometry(.23,.026,10,40);return combine([eye,ring]);}
- case 'crescent':{const g=new THREE.TorusGeometry(.48,.044,12,56,Math.PI*.82);g.rotateX(Math.PI/2);g.rotateY(-Math.PI*.41);return g;}
- case 'twin':{const g=profile([[0,-.35],[.032,-.32],[.06,-.28],[.067,-.2],[.07,-.12],[.052,.08],[.037,.18],[.02,.29],[0,.39]],28);g.rotateX(Math.PI/2);return g;}
- case 'pulse':{const a=new THREE.TorusGeometry(.43,.035,12,56);const b=new THREE.TorusGeometry(.30,.021,10,44);b.translate(0,0,-.08);return combine([a,b]);}
+ case 'needle':{
+  return spectralLoft([[0,-.34],[.017,-.33],[.026,-.30],[.036,-.265],[.046,-.22],[.056,-.16],
+    [.060,-.12],[.054,-.02],[.052,.05],[.046,.13],[.040,.19],[.03,.25],[.020,.29],[.010,.33],[0,.36]],40,8,.12,4);
+ }
+ case 'scatter':{
+  return spectralLoft([[0,-.64],[.03,-.60],[.048,-.55],[.067,-.47],[.081,-.38],[.093,-.25],[.103,-.18],
+    [.091,-.08],[.079,.02],[.06,.12],[.052,.23],[.034,.36],[.024,.48],[.011,.58],[0,.65]],36,6,.22,6);
+ }
+ case 'fletch':{
+  const shaft=spectralLoft([[0,-.47],[.024,-.455],[.037,-.43],[.035,-.33],[.025,-.28],
+    [.032,-.10],[.035,.13],[.032,.39],[.023,.47],[0,.49]],22,5,.06,3);
+  const tip=spectralLoft([[.032,0],[.056,.016],[.104,.038],[.115,.06],[.093,.14],[.056,.25],[.012,.34],[0,.36]],24,4,.17);
+  tip.translate(0,0,.32);
+  return combine([shaft,tip,...Array.from({length:3},(_,i)=>shapedFin(.23,.067,.032,i*Math.PI*2/3))]);
+ }
+ case 'flame':{
+  const g=new THREE.IcosahedronGeometry(.23,8),p=g.getAttribute('position');
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),h=Math.atan2(x,z);
+   const r=1+.13*Math.sin(h*5+y*17)+.055*Math.cos(x*39)*Math.sin(z*29);
+   p.setXYZ(i,x*r*.95,y*r,z*r*1.04);
+  }g.computeVertexNormals();return g;
+ }
+ case 'eye':{
+  const eye=new THREE.SphereGeometry(.167,36,24);eye.scale(1,.74,1);
+  const ring=new THREE.TorusGeometry(.221,.022,10,52);
+  // Four asymmetrical talon-like seals frame, but never hide, the ocular core.
+  const spurs:THREE.BufferGeometry[]=[];
+  for(let i=0;i<4;i++){const a=i*Math.PI/2;const g=new THREE.ConeGeometry(.023,.078,9,3);
+   g.rotateZ(Math.PI/2+a);g.translate(.228*Math.cos(a),.228*Math.sin(a),0);spurs.push(g);}
+  return combine([eye,ring,...spurs]);
+ }
+ case 'crescent':{
+  // Closed wedge cross-section: real cutting edges and a thicker inner spine.
+  const shape=new THREE.Shape();
+  const polar=(r:number,a:number)=>[r*Math.cos(a),r*Math.sin(a)] as const;
+  const start=-Math.PI*.40,end=Math.PI*.40;
+  for(let i=0;i<=42;i++){const t=i/42,a=start+(end-start)*t,r=.48+.019*Math.sin(Math.PI*t)*Math.sin(a*7);
+   const [x,y]=polar(r,a);if(i===0)shape.moveTo(x,y);else shape.lineTo(x,y);}
+  for(let i=42;i>=0;i--){const t=i/42,a=start+(end-start)*t,r=.48-.105*Math.sin(Math.PI*t)**.65;
+   shape.lineTo(...polar(r,a));}
+  shape.closePath();
+  const g=new THREE.ExtrudeGeometry(shape,{depth:.025,steps:2,bevelEnabled:true,bevelThickness:.014,bevelSize:.009,bevelSegments:3});
+  g.rotateX(Math.PI/2);g.rotateY(-Math.PI*.41);return g;
+ }
+ case 'twin':{
+  return spectralLoft([[0,-.35],[.021,-.33],[.039,-.30],[.060,-.25],[.065,-.20],[.071,-.12],
+    [.067,-.03],[.058,.06],[.050,.12],[.042,.19],[.032,.24],[.021,.30],[.013,.35],[0,.39]],40,6,.24,-5);
+ }
+ case 'pulse':{
+  const ringA=new THREE.TorusGeometry(.43,.035,12,72),ringB=new THREE.TorusGeometry(.30,.021,10,56);
+  ringB.translate(0,0,-.08);
+  const p=ringA.getAttribute('position');
+  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),a=Math.atan2(y,x);
+   const ripple=1+.025*Math.cos(a*12);p.setXYZ(i,x*ripple,y*ripple,z+.012*Math.sin(a*12));}
+  ringA.computeVertexNormals();
+  const seal=new THREE.TorusGeometry(.365,.009,6,40);seal.translate(0,0,-.035);
+  return combine([ringA,ringB,seal]);
+ }
  }
 }
 
@@ -75,12 +151,17 @@ function makeSpellCoreGeometry(mark:WeaponFeedback['mark']):THREE.BufferGeometry
 export function makeSpellCore(mark:WeaponFeedback['mark']):THREE.BufferGeometry {
  const g=makeSpellCoreGeometry(mark);const p=g.getAttribute('position'),n=g.getAttribute('normal'),color=new Float32Array(p.count*3);
  for(let i=0;i<p.count;i++){
-  const h=.5+.5*Math.sin(p.getZ(i)*18+p.getY(i)*5);
-  const relief=.52+.30*Math.max(0,n.getY(i))+.18*h;
+  const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+  const a=Math.atan2(x,y),h=.5+.5*Math.sin(z*18+y*5);
+  let relief=.47+.34*Math.max(0,n.getY(i))+.19*h;
+  if(mark==='flame')relief*=.50+.50*Math.abs(Math.sin(a*6+y*23));
+  if(mark==='eye'&&Math.abs(x)<.042&&Math.abs(y)<.13&&Math.abs(z)>.055)relief*=.32;
+  if(mark==='crescent')relief*=.68+.32*Math.abs(n.getZ(i));
+  if(mark==='twin')relief*=.69+.31*Math.cos(a*3+z*9)**2;
   const fiery=mark==='flame'||mark==='scatter';
   color[i*3]=relief;
-  color[i*3+1]=relief*(fiery?.60+.40*h:.88+.12*h);
-  color[i*3+2]=relief*(fiery?.29+.66*h:.94);
+  color[i*3+1]=relief*(fiery?.57+.43*h:.86+.14*h);
+  color[i*3+2]=relief*(fiery?.30+.62*h:.94);
  }
  g.setAttribute('color',new THREE.BufferAttribute(color,3));g.computeBoundingSphere();return g;
 }

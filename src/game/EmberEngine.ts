@@ -962,7 +962,7 @@ export class EmberEngine {
       )
     );
     sg.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
-    this.tex = createProceduralTextures();
+    this.tex = createProceduralTextures(!this.mobileGpu && !this.isSoftwareGl);
     this.sparkBatch = new EmberBatch(this.scene, this.tex.sparkHot, sg);
     this.wispBatch = new EmberBatch(this.scene, this.tex.flameWisp);
     this.arena = buildArenaEnvironment(this.tex, this.settings.arenaStyle, this.runConfig.arenaSize);

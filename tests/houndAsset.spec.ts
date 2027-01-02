@@ -54,8 +54,8 @@ test('authored Hound pack shares geometry, preserves hit points, animates, and c
   return {attachMs,lowCounts,highCounts,highTriangles,highCount:detailed.length,maxError,animated,coldHighMs,highP95:p95(highSamples),lowP95:p95(lowSamples),shared,privateMaterials,disposeCount,backend:engine.backendLabel};
  });
  console.log('HOUND PACK',r);
- expect(r.lowCounts).toEqual(Array(6).fill(15592));expect(r.highTriangles).toBe(153768);
- expect(r.highCounts.filter(n=>n===153768)).toHaveLength(2);expect(r.highCount).toBe(2);
+ expect(r.lowCounts).toEqual(Array(6).fill(17364));expect(r.highTriangles).toBe(155540);
+ expect(r.highCounts.filter(n=>n===155540)).toHaveLength(2);expect(r.highCount).toBe(2);
  expect(r.maxError).toBeLessThan(.0001);expect(r.animated).toBe(true);
  expect(r.shared).toBe(true);expect(r.privateMaterials).toBe(true);expect(r.disposeCount).toBe(0);
  expect(errors).toEqual([]);

@@ -1,3 +1,4 @@
+import {addAuthoredEnemyRelief} from './authoredRelief';
 import * as THREE from 'three/webgpu';
 import {DRACOLoader,DRACO_GLTF_CONFIG} from 'three/addons/loaders/DRACOLoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -16,6 +17,7 @@ function template(high:boolean){
   const url=high?new URL('../assets/models/arachnid_ossuary.glb',import.meta.url):new URL('../assets/models/arachnid_ossuary_low.glb',import.meta.url);
   const pending=new GLTFLoader().setDRACOLoader(draco).loadAsync(url.href).then(gltf=>{
     const group=gltf.scene as unknown as THREE.Group;
+    addAuthoredEnemyRelief(group,'arachnid');
     for(const mesh of meshes(group))retainTemplateGeometry(mesh.geometry);
     return group;
   }).catch(err=>{templates.delete(high);throw err;}).finally(()=>draco.dispose());

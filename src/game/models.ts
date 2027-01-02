@@ -23,6 +23,9 @@ import type { ProceduralTextures } from './textures';
 import { RARITY_COLORS, type WeaponDropSpec } from './worldRules';
 import { skinBossTentacle } from './bossMotion';
 import { attachOrnament, makeOrnamentMaterial } from './weaponFinish';
+import { attachArmoryRelief } from './armoryRelief';
+import { sculptEnemyDetails } from './enemySculpt';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface EnemyMeshBundle {
   group: THREE.Group;
@@ -117,7 +120,7 @@ function makeTentacleChain(
   thickness: number,
   mat: THREE.Material,
   ringMat: THREE.Material,
-  inward = false
+  inward = false, skinBound = false
 ): THREE.Group {
   const root = new THREE.Group();
   root.position.set(Math.cos(angle) * radiusOffset, yStart, Math.sin(angle) * radiusOffset);
@@ -129,34 +132,36 @@ function makeTentacleChain(
     new THREE.Vector3(dirX * length * 0.42 + dirZ * 0.14, -length * 0.65, dirZ * length * 0.42 - dirX * 0.14),
     new THREE.Vector3(dirX * length * 0.24, -length * 1.0, dirZ * length * 0.24),
   ]);
-  const tubeGeo = new THREE.TubeGeometry(curve, 22, thickness * 0.72, 12, false);
+  // Keep the cross-section centred on its actual arc-length sample. The
+  // old taper inferred arc length from Y and skewed the curved segments.
+  const axial = 28, radial = 14;
+  const tubeGeo = new THREE.TubeGeometry(curve, axial, thickness * 0.79, radial, false);
   const pos = tubeGeo.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    const py = pos.getY(i);
-    const t = Math.max(0, Math.min(1, -py / Math.max(0.1, length)));
-    const taper = 1 - t * 0.82;
-    const center = curve.getPointAt(t);
-    pos.setXYZ(
-      i,
-      center.x + (pos.getX(i) - center.x) * taper,
-      center.y + (pos.getY(i) - center.y) * taper,
-      center.z + (pos.getZ(i) - center.z) * taper
-    );
+  const center = new THREE.Vector3();
+  for(let ring=0;ring<=axial;ring++){
+    const t=ring/axial;curve.getPointAt(t,center);
+    const taper=1-t*.86+Math.sin(t*Math.PI*9)*.055*(1-t);
+    for(let i=0;i<=radial;i++){
+      const idx=ring*(radial+1)+i;
+      pos.setXYZ(idx,center.x+(pos.getX(idx)-center.x)*taper,center.y+(pos.getY(idx)-center.y)*taper,center.z+(pos.getZ(idx)-center.z)*taper);
+    }
   }
-  tubeGeo.computeVertexNormals();
-  const tube = new THREE.Mesh(tubeGeo, mat);
-  root.add(tube);
+  tubeGeo.computeVertexNormals();root.add(new THREE.Mesh(tubeGeo,mat));
+  // Actual sculpted concave cups, not hollow decorative toruses. Static cups
+  // are merged into one draw per moving limb. Cardinal cups stay independent
+  // so its existing bone attachment contract remains valid.
+  const cups:THREE.BufferGeometry[]=[];
+  for(let j=1;j<=6;j++){
+    const t=j*.131,pt=curve.getPointAt(t),sr=Math.max(.014,thickness*(.54-t*.40));
+    const profile=[new THREE.Vector2(sr*.22,-sr*.07),new THREE.Vector2(sr*.68,-sr*.16),new THREE.Vector2(sr*.98,sr*.05),new THREE.Vector2(sr*.91,sr*.34),new THREE.Vector2(sr*.55,sr*.29),new THREE.Vector2(sr*.35,sr*.06),new THREE.Vector2(sr*.22,-sr*.07)];
+    const geo=new THREE.LatheGeometry(profile,18).rotateX(Math.PI/2);
+    const sucker=new THREE.Mesh(geo,ringMat);
+    sucker.position.set(pt.x-dirX*sr*.50,pt.y,pt.z-dirZ*sr*.50);
+    sucker.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(-dirX,0,-dirZ).normalize());
+    if(skinBound)root.add(sucker);else {sucker.updateMatrix();geo.applyMatrix4(sucker.matrix);cups.push(geo);}
+  }
+  if(cups.length){const merged=mergeGeometries(cups);for(const g of cups)g.dispose();if(merged)root.add(new THREE.Mesh(merged,ringMat));}
 
-  // Raised organic suckers along underside (higher tessellation)
-  for (let s = 1; s <= 5; s++) {
-    const t = s * 0.16;
-    const pt = curve.getPointAt(t);
-    const sr = Math.max(0.02, thickness * (0.48 - t * 0.3));
-    const sucker = new THREE.Mesh(new THREE.TorusGeometry(sr, sr * 0.3, 8, 16), ringMat);
-    sucker.position.set(pt.x - dirX * sr * 0.45, pt.y, pt.z - dirZ * sr * 0.45);
-    sucker.lookAt(pt.x - dirX, pt.y, pt.z - dirZ);
-    root.add(sucker);
-  }
   return root;
 }
 
@@ -216,14 +221,16 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     normalMap: isFlesh ? tex.fleshNormal : isChitin ? tex.chitinNormal : tex.stoneNormal,
     normalScale: new THREE.Vector2(1.3, 1.3),
     ...(isFlesh || isChitin ? {} : { roughnessMap: tex.stoneRough }),
-    roughness: isChitin ? 0.36 : isFlesh ? 0.58 : 0.78,
-    metalness: kind === 'paladin' || kind === 'veilboss' ? 0.52 : isChitin ? 0.24 : 0.1,
+    roughness: isChitin ? 0.59 : isFlesh ? 0.69 : 0.78,
+    metalness: kind === 'paladin' || kind === 'veilboss' ? 0.52 : isChitin ? 0.10 : 0.03,
   });
 
   const darkRobeMat = new THREE.MeshStandardMaterial({
-    map: tex.fleshMap,
-    normalMap: tex.stoneNormal,
-    normalScale: new THREE.Vector2(0.7, 0.7),
+    map: tex.armory?.hide.map ?? tex.fleshMap,
+    roughnessMap:tex.armory?.hide.rough,
+    normalMap: tex.armory?.hide.normal ?? tex.stoneNormal,
+    normalScale: new THREE.Vector2(0.92, 0.92),
+    side:THREE.DoubleSide,
     color: kind === 'veilboss' ? 0x812533 : 0x664451,
     emissive: 0x210f12,
     emissiveIntensity: 0.55,
@@ -233,12 +240,14 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
 
   // Aged weathered ossuary bone (avoids flat chalk-white cartoon rings)
   const boneMat = new THREE.MeshStandardMaterial({
-    normalMap: tex.stoneNormal,
-    normalScale: new THREE.Vector2(0.72, 0.72),
-    color: 0xc2a77c,
+    map:tex.armory?.bone.map,
+    roughnessMap:tex.armory?.bone.rough,
+    normalMap:tex.armory?.bone.normal ?? tex.stoneNormal,
+    normalScale: new THREE.Vector2(0.68, 0.68),
+    color: 0xcbb38b,
     emissive: 0x402c18,
-    emissiveIntensity: 0.42,
-    roughness: 0.8,
+    emissiveIntensity: 0.23,
+    roughness: 0.92,
     metalness: 0.05,
   });
 
@@ -249,8 +258,8 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     color: 0xb54b48,
     emissive: 0x260509,
     emissiveIntensity: 0.22,
-    roughness: 0.36,
-    metalness: 0.1,
+    roughness: 0.57,
+    metalness: 0.03,
   });
 
   const bronzeMat = new THREE.MeshStandardMaterial({
@@ -263,11 +272,13 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
   });
 
   const ironArmorMat = new THREE.MeshStandardMaterial({
-    color: 0x434854,
-    normalMap: tex.stoneNormal,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughness: 0.46,
-    metalness: 0.82,
+    color: 0x888c96,
+    map:tex.armory?.iron.map,
+    roughnessMap:tex.armory?.iron.rough,
+    normalMap:tex.armory?.iron.normal ?? tex.stoneNormal,
+    normalScale: new THREE.Vector2(1.02, 1.02),
+    roughness: 1.0,
+    metalness: 0.60,
   });
 
   const socketMat = new THREE.MeshBasicMaterial({ color: 0x050307 });
@@ -337,18 +348,18 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     openEnd = false
   ): THREE.BufferGeometry => {
     const profile: THREE.Vector2[] = [];
-    const steps = 12;
+    const steps = 26;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const y = (t - 0.5) * height;
       const r =
         t < 0.45
-          ? THREE.MathUtils.lerp(hemR, waistR, t / 0.45)
-          : THREE.MathUtils.lerp(waistR, topR, (t - 0.45) / 0.55);
+          ? THREE.MathUtils.lerp(hemR, waistR, THREE.MathUtils.smoothstep(t,0,.45))
+          : THREE.MathUtils.lerp(waistR, topR, THREE.MathUtils.smoothstep(t,.45,1));
       const flare = i === 0 ? 1.08 : 1 + Math.sin(t * Math.PI * 2) * 0.04;
       profile.push(new THREE.Vector2(Math.max(0.03, r * flare), y));
     }
-    const geo = new THREE.LatheGeometry(profile, 28);
+    const geo = new THREE.LatheGeometry(profile, 52);
     const pos = geo.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const px = pos.getX(i);
@@ -356,8 +367,8 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
       const pz = pos.getZ(i);
       const a = Math.atan2(pz, px);
       const t = Math.max(0, 1 - (py + height * 0.5) / height);
-      const fold = 1 + Math.sin(a * folds + py * 0.8) * (0.04 + t * 0.1);
-      const hemJag = t > 0.85 && openEnd ? Math.sin(a * (folds + 1)) * 0.15 : 0;
+      const fold = 1 + Math.sin(a * folds + py * 0.8) * (0.055 + t * 0.12) + Math.sin(a * folds * 2.0 - py * 1.8) * (0.018 + t * 0.022) + Math.cos(a * 3 + py * .7)*.021;
+      const hemJag = openEnd ? THREE.MathUtils.smoothstep(t,.82,1)*(Math.sin(a * (folds + 1))*.095+Math.sin(a * 3+.7)*.062) : 0;
       pos.setXYZ(i, px * fold, py + hemJag, pz * fold);
     }
     geo.computeVertexNormals();
@@ -381,8 +392,11 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
         new THREE.Vector2(0.92, 0.28),
         new THREE.Vector2(0.74, -0.05),
         new THREE.Vector2(0.54, -0.22),
-      ],
-      28
+      ].flatMap((point,i,profile)=>{
+        if(i===profile.length-1)return [point];
+        const next=profile[i+1];return [point,point.clone().lerp(next,.25),point.clone().lerp(next,.5),point.clone().lerp(next,.75)];
+      }),
+      52
     );
     const mp = mantleGeo.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < mp.count; i++) {
@@ -390,7 +404,7 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
       const py = mp.getY(i);
       const pz = mp.getZ(i);
       const a = Math.atan2(pz, px);
-      const ridge = 1 + Math.sin(a * 6 + py * 1.6) * 0.08 + Math.cos(py * 5) * 0.04;
+      const ridge = 1 + Math.sin(a * 6 + py * 1.6) * 0.09 + Math.cos(py * 5) * 0.04 + Math.sin(a*12-py*2.7)*.027;
       mp.setXYZ(i, px * ridge, py, pz * ridge * (pz < 0 ? 1.22 : 0.94));
     }
     mantleGeo.computeVertexNormals();
@@ -458,11 +472,13 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
   } else if (kind === 'cultist') {
     // 2. Oskórowany Kultysta: zgarbione ramiona, klatka z postarzonej kości, wyrzeźbiona maska czaszki, szpony
     weakMat = new THREE.MeshStandardMaterial({
-      color: 0xd4222c,
-      emissive: 0xb8121b,
-      emissiveIntensity: 1.05,
+      color: 0x8c1b19,
+      emissive: 0xba2718,
+      emissiveIntensity: 0.68,
       roughness: 0.24,
     });
+    boneMat.color.setHex(0xc0ad8e);boneMat.emissiveIntensity=.19;
+    darkRobeMat.color.setHex(0x3e3034);
     const robe = new THREE.Mesh(makeDrapedRobe(0.3, 0.4, 0.72, 1.56, 7, true), darkRobeMat);
     robe.position.y = 0.78;
     group.add(robe);
@@ -493,8 +509,18 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     }
 
     // Sculpted skull-mask with recessed eye sockets & bronze brow plate
-    const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.24, 18, 14), boneMat);
-    cranium.scale.set(0.88, 1.14, 0.98);
+    const skullGeo=new THREE.SphereGeometry(.24,30,22);
+    const skullP=skullGeo.attributes.position;
+    for(let i=0;i<skullP.count;i++){
+      const x=skullP.getX(i),y=skullP.getY(i),z=skullP.getZ(i),t=y/.24;
+      // Angular, collapsed maxilla and asymmetrical brow. Important: retain
+      // the original skull object and separate eye target centre unchanged.
+      const taper=t<-.12?.82+.15*(t+1):.98+.05*Math.sin(t*7);
+      skullP.setXYZ(i,x*taper+.007*Math.sin(y*18),y-.014*Math.sin(x*12+z*9),z*(z>0?.96:1.04)+.008*Math.cos(y*18+x*7));
+    }
+    skullGeo.computeVertexNormals();
+    const cranium = new THREE.Mesh(skullGeo,boneMat);
+    cranium.scale.set(0.88, 1.10, 0.98);
     cranium.position.set(0, 1.78, 0.16);
     const jaw = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.1, 0.18, 10), boneMat);
     jaw.position.set(0, 1.59, 0.23);
@@ -503,19 +529,18 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     browPlate.rotation.x = -0.35;
     group.add(cranium, jaw, browPlate);
     // Split ossuary mitre keeps the mask visible above the collar.
-    const prong = new THREE.ConeGeometry(0.096, 0.53, 5);
     for (const side of [-1, 1]) {
-      const tine = new THREE.Mesh(prong, boneMat);
-      tine.position.set(side * 0.245, 1.95, 0.06);
-      tine.rotation.z = -side * 0.5;
-      group.add(tine);
+      const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(side*.20,1.87,.018),new THREE.Vector3(side*.27,2.01,-.02),new THREE.Vector3(side*.34,side===1?2.16:2.08,-.075)]);
+      const seg=14,rad=12,geo=new THREE.TubeGeometry(curve,seg,.077,rad,false),pos=geo.attributes.position;
+      for(let j=0;j<=seg;j++){const c=curve.getPointAt(j/seg),k=1-.97*j/seg;for(let i=0;i<=rad;i++){const ix=j*(rad+1)+i;pos.setXYZ(ix,c.x+(pos.getX(ix)-c.x)*k,c.y+(pos.getY(ix)-c.y)*k,c.z+(pos.getZ(ix)-c.z)*k);}}
+      geo.computeVertexNormals();group.add(new THREE.Mesh(geo,boneMat));
     }
 
     for (const sx of [-0.085, 0.085]) {
-      const sock = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), socketMat);
-      sock.position.set(sx, 1.78, 0.373);
-      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), weakMat);
-      glow.position.set(sx, 1.78, 0.418);
+      const sock = new THREE.Mesh(new THREE.SphereGeometry(0.061, 16, 12), socketMat);
+      sock.position.set(sx, 1.78, 0.388);sock.scale.set(1.35,.67,.67);sock.rotation.z=sx>0?.20:-.20;
+      const glow = new THREE.Mesh(new THREE.SphereGeometry(0.032, 14, 10), weakMat);
+      glow.position.set(sx, 1.78, 0.418);glow.scale.set(.98,.40,.72);glow.rotation.z=sx>0?.20:-.20;
       group.add(sock, glow);
       if (sx > 0) weakPoint = glow;
     }
@@ -1310,7 +1335,7 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     const tentacles: THREE.Object3D[] = [];
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      const tChain = makeTentacleChain(a, 1.15, -0.3, 2.5, 0.18, bodyMat, bloodFleshMat);
+      const tChain = makeTentacleChain(a, 1.15, -0.3, 2.5, 0.18, bodyMat, bloodFleshMat, false, true);
       const tube=tChain.children[0] as THREE.Mesh;
       (parts.bossJoints??=[]).push(skinBossTentacle(tChain,tube,2.5));
       group.add(tChain);
@@ -1405,9 +1430,13 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     telegraphRing = makeTelegraphRing(4.2, 0x2e8f7b);
   }
 
+  sculptEnemyDetails(kind,group,parts,{
+    body:bodyMat,cloth:darkRobeMat,bone:boneMat,flesh:bloodFleshMat,bronze:bronzeMat,iron:ironArmorMat,socket:socketMat,weak:weakMat!,
+  });
+
   // Enable shadow casting & receiving across all enemy solid meshes for crisp grounding
   group.traverse((obj) => {
-    if (obj instanceof THREE.Mesh && obj.material !== weakMat && obj.material !== corneaMat) {
+    if (obj instanceof THREE.Mesh && obj.material !== weakMat && obj.material !== corneaMat && obj.material !== socketMat) {
       obj.castShadow = true;
       obj.receiveShadow = true;
     }
@@ -1615,7 +1644,7 @@ export function buildGauntletRig(
     clearcoat: .08,
   });
   const gunSteelMat = new THREE.MeshStandardMaterial({
-    color: 0xb5b7c1,
+    color: 0x87919b,
     map:armoryMaps?.iron.map??null,
     normalMap:armoryMaps?.iron.normal??null,
     roughnessMap:armoryMaps?.iron.rough??null,
@@ -1650,7 +1679,7 @@ export function buildGauntletRig(
     normalMap:armoryMaps?.bone.normal??null,
     roughnessMap:armoryMaps?.bone.rough??null,
     normalScale:new THREE.Vector2(.8,.8),
-    color: 0xb5a894,
+    color: 0xa59c8b,
     roughness: .92,
     metalness: 0.06,
   });
@@ -2063,6 +2092,20 @@ export function buildGauntletRig(
   attachOrnament(pistols[0],'mercuryLeft',ornamentMaterial);
   attachOrnament(pistols[1],'mercuryRight',ornamentMaterial);
   attachOrnament(fBell,'bell',ornamentMaterial);
+
+  // Raised original sculpture follows existing reload/attack pivots.
+  const reliefMats={metal:gunSteelMat,patina:trimMat,bone:boneGripMat,dark:bracerMat};
+  attachArmoryRelief(fRevolver,'daggers',reliefMats);
+  attachArmoryRelief(revolverCylinder,'cylinder',reliefMats);
+  attachArmoryRelief(breech,'lance',reliefMats);
+  attachArmoryRelief(fCrossbow,'scythe',reliefMats);
+  attachArmoryRelief(censerHead,'emberstar',reliefMats);
+  attachArmoryRelief(tomePages,'stormorb',reliefMats);
+  attachArmoryRelief(fTome,'wand',reliefMats);
+  attachArmoryRelief(fHalberd,'halberd',reliefMats);
+  attachArmoryRelief(pistols[0],'mercuryLeft',reliefMats);
+  attachArmoryRelief(pistols[1],'mercuryRight',reliefMats);
+  attachArmoryRelief(fBell,'plaguebell',reliefMats);
 
   const weaponForms: Record<FocusMode, THREE.Group> = {
     daggers: fRevolver,

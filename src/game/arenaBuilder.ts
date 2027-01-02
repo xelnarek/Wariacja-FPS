@@ -1,6 +1,6 @@
 import {castRelief} from './relicCraft';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { makeFlutedColumn, makeArchMasonry,makeTatteredBanner,pointedArchPaths,makeStoneWing,makeStoneWingRibs } from './arenaArchitecture';
+import { makeFlutedColumn, makeArchMasonry,makeTatteredBanner,pointedArchPaths,makeStoneWing,makeStoneWingRibs,makeDistantArchitecture } from './arenaArchitecture';
 import { makeArenaSurface, makeFloorInlays, shadeArchitecture } from './arenaSurface';
 import { batchArchitecture, releaseTree } from './sceneResources';
 import * as THREE from 'three/webgpu';
@@ -22,6 +22,7 @@ import {
   uv,
   time,
   uniform,
+  vec2,
 } from 'three/tsl';
 import { ARENA_CONSTANTS, type ArenaSize, type ArenaStyle } from './types';
 import { buildArenaPalette, type ProceduralTextures } from './textures';
@@ -196,8 +197,8 @@ export function buildArenaEnvironment(
 
   const portFloorMat = new THREE.MeshStandardNodeMaterial({
     map: tex.woodMap,
-    normalMap: tex.basaltNormal,
-    normalScale: new THREE.Vector2(1.1, 1.1),
+    normalMap: tex.woodNormal,
+    normalScale: new THREE.Vector2(0.85, 0.85),
     roughness: 0.72,
     metalness: 0.12,
     color: 0x8a7e72,
@@ -251,7 +252,7 @@ export function buildArenaEnvironment(
 
   const woodMat = new THREE.MeshStandardMaterial({
     map: tex.woodMap,
-    normalMap: tex.stoneNormal,
+    normalMap: tex.woodNormal,
     normalScale: new THREE.Vector2(0.75, 0.75),
     roughness: 0.88,
     metalness: 0.05,
@@ -299,7 +300,7 @@ export function buildArenaEnvironment(
 
   // Mirror the city across the horizon. Veil the far hemisphere above
   // the skyline, so only one eclipse is visible from the arena.
-  const skyGeo = new THREE.SphereGeometry(200, 96, 48);
+  const skyGeo = new THREE.SphereGeometry(200, 144, 72);
   const coords = skyGeo.getAttribute('uv');
   for (let i = 0; i < coords.count; i++) {
     coords.setXY(i, 0.46 + (0.75 - coords.getX(i)) * 2, 0.37 + (coords.getY(i) - 0.5) * 2.25);
@@ -332,7 +333,14 @@ export function buildArenaEnvironment(
     .mul(float(1).sub(smoothstep(0.85, 1, uv().y)))
     .mul(float(1).sub(rear.mul(smoothstep(0.49, 0.69, uv().y))));
   const skyline = texture(tex.skyline, uv()).rgb.mul(0.46);
-  skyMat.colorNode = mix(skyFinal, skyline.add(uSkyAccent.mul(0.018)), veil);
+  // Two continuously advected, tileable cloud fields over the static horizon.
+  // Mask out the near horizon and bright eclipse rather than adding a second sun.
+  const drift = texture(tex.skyCloud,vec2(sDir.x.mul(.82).add(time.mul(.008)),sDir.z.mul(.82).sub(time.mul(.006)))).r;
+  const turbulence = texture(tex.skyCloud,vec2(sDir.z.mul(1.65).sub(time.mul(.004)),sDir.x.mul(1.65).add(time.mul(.003)))).r;
+  const cloudMask=smoothstep(.43,.80,drift.mul(.72).add(turbulence.mul(.28)))
+    .mul(smoothstep(.02,.24,sDir.y)).mul(float(1).sub(eclipseRim.mul(.8)));
+  const paintedSky=mix(skyFinal, skyline.add(uSkyAccent.mul(0.018)), veil);
+  skyMat.colorNode=paintedSky.mul(float(1).sub(cloudMask.mul(.22))).add(uSkyAccent.mul(cloudMask.mul(.045)));
   group.add(new THREE.Mesh(skyGeo, skyMat));
 
   // Portal Gate & Secret Shrine persistent objects
@@ -854,7 +862,7 @@ export function buildArenaEnvironment(
 
     // 2. Solid disc plinth & abyssal under-spire below top surface (high poly)
     const discHeight = 3.2;
-    const plinthGeo = new THREE.CylinderGeometry(radius + 0.8, radius - 1.6, discHeight, 96);
+    const plinthGeo = new THREE.CylinderGeometry(radius + 0.8, radius - 1.6, discHeight, 144, 3);
     const plinthMesh = new THREE.Mesh(plinthGeo, stoneMat);
     plinthMesh.position.y = -discHeight / 2 - 0.85;
     plinthMesh.receiveShadow = true;
@@ -865,11 +873,15 @@ export function buildArenaEnvironment(
     underSpire.position.y = -discHeight - 28.54;
     dynamicRoot.add(underSpire);
 
-    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.14, 0.34, 14, 96), rimMat);
+    const rimRing = new THREE.Mesh(new THREE.TorusGeometry(radius - 0.14, 0.34, 20, 144), rimMat);
     rimRing.rotation.x = Math.PI / 2;
     rimRing.position.y = 0.08;
     dynamicRoot.add(rimRing);
 
+    // Distant 3D skyline adds parallax behind the in-game arena and sky dome.
+    const skylineMesh=new THREE.Mesh(makeDistantArchitecture(radius,style),new THREE.MeshBasicMaterial({vertexColors:true}));
+    skylineMesh.name='DistantArchitecture';skylineMesh.castShadow=false;skylineMesh.receiveShadow=false;
+    dynamicRoot.add(skylineMesh);
     // 3. Continuous fortified gothic perimeter parapet wall (prevents falling off!)
     addPerimeterParapet(radius);
 

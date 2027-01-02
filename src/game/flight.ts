@@ -1,4 +1,5 @@
 import {TRAIL_STYLE,TrailHistory,trailSegmentStyle,cappedTrailDiameter} from './spectralTrail';
+import {makeTrailAccentGeometry,trailAccentFor} from './flightDetail';
 import { WEAPON_FEEDBACK, type WeaponFeedback } from './weaponFeedback';
 import * as THREE from 'three/webgpu';
 import type { FocusMode } from './types';
@@ -75,9 +76,18 @@ export class FlightVisuals {
   private readonly forward=new THREE.Vector3(0,0,1);
   private readonly scaleVec=new THREE.Vector3();
   private readonly accentColor=new THREE.Color();
-  private readonly outer=makeTrailBatch(new THREE.CylinderGeometry(.5,.32,1,8,1,true).rotateX(Math.PI/2),768,.44);
-  private readonly inner=makeTrailBatch(new THREE.CylinderGeometry(.5,.5,1,6,1,true).rotateX(Math.PI/2),768,.75);
-  private readonly accents=makeTrailBatch(new THREE.TorusGeometry(.45,.065,5,16),384,.66);
+  private readonly outer=makeTrailBatch(new THREE.CylinderGeometry(.5,.32,1,12,1,true).rotateX(Math.PI/2),768,.44);
+  private readonly inner=makeTrailBatch(new THREE.CylinderGeometry(.5,.5,1,8,1,true).rotateX(Math.PI/2),768,.75);
+  private readonly accents={
+    ring:makeTrailBatch(makeTrailAccentGeometry('ring'),240,.65),
+    ember:makeTrailBatch(makeTrailAccentGeometry('ember'),240,.65),
+    feather:makeTrailBatch(makeTrailAccentGeometry('feather'),240,.65),
+    shard:makeTrailBatch(makeTrailAccentGeometry('shard'),240,.65),
+    blade:makeTrailBatch(makeTrailAccentGeometry('blade'),240,.65),
+  };
+  private readonly accentBatches=Object.values(this.accents);
+  private readonly historyBatches=[this.outer,this.inner,...this.accentBatches];
+  private accentCount=0;
   private readonly tails = new THREE.InstancedMesh(
     new THREE.CylinderGeometry(0.043, 0.005, 1, 6, 1, true).rotateX(Math.PI / 2),
     new THREE.MeshBasicMaterial({transparent:true, opacity:0.72, depthWrite:false,
@@ -89,7 +99,9 @@ export class FlightVisuals {
     this.tails.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     this.tails.frustumCulled = false;
     this.tails.count = 0;
-    scene.add(this.tails,this.outer,this.inner,this.accents);
+    this.outer.name="SpellTrailOuter";this.inner.name="SpellTrailInner";
+    for(const [key,batch] of Object.entries(this.accents))batch.name="SpellTrailAccent_"+key;
+    scene.add(this.tails,...this.historyBatches);
   }
 
   /** Record just the last completed point before integrating, so the render
@@ -126,7 +138,10 @@ export class FlightVisuals {
       const shape=style.shape,look=trailSegmentStyle(style,age);
       const stepBrightness=shape==='shards'&&index%3===2?.33:1;
       const distance=this.samplePoint.distanceTo(camera.position);
-      const cap=Math.max(.006,distance*pixel*(kind==='plaguebell'?12:8));
+      // Bound the *final* cylinder diameter by its nearest endpoint (not just
+      // the older sample). Long end-on streaks no longer balloon near the lens.
+      const nearest=Math.min(distance,this.lastPoint.distanceTo(camera.position));
+      const cap=cappedTrailDiameter(look.width*2.7,nearest,pixel,kind==='plaguebell'?15:11,.60)/2.7;
       const width=Math.min(look.width,cap)*(reduced?.75:1);
       const strength=look.brightness*stepBrightness;
       this.addSegment(this.outer,this.samplePoint,this.lastPoint,width*2.7,tint,strength,shape==='blade'?.26:1);
@@ -145,13 +160,17 @@ export class FlightVisuals {
         this.addSegment(this.inner,this.samplePoint,this.lastPoint,width*.48,tint,strength*.72);
         this.samplePoint.add(this.offset);this.lastPoint.add(this.offset);
       }
-      if(!reduced&&(shape==='rings'||shape==='embers'||shape==='feather')&&index%(low?4:2)===0&&this.accents.count<this.accents.instanceMatrix.count){
+      const marked=shape==='rings'||shape==='embers'||shape==='feather';
+      if(!reduced&&(marked||!low)&&index%(low?4:marked?2:4)===0&&this.accentCount<(low?144:240)){
+        const accents=this.accents[trailAccentFor(shape)];
+        if(accents.count>=accents.instanceMatrix.count)return;
         this.axis.subVectors(this.lastPoint,this.samplePoint).normalize();
         this.quat.setFromUnitVectors(this.forward,this.axis);
         const r=cappedTrailDiameter(width*(shape==='rings'?3.1:shape==='embers'?1.5:1.8),distance,pixel,shape==='rings'?34:16,.42);
         this.matrix.compose(this.samplePoint,this.quat,this.scaleVec.set(r,r,shape==='feather'?.5:1));
-        this.accents.setMatrixAt(this.accents.count,this.matrix);
-        this.accents.setColorAt(this.accents.count++,this.color.setHex(style.accent).multiplyScalar(strength*.8));
+        accents.setMatrixAt(accents.count,this.matrix);
+        accents.setColorAt(accents.count++,this.color.setHex(style.accent).multiplyScalar(strength*.78));
+        this.accentCount++;
       }
       this.lastPoint.copy(this.samplePoint);
       sampled++;lastAge=age;
@@ -166,7 +185,8 @@ export class FlightVisuals {
   update(shots: readonly Flight[], camera: THREE.PerspectiveCamera, height: number, reduced: boolean, low=false) {
     const tails = this.tails;
     tails.count = 0;
-    this.outer.count=this.inner.count=this.accents.count=0;
+    this.outer.count=this.inner.count=0;this.accentCount=0;
+    for(const batch of this.accentBatches)batch.count=0;
     const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) / Math.max(240, height);
     for (const p of shots) {
       const tip = p.group.position;
@@ -202,7 +222,7 @@ export class FlightVisuals {
       tails.setColorAt(tails.count++,this.color.setHex(hostile ? 0xff532a : p.color));
     }
     for(let i=shots.length-1;i>=0;i--){const p=shots[i];if(p.fromPlayer&&p.weaponKind)this.renderPlayerTrail(p,p.group.position,camera,pixel,low,reduced);}
-    for(const batch of [this.outer,this.inner,this.accents]){
+    for(const batch of this.historyBatches){
       batch.visible=batch.count>0;
       if(batch.visible){batch.instanceMatrix.needsUpdate=true;batch.instanceColor!.needsUpdate=true;}
     }

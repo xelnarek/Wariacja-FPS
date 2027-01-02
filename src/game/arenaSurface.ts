@@ -7,7 +7,7 @@ const colors:Record<GroundBiomeStyle,[number,number,number]>={
  cathedral:[1.0,.95,.98],crypt:[1.0,.98,.89],port:[.94,.97,.88],hub:[1,.94,.85],corridors:[.93,.98,.94],city:[.88,.94,1],
 };
 export function makeArenaSurface(radius:number,style:GroundBiomeStyle):THREE.BufferGeometry {
- const rings=24,segs=112;const pos:number[]=[],uv:number[]=[],col:number[]=[],idx:number[]=[];
+ const rings=40,segs=160;const pos:number[]=[],uv:number[]=[],col:number[]=[],idx:number[]=[];
  const palette=colors[style];
  const vertex=(x:number,z:number)=>{
   const r=Math.hypot(x,z), a=Math.atan2(z,x);
@@ -36,7 +36,7 @@ export function makeFloorInlays(radius:number,style:GroundBiomeStyle):THREE.Buff
  const band=(r:number,width:number,segments:number, color:THREE.Color,gap=.008)=>{
   for(let i=0;i<segments;i++){const a=2*Math.PI*i/segments+gap,b=2*Math.PI*(i+1)/segments-gap;quad([polar(r-width/2,a),polar(r-width/2,b),polar(r+width/2,b),polar(r+width/2,a)],color);}
  };
- for (const [r,w] of [[4.8,.10],[5.06,.07],[11,.14],[11.28,.045],[radius*.62,.18],[radius*.82,.14]])band(r,w,96,r>radius*.5?dark:gold);
+ for (const [r,w] of [[4.8,.10],[5.06,.07],[11,.14],[11.28,.045],[radius*.62,.18],[radius*.82,.14]])band(r,w,144,r>radius*.5?dark:gold);
  for(let i=0;i<12;i++){
   const a=i/12*Math.PI*2,delta=.004;
   for(const [inner,outer] of [[5.12,6.65],[7.2,8.35],[9,10.82]]) {
@@ -44,6 +44,20 @@ export function makeFloorInlays(radius:number,style:GroundBiomeStyle):THREE.Buff
   }
   quad([polar(6.6,a),polar(6.93,a+.016),polar(7.25,a),polar(6.93,a-.016)],ivory);
   const r=radius*.62;quad([polar(r-.72,a),polar(r,a+.018),polar(r+.72,a),polar(r,a-.018)],gold);
+ }
+ // Hand-cut radial mosaic: alternating small stone facets, concentric medallion
+ // and eight arrow-like wedges, all within the original floor footprint.
+ band(3.28,.075,128,gold);band(3.10,.08,128,ivory);
+ band(1.58,.045,96,dark);band(1.71,.075,96,gold);
+ for(let i=0;i<24;i++){
+   const a=i/24*Math.PI*2,b=(i+1)/24*Math.PI*2,m=(a+b)/2;
+   quad([polar(1.78,a),polar(2.82,m),polar(3.06,m),polar(1.78,b)],i%2?dark:ivory);
+   quad([polar(3.30,m-.015),polar(3.70,m),polar(3.85,m+.012),polar(3.70,m+.025)],gold);
+ }
+ for(let i=0;i<48;i++){
+   const a=i/48*Math.PI*2,b=(i+1)/48*Math.PI*2;
+   const r=radius*.82;
+   quad([polar(r+.17,a+.006),polar(r+.17,b-.006),polar(r+.36,b-.006),polar(r+.36,a+.006)],i%3?dark:ivory);
  }
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }

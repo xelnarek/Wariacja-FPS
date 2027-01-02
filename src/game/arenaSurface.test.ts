@@ -9,7 +9,7 @@ test('all six arenas use a single physical surface and upward render winding',()
   for(let i=0;i<positions.count;i++){expect(positions.getY(i)).toBe(0);expect(normals.getY(i)).toBeGreaterThan(.999);expect(groundHeightAt(positions.getX(i),positions.getZ(i),r,style)).toBe(0);}
   const material=new THREE.MeshBasicMaterial();const surface=new THREE.Mesh(geo,material);surface.updateMatrixWorld(true);
   const ray=new THREE.Raycaster(new THREE.Vector3(4,3,7),new THREE.Vector3(0,-1,0));expect(ray.intersectObject(surface).length).toBeGreaterThan(0);
-  expect(positions.count).toBeLessThan(4000);geo.dispose();material.dispose();
+  expect(positions.count).toBeGreaterThan(6000);expect(positions.count).toBeLessThan(7000);geo.dispose();material.dispose();
  }}
 });
 test('decorative inlays remain below 1cm above plane and inside arena',()=>{

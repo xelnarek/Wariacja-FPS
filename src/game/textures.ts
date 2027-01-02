@@ -1,3 +1,4 @@
+import {makeCloudField,paintBasaltSurface,finishGroundMap,finishCreatureMap} from './worldSurfaceMaterial';
 import panorama from '../assets/images/tide.webp';
 import {createArmorySurfaces,disposeArmorySurfaces,type ArmorySurfaceMaps} from './armoryMaterials';
 import * as THREE from 'three/webgpu';
@@ -5,6 +6,8 @@ import type { ArenaStyle } from './types';
 
 export interface ProceduralTextures {
   skyline: THREE.Texture;
+  skyCloud: THREE.CanvasTexture;
+  woodNormal: THREE.CanvasTexture;
   armory: ArmorySurfaceMaps;
   basaltMap: THREE.CanvasTexture;
   basaltNormal: THREE.CanvasTexture;
@@ -225,152 +228,22 @@ export function buildArenaPalette(style: ArenaStyle): {
   }
 }
 
-export function createProceduralTextures(): ProceduralTextures {
+export function createProceduralTextures(detail = false): ProceduralTextures {
   // Canvas generation is synchronous. The device limit is applied after renderer.init().
   const maxAniso = 1;
 
-  // 1. 1024px Multi-Layer Ancient Mud, Forgotten Cobblestones, Bone Shards & Eclipse Puddles
-  const bSize = 1024;
-  const [bAlb, bAlbCtx] = createCanvas(bSize);
-  const [bHgt, bHgtCtx] = createCanvas(bSize);
-  const [bRgh, bRghCtx] = createCanvas(bSize);
-
-  // Muddy slate-obsidian soil base (lifted so cobble & mortar detail stays readable in shadow)
-  bAlbCtx.fillStyle = '#242029';
-  bAlbCtx.fillRect(0, 0, bSize, bSize);
-  bHgtCtx.fillStyle = '#484848';
-  bHgtCtx.fillRect(0, 0, bSize, bSize);
-  bRghCtx.fillStyle = '#a8a8a8';
-  bRghCtx.fillRect(0, 0, bSize, bSize);
-
-  // Organic mud & clay patches
-  for (let i = 0; i < 65; i++) {
-    const px = hash2d(i, 1, 101) * bSize;
-    const py = hash2d(i, 2, 101) * bSize;
-    const rad = 36 + hash2d(i, 3, 101) * 110;
-    const isMud = hash2d(i, 4, 101) > 0.35;
-    const g = bAlbCtx.createRadialGradient(px, py, 4, px, py, rad);
-    g.addColorStop(0, isMud ? 'rgba(56, 46, 42, 0.68)' : 'rgba(38, 35, 48, 0.62)');
-    g.addColorStop(1, 'rgba(30, 26, 36, 0)');
-    bAlbCtx.fillStyle = g;
-    bAlbCtx.beginPath();
-    bAlbCtx.arc(px, py, rad, 0, Math.PI * 2);
-    bAlbCtx.fill();
-
-    const hg = bHgtCtx.createRadialGradient(px, py, 4, px, py, rad);
-    hg.addColorStop(0, isMud ? 'rgba(42,42,42,0.7)' : 'rgba(92,92,92,0.5)');
-    hg.addColorStop(1, 'rgba(72,72,72,0)');
-    bHgtCtx.fillStyle = hg;
-    bHgtCtx.beginPath();
-    bHgtCtx.arc(px, py, rad, 0, Math.PI * 2);
-    bHgtCtx.fill();
-  }
-
-  // Broken ancient flagstones / sunken cobblestone slabs with missing gaps filled by mud
-  const tiles = 8;
-  const tW = bSize / tiles;
-  for (let ty = 0; ty < tiles; ty++) {
-    for (let tx = 0; tx < tiles; tx++) {
-      const r = hash2d(tx, ty, 19);
-      const r2 = hash2d(tx, ty, 47);
-      // ~22% of flagstones have sunken into mud
-      if (r < 0.22) continue;
-      const offsetX = ty % 2 === 0 ? 0 : tW * 0.5;
-      const drawStone = (ox: number) => {
-        const tilt = (r2 - 0.5) * 0.09;
-        const jx = (hash2d(tx, ty, 61) - 0.5) * 8;
-        const jy = (hash2d(tx, ty, 73) - 0.5) * 8;
-        const sx = tx * tW + ox + jx;
-        const sy = ty * tW + jy;
-        const sw = tW - 10 - r2 * 8;
-        const sh = tW - 10 - r * 8;
-        const shade = 58 + Math.floor(r * 34);
-
-        for (const ctx of [bAlbCtx, bHgtCtx, bRghCtx]) {
-          ctx.save();
-          ctx.translate(sx + tW * 0.5, sy + tW * 0.5);
-          ctx.rotate(tilt);
-          if (ctx === bAlbCtx) {
-            const sg = ctx.createLinearGradient(-sw * 0.5, -sh * 0.5, sw * 0.5, sh * 0.5);
-            sg.addColorStop(0, `rgb(${shade + 14},${shade + 11},${shade + 18})`);
-            sg.addColorStop(0.55, `rgb(${shade},${shade - 2},${shade + 4})`);
-            sg.addColorStop(1, `rgb(${Math.max(22, shade - 16)},${Math.max(20, shade - 18)},${Math.max(24, shade - 12)})`);
-            ctx.fillStyle = sg;
-            ctx.fillRect(-sw * 0.5, -sh * 0.5, sw, sh);
-            // Chipped stone edge highlight
-            ctx.strokeStyle = 'rgba(182, 170, 158, 0.24)';
-            ctx.lineWidth = 1.8;
-            ctx.strokeRect(-sw * 0.5 + 2, -sh * 0.5 + 2, sw - 4, sh - 4);
-            // Deep mortar & occasional dried blood stain
-            ctx.strokeStyle = r2 > 0.87 ? 'rgba(132, 22, 30, 0.72)' : 'rgba(14, 12, 18, 0.86)';
-            ctx.lineWidth = 4;
-            ctx.strokeRect(-sw * 0.5, -sh * 0.5, sw, sh);
-          } else if (ctx === bHgtCtx) {
-            const hv = 148 + Math.floor(r * 58);
-            ctx.fillStyle = `rgb(${hv},${hv},${hv})`;
-            ctx.fillRect(-sw * 0.5 + 2, -sh * 0.5 + 2, sw - 4, sh - 4);
-            ctx.strokeStyle = '#181818';
-            ctx.lineWidth = 5;
-            ctx.strokeRect(-sw * 0.5, -sh * 0.5, sw, sh);
-          } else {
-            const rv = r > 0.65 ? 96 : 168 + Math.floor(r2 * 52);
-            ctx.fillStyle = `rgb(${rv},${rv},${rv})`;
-            ctx.fillRect(-sw * 0.5, -sh * 0.5, sw, sh);
-          }
-          ctx.restore();
-        }
-      };
-      drawStone(offsetX);
-      if (offsetX > 0 && tx === tiles - 1) drawStone(offsetX - bSize);
-    }
-  }
-
-  // Wet mud puddles (dark specular pools in roughness)
-  for (let i = 0; i < 16; i++) {
-    const px = hash2d(i, 5, 223) * bSize;
-    const py = hash2d(i, 6, 223) * bSize;
-    const rad = 28 + hash2d(i, 7, 223) * 58;
-    const pg = bRghCtx.createRadialGradient(px, py, 3, px, py, rad);
-    pg.addColorStop(0, 'rgb(66,66,66)');
-    pg.addColorStop(0.65, 'rgb(96,96,96)');
-    pg.addColorStop(1, 'rgba(130,130,130,0)');
-    bRghCtx.fillStyle = pg;
-    bRghCtx.beginPath();
-    bRghCtx.arc(px, py, rad, 0, Math.PI * 2);
-    bRghCtx.fill();
-
-    bAlbCtx.fillStyle = 'rgba(18, 16, 26, 0.36)';
-    bAlbCtx.beginPath();
-    bAlbCtx.arc(px, py, rad * 0.82, 0, Math.PI * 2);
-    bAlbCtx.fill();
-
-    bHgtCtx.fillStyle = 'rgba(26, 26, 26, 0.55)';
-    bHgtCtx.beginPath();
-    bHgtCtx.arc(px, py, rad * 0.82, 0, Math.PI * 2);
-    bHgtCtx.fill();
-  }
-
-  // Crushed pebbles, moss flecks & micro-cracks
-  for (let i = 0; i < 9500; i++) {
-    const x = hash2d(i, 1, 7) * bSize;
-    const y = hash2d(i, 2, 7) * bSize;
-    const s = 1 + hash2d(i, 3, 7) * 3.0;
-    const kind = hash2d(i, 4, 7);
-    bAlbCtx.fillStyle =
-      kind > 0.92
-        ? 'rgba(56, 86, 62, 0.34)' // damp lichen/moss
-        : kind > 0.65
-          ? 'rgba(148, 138, 128, 0.22)' // pebble grit
-          : 'rgba(14, 12, 18, 0.26)';
-    bAlbCtx.fillRect(x, y, s, s);
-    bHgtCtx.fillStyle = kind > 0.65 ? 'rgba(230,230,230,0.2)' : 'rgba(18,18,18,0.26)';
-    bHgtCtx.fillRect(x, y, s, s);
-  }
-  const bNrm = heightToNormalCanvas(bHgt, 3.2);
+  // Native-res multi-element PBR atlas: 1024 on phones/software, 1536 on desktop.
+  const bSize = detail ? 1536 : 1024;
+  const [bAlb,bAlbCtx]=createCanvas(bSize);
+  const [bHgt,bHgtCtx]=createCanvas(bSize);
+  const [bRgh,bRghCtx]=createCanvas(bSize);
+  paintBasaltSurface({color:bAlbCtx,height:bHgtCtx,rough:bRghCtx},bSize);
+  const bNrm = heightToNormalCanvas(bHgt, 2.2);
 
   // 2. 512px Patinated Bronze & Oxidized Iron
-  const [brAlb, brAlbCtx] = createCanvas(512);
-  const [brHgt, brHgtCtx] = createCanvas(512);
+  const [brAlb, brAlbCtx] = createCanvas(detail?1024:512);
+  const [brHgt, brHgtCtx] = createCanvas(detail?1024:512);
+  if(detail)for(const ctx of [brAlbCtx,brHgtCtx])ctx.scale(2,2);
   const brGrad = brAlbCtx.createLinearGradient(0, 0, 512, 512);
   brGrad.addColorStop(0, '#4f3520');
   brGrad.addColorStop(0.35, '#875c32');
@@ -404,6 +277,7 @@ export function createProceduralTextures(): ProceduralTextures {
       brHgtCtx.fill();
     }
   }
+  finishCreatureMap(brAlbCtx,brHgtCtx,brAlb.width,'bronze');
   const brNrm = heightToNormalCanvas(brHgt, 2.4);
 
   // 3. 1024px Weathered Dark Gothic Masonry & Carved Pillars (matte weathered granite without stripe glare)
@@ -485,8 +359,9 @@ export function createProceduralTextures(): ProceduralTextures {
   const stNrm = heightToNormalCanvas(stHgt, 1.75);
 
   // 4. 512px Necrotic Sinewy Flesh & Scarred Skin (for Horror Enemies)
-  const [flAlb, flAlbCtx] = createCanvas(512);
-  const [flHgt, flHgtCtx] = createCanvas(512);
+  const [flAlb, flAlbCtx] = createCanvas(detail?1024:512);
+  const [flHgt, flHgtCtx] = createCanvas(detail?1024:512);
+  if(detail)for(const ctx of [flAlbCtx,flHgtCtx])ctx.scale(2,2);
   flAlbCtx.fillStyle = '#5c222a';
   flAlbCtx.fillRect(0, 0, 512, 512);
   flHgtCtx.fillStyle = '#787878';
@@ -513,11 +388,13 @@ export function createProceduralTextures(): ProceduralTextures {
       ctx.stroke();
     }
   }
+  finishCreatureMap(flAlbCtx,flHgtCtx,flAlb.width,'flesh');
   const flNrm = heightToNormalCanvas(flHgt, 2.8);
 
   // 5. 512px Wet Eldritch Chitin & Carapace (for Squid, Arachnid, Brute, R'lyeh)
-  const [chAlb, chAlbCtx] = createCanvas(512);
-  const [chHgt, chHgtCtx] = createCanvas(512);
+  const [chAlb, chAlbCtx] = createCanvas(detail?1024:512);
+  const [chHgt, chHgtCtx] = createCanvas(detail?1024:512);
+  if(detail)for(const ctx of [chAlbCtx,chHgtCtx])ctx.scale(2,2);
   chAlbCtx.fillStyle = '#253336';
   chAlbCtx.fillRect(0, 0, 512, 512);
   chHgtCtx.fillStyle = '#707070';
@@ -543,22 +420,41 @@ export function createProceduralTextures(): ProceduralTextures {
     chHgtCtx.arc(x, y, r, 0, Math.PI * 2);
     chHgtCtx.fill();
   }
+  finishCreatureMap(chAlbCtx,chHgtCtx,chAlb.width,'chitin');
   const chNrm = heightToNormalCanvas(chHgt, 2.7);
 
-  // 6. Rotting Dock Wood (Port Cienia)
-  const [wdCanvas, wdCtx] = createCanvas(512);
-  wdCtx.fillStyle = '#332a20';
-  wdCtx.fillRect(0, 0, 512, 512);
-  for (let p = 0; p < 12; p++) {
-    const py = p * (512 / 12);
-    const shade = 52 + Math.floor(hash2d(p, 1, 404) * 26);
-    wdCtx.fillStyle = `rgb(${shade + 10},${shade + 2},${Math.max(20, shade - 10)})`;
-    wdCtx.fillRect(0, py + 3, 512, 37);
-    wdCtx.fillStyle = 'rgba(56, 130, 110, 0.16)';
-    wdCtx.fillRect(0, py + 22, 512, 14);
-    wdCtx.fillStyle = '#120e14';
-    wdCtx.fillRect(0, py, 512, 3);
+  // 6. Rotting dock: real wood grain, seams, iron nails and matching normal map.
+  const [wdCanvas,wdCtx]=createCanvas(1024);
+  const [wdHgt,wdHgtCtx]=createCanvas(1024);
+  wdCtx.fillStyle='#29221c';wdCtx.fillRect(0,0,1024,1024);
+  wdHgtCtx.fillStyle='#444';wdHgtCtx.fillRect(0,0,1024,1024);
+  for(let row=0;row<12;row++){
+    const y=row*1024/12,shade=46+Math.floor(hash2d(row,1,404)*39);
+    const g=wdCtx.createLinearGradient(0,y,0,y+82);
+    g.addColorStop(0,`rgb(${shade+21},${shade+10},${shade})`);
+    g.addColorStop(.55,`rgb(${shade+7},${shade},${shade-8})`);
+    g.addColorStop(1,`rgb(${shade-7},${shade-13},${shade-20})`);
+    wdCtx.fillStyle=g;wdCtx.fillRect(0,y+3,1024,79);
+    wdHgtCtx.fillStyle='#969696';wdHgtCtx.fillRect(0,y+3,1024,79);
+    const cut=130+hash2d(row,3,403)*750;
+    wdCtx.fillStyle='#18141b';wdCtx.fillRect(cut,y+4,4,77);
+    wdHgtCtx.fillStyle='#424242';wdHgtCtx.fillRect(cut,y+4,4,77);
+    for(let i=0;i<54;i++){
+      const oy=y+5+hash2d(row*67+i,2,491)*73;
+      const x=hash2d(row*67+i,3,491)*1024,span=40+hash2d(row*67+i,4,491)*470;
+      const ripple=2+hash2d(i,row,492)*6;
+      for(const c of [wdCtx,wdHgtCtx]){
+        c.strokeStyle=c===wdCtx?'rgba(21,17,14,.30)':'rgba(54,54,54,.36)';
+        c.lineWidth=.9+hash2d(i,row,499)*1.5;c.beginPath();c.moveTo(x,oy);
+        c.bezierCurveTo(x+span*.3,oy+ripple,x+span*.65,oy-ripple,x+span,oy);c.stroke();
+      }
+    }
+    for(const x of [cut-13,cut+16])for(const oy of [y+13,y+70]){
+      wdCtx.fillStyle='#24282b';wdHgtCtx.fillStyle='#b9b9b9';
+      for(const c of [wdCtx,wdHgtCtx]){c.beginPath();c.arc(x,oy,3,0,Math.PI*2);c.fill();}
+    }
   }
+  const wdNormal=heightToNormalCanvas(wdHgt,2.1);
 
   // 7. Black Ichor / Ooze Texture
   const [ozCanvas, ozCtx] = createCanvas(256);
@@ -772,11 +668,13 @@ export function createProceduralTextures(): ProceduralTextures {
   const chitinMap = configureTexture(chAlb, true, maxAniso, 2);
   const chitinNormal = configureTexture(chNrm, false, maxAniso, 2);
   const woodMap = configureTexture(wdCanvas, true, maxAniso, 3);
+  const woodNormal = configureTexture(wdNormal, false, maxAniso, 3);
   const oozeMap = configureTexture(ozCanvas, true, maxAniso, 2);
 
   // 10b. Moss-cracked courtyard cobble (Obóz / Korytarze)
-  const [cbAlb, cbAlbCtx] = createCanvas(512);
-  const [cbHgt, cbHgtCtx] = createCanvas(512);
+  const [cbAlb, cbAlbCtx] = createCanvas(1024);
+  const [cbHgt, cbHgtCtx] = createCanvas(1024);
+  for(const ctx of [cbAlbCtx,cbHgtCtx])ctx.scale(2,2);
   cbAlbCtx.fillStyle = '#252028';
   cbAlbCtx.fillRect(0, 0, 512, 512);
   cbHgtCtx.fillStyle = '#383838';
@@ -800,13 +698,15 @@ export function createProceduralTextures(): ProceduralTextures {
       cbHgtCtx.fillRect(sx + 2, sy + 2, sw - 4, sh - 4);
     }
   }
+  finishGroundMap(cbAlbCtx,cbHgtCtx,1024,'cobble');
   const cbNrm = heightToNormalCanvas(cbHgt, 2.4);
   const cobbleMap = configureTexture(cbAlb, true, maxAniso, 6);
   const cobbleNormal = configureTexture(cbNrm, false, maxAniso, 6);
 
   // 10c. Cracked Bone-Ivory & Obsidian Ossuary Marble (Krypta)
-  const [mbAlb, mbAlbCtx] = createCanvas(512);
-  const [mbHgt, mbHgtCtx] = createCanvas(512);
+  const [mbAlb, mbAlbCtx] = createCanvas(1024);
+  const [mbHgt, mbHgtCtx] = createCanvas(1024);
+  for(const ctx of [mbAlbCtx,mbHgtCtx])ctx.scale(2,2);
   mbAlbCtx.fillStyle = '#2d242a';
   mbAlbCtx.fillRect(0, 0, 512, 512);
   mbHgtCtx.fillStyle = '#626262';
@@ -834,13 +734,15 @@ export function createProceduralTextures(): ProceduralTextures {
     mbAlbCtx.lineTo(cx + (hash2d(i, 3, 823) - 0.5) * 85, cy + (hash2d(i, 4, 823) - 0.5) * 85);
     mbAlbCtx.stroke();
   }
+  finishGroundMap(mbAlbCtx,mbHgtCtx,1024,'marble');
   const mbNrm = heightToNormalCanvas(mbHgt, 2.2);
   const marbleMap = configureTexture(mbAlb, true, maxAniso, 5);
   const marbleNormal = configureTexture(mbNrm, false, maxAniso, 5);
 
   // 10d. Non-Euclidean Basalt & Jade-Vein Geometric Slabs (Miasto Pradawnych)
-  const [crAlb, crAlbCtx] = createCanvas(512);
-  const [crHgt, crHgtCtx] = createCanvas(512);
+  const [crAlb, crAlbCtx] = createCanvas(1024);
+  const [crHgt, crHgtCtx] = createCanvas(1024);
+  for(const ctx of [crAlbCtx,crHgtCtx])ctx.scale(2,2);
   crAlbCtx.fillStyle = '#1b1628';
   crAlbCtx.fillRect(0, 0, 512, 512);
   crHgtCtx.fillStyle = '#505050';
@@ -882,6 +784,7 @@ export function createProceduralTextures(): ProceduralTextures {
     crHgtCtx.fill();
     crHgtCtx.restore();
   }
+  finishGroundMap(crAlbCtx,crHgtCtx,1024,'crystal');
   const crNrm = heightToNormalCanvas(crHgt, 2.6);
   const crystalMap = configureTexture(crAlb, true, maxAniso, 5);
   const crystalNormal = configureTexture(crNrm, false, maxAniso, 5);
@@ -1014,8 +917,11 @@ export function createProceduralTextures(): ProceduralTextures {
   const skyline = new THREE.TextureLoader().load(panorama);
   skyline.colorSpace = THREE.SRGBColorSpace;
   skyline.wrapS = THREE.MirroredRepeatWrapping;
+  const skyCloud=configureTexture(makeCloudField(),false,maxAniso);
   return {
     skyline,
+    skyCloud,
+    woodNormal,
     armory,
     basaltMap,
     basaltNormal,
@@ -1051,6 +957,8 @@ export function createProceduralTextures(): ProceduralTextures {
     sparkHot,
     dispose: () => {
       skyline.dispose();
+      skyCloud.dispose();
+      woodNormal.dispose();
       disposeArmorySurfaces(armory);
       basaltMap.dispose();
       basaltNormal.dispose();
