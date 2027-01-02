@@ -45,16 +45,18 @@ class FormBatch {
 
   tube(surface: Surface, points: Point[], radius: number, tip = 0.003, radial = 7, axial = 14): void {
     const curve = new THREE.CatmullRomCurve3(points.map(point => new THREE.Vector3(...point)));
-    const geometry = new THREE.TubeGeometry(curve, axial, radius, radial, false);
+    const safeAxial = Math.min(14, Math.max(7, axial));
+    const safeRadial = Math.min(7, Math.max(5, radial));
+    const geometry = new THREE.TubeGeometry(curve, safeAxial, radius, safeRadial, false);
     const position = geometry.getAttribute('position');
     const center = new THREE.Vector3();
     const vertex = new THREE.Vector3();
-    for (let ring = 0; ring <= axial; ring++) {
-      const t = ring / axial;
+    for (let ring = 0; ring <= safeAxial; ring++) {
+      const t = ring / safeAxial;
       curve.getPointAt(t, center);
       const taper = Math.pow(1 - t, 0.72) + (tip / radius) * t;
-      for (let side = 0; side <= radial; side++) {
-        const index = ring * (radial + 1) + side;
+      for (let side = 0; side <= safeRadial; side++) {
+        const index = ring * (safeRadial + 1) + side;
         vertex.fromBufferAttribute(position, index).sub(center).multiplyScalar(taper).add(center);
         position.setXYZ(index, vertex.x, vertex.y, vertex.z);
       }
@@ -191,7 +193,7 @@ function prophetForm(b: FormBatch, variant: EnemyMorphologyVariant): void {
       const x = Math.cos(a) * .76, y = 1.72 + Math.sin(a) * .52;
       b.tube('bronze', [[0, 1.75, -.27], [x * .56, y + .12, -.43], [x, y, -.48]], .022, .004, 6, 12);
       b.orb('bone', [x, y, -.47], [.15, .17, .13]);
-      b.orb('socket', [x, y + .015, -.34], [.061, .067, .035]);
+      b.orb('iron', [x, y + .015, -.34], [.061, .067, .035]);
       b.spike('bone', [x, y + .12, -.47], [x * 1.1, y + .34, -.49], .043);
     }
   }
@@ -262,7 +264,7 @@ function gargoyleForm(b: FormBatch, variant: EnemyMorphologyVariant): void {
     b.tube('body', [[0, .82, -.28], [.18, .46, -.88], [-.16, .56, -1.54], [0, .25, -2.05]], .13, .018, 8, 22);
     for (let i = 0; i < 5; i++) {
       const z = -.55 - i * .24;
-      b.spike('bone', [[.08 * Math.sin(i), .55, z][0], .72 - i * .07, z], [[.16 * Math.sin(i), .98 - i * .06, z - .14][0], .98 - i * .06, z - .14], .078);
+      b.spike('bone', [.08 * Math.sin(i), .72 - i * .07, z], [.16 * Math.sin(i), .98 - i * .06, z - .14], .078);
     }
     b.spike('iron', [0, .30, -1.91], [.22, .09, -2.38], .10);
   } else if (variant === 1) {
