@@ -75,8 +75,8 @@ export function animateEnemyVisuals(
 
   // Quadrupeds and arachnids use gait timing instead of identical motor-like rotation.
   if (rig.parts.legs?.length) {
-    const frequency = kind === 'hound' ? 11.5 : 13.2;
-    const stride = (0.12 + motion * 0.48) * (1 - stagger * 0.78);
+    const frequency = kind === 'ripper' ? 7.6 : kind === 'hound' ? 11.5 : 13.2;
+    const stride = (kind==='ripper' ? (windup ? .04 : .06 + motion * .32) : .12 + motion * .48) * (1 - stagger * 0.78);
     rig.parts.legs.forEach((leg, index) => {
       const phaseOffset = kind==='hound' ? (index===0||index===3?0:Math.PI) : (index % 2 === 0 ? 0 : Math.PI);
       const phase = time * frequency + phaseOffset + seed;
