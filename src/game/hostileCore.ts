@@ -81,7 +81,7 @@ export function makeHostileCore(kind: HostileCore): THREE.BufferGeometry {
   if (kind === 'eye') {
     // Wet multi-layer eye: asymmetrical sclera, iris membrane, vertical pupil,
     // raised orbital cartilage and fine barbed tendrils trailing behind it.
-    const sclera = new THREE.SphereGeometry(0.205, 48, 32);
+    const sclera = new THREE.SphereGeometry(0.205, 32, 20);
     sclera.scale(1.0, 0.84, 0.94);
     const p = sclera.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
@@ -93,36 +93,29 @@ export function makeHostileCore(kind: HostileCore): THREE.BufferGeometry {
     sclera.computeVertexNormals();
     addSurface(sclera, 0.88, parts);
 
-    addSurface(new THREE.TorusGeometry(0.197, 0.027, 14, 64), 0.58, parts);
-    addSurface(new THREE.TorusGeometry(0.156, 0.016, 12, 56).rotateY(Math.PI / 2), 0.72, parts);
-    addSurface(new THREE.TorusGeometry(0.116, 0.009, 10, 48), 0.92, parts);
+    addSurface(new THREE.TorusGeometry(0.197, 0.027, 8, 40), 0.58, parts);
+    addSurface(new THREE.TorusGeometry(0.156, 0.016, 7, 32).rotateY(Math.PI / 2), 0.72, parts);
+    addSurface(new THREE.TorusGeometry(0.116, 0.009, 6, 24), 0.92, parts);
 
-    const iris = new THREE.SphereGeometry(0.076, 32, 22);
+    const iris = new THREE.SphereGeometry(0.076, 20, 14);
     iris.scale(1.0, 1.0, 0.38);
     iris.translate(0, 0, 0.177);
     addSurface(iris, 0.17, parts);
-    const pupil = new THREE.SphereGeometry(0.019, 20, 14);
+    const pupil = new THREE.SphereGeometry(0.019, 12, 8);
     pupil.scale(0.78, 1.65, 0.35);
     pupil.translate(0, 0, 0.205);
     addSurface(pupil, 0.035, parts);
 
-    for (let i = 0; i < 10; i++) {
-      const a = i * Math.PI * 2 / 10 + 0.12;
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + 0.12;
       const r = 0.196;
-      const ridge = new THREE.TorusGeometry(0.024, 0.0065, 7, 18, Math.PI * 0.92)
+      const ridge = new THREE.TorusGeometry(0.024, 0.0065, 5, 12, Math.PI * 0.92)
         .rotateZ(a).translate(Math.cos(a) * r, Math.sin(a) * r, 0.012);
       addSurface(ridge, i % 2 ? 0.62 : 0.82, parts);
     }
-    for (let i = 0; i < 7; i++) {
-      const a = i * Math.PI * 2 / 7 + 0.27;
-      addHook(a, 0.15, 0.16 + (i % 3) * 0.018, 0.0085, 0.63 + (i % 2) * 0.12, parts, (i % 2 ? 1 : -1) * 0.16);
-    }
-    // A few tiny sensory pits ring the optic nerve, readable only at close range.
-    for (let i = 0; i < 6; i++) {
-      const a = i * Math.PI / 3;
-      const pit = new THREE.SphereGeometry(0.012, 10, 8);
-      pit.scale(1.0, 1.0, 0.42).translate(Math.cos(a) * 0.135, Math.sin(a) * 0.135, -0.145);
-      addSurface(pit, 0.09, parts);
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI * 2 / 3 + 0.27;
+      addHook(a, 0.15, 0.16 + (i % 2) * 0.018, 0.0085, 0.63 + (i % 2) * 0.12, parts, (i % 2 ? 1 : -1) * 0.16);
     }
   } else if (kind === 'venom') {
     // A pressurised venom bladder with several constriction rings and a hooked barb.
@@ -140,7 +133,7 @@ export function makeHostileCore(kind: HostileCore): THREE.BufferGeometry {
       new THREE.Vector2(0.028, 0.30),
       new THREE.Vector2(0, 0.37),
     ];
-    const sac = new THREE.LatheGeometry(profile, 56).rotateX(Math.PI / 2);
+    const sac = new THREE.LatheGeometry(profile, 48).rotateX(Math.PI / 2);
     const sp = sac.getAttribute('position');
     for (let i = 0; i < sp.count; i++) {
       const x = sp.getX(i), y = sp.getY(i), z = sp.getZ(i);
@@ -153,7 +146,7 @@ export function makeHostileCore(kind: HostileCore): THREE.BufferGeometry {
 
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2 + Math.PI / 4;
-      const fold = new THREE.TorusGeometry(0.083 - i * 0.003, 0.008, 8, 36, Math.PI * 1.55)
+      const fold = new THREE.TorusGeometry(0.083 - i * 0.003, 0.008, 7, 30, Math.PI * 1.55)
         .rotateX(0.12).rotateZ(a)
         .translate(Math.cos(a) * 0.028, Math.sin(a) * 0.028, 0.055 - i * 0.034);
       addSurface(fold, 0.56 + i * 0.06, parts);
