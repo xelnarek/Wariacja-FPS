@@ -504,17 +504,25 @@ def clone_for_runtime(source,parent):
     return clone
 
 body_export=clone_for_runtime(body_mesh,runtime_root)
+body_mesh.name="SOURCE_HIGH_POLY_CULTIST_BODY"
 body_export.name="CULTIST_BODY_RUNTIME"
 weak_export=clone_for_runtime(weak,runtime_root)
+weak.name="SOURCE_HIGH_POLY_CULTIST_WEAKPOINT"
 weak_export.name="WEAKPOINT_CULTIST_CORE"
 body_anchor_export=clone_for_runtime(body_anchor,runtime_root)
+body_anchor.name="SOURCE_CULTIST_BODY_ANCHOR"
+body_anchor_export.name="CULTIST_BODY_ANCHOR"
 weak_anchor_export=clone_for_runtime(weak_anchor,runtime_root)
+weak_anchor.name="SOURCE_CULTIST_WEAKPOINT_ANCHOR"
+weak_anchor_export.name="CULTIST_WEAKPOINT_ANCHOR"
 pivot_exports=[]
 arm_exports=[]
 for i,(pivot,arm_mesh) in enumerate(zip(attack_pivots,arm_meshes)):
     pivot_export=clone_for_runtime(pivot,runtime_root)
+    pivot.name="SOURCE_CULTIST_ATTACK_ARM_%d"%i
     pivot_export.name="RUNTIME_CULTIST_ATTACK_ARM_%d"%i
     arm_export=clone_for_runtime(arm_mesh,pivot_export)
+    arm_mesh.name="SOURCE_CULTIST_ATTACK_ARM_%d_GEOMETRY"%i
     arm_export.name="CULTIST_ATTACK_ARM_%d_GEOMETRY"%i
     pivot_exports.append(pivot_export)
     arm_exports.append(arm_export)
