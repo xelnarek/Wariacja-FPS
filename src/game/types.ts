@@ -1035,7 +1035,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
 export interface RadarBlip {
   x: number;
   y: number;
-  type: 'enemy' | 'boss' | 'relic' | 'gem' | 'priest' | 'portal' | 'secret' | 'weaponDrop' | 'seal';
+  type: 'enemy' | 'boss' | 'relic' | 'gem' | 'priest' | 'portal' | 'secret' | 'weaponDrop' | 'seal' | 'shard';
 }
 
 export interface WeaponDropHudInfo {
@@ -1209,6 +1209,7 @@ export interface HudSnapshot {
   flashlightOn: boolean;
   activeWeaponDrop: WeaponDropHudInfo | null;
   nearWeaponDrop: WeaponDropHudInfo | null;
+  eclipseShard?: {distance:number;direction:'behind'|'ahead'|'left'|'right';seconds:number;ready:boolean;key:string}|null;
   deathsDoor: boolean;
   deathblowResist: number;
   deathsDoorHits: number;

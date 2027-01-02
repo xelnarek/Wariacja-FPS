@@ -538,6 +538,7 @@ export default function App() {
             onEnterPortal={() => engineRef.current?.enterPortal()}
             onToggleLantern={() => engineRef.current?.toggleFlashlight()}
             onPickupWeaponDrop={() => engineRef.current?.pickupWeaponDrop()}
+            onActivateShard={() => engineRef.current?.activateEclipseShard()}
           />
           <MobileControls
             engineRef={engineRef}

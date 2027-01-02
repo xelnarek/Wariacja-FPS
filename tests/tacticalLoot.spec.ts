@@ -1,0 +1,82 @@
+import {test,expect} from '@playwright/test';
+
+test('shard is an intentional tactical choice, survives checkpoint, and cannot be used through cover',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.route('http://127.0.0.1:4263/shard-qa',r=>r.fulfill({contentType:'text/html',body:'<body style="margin:0;background:#08070a"><div id="game" style="width:960px;height:540px"></div></body>'}));
+ await page.goto('http://127.0.0.1:4263/shard-qa');
+ const result=await page.evaluate(async()=>{
+  const {EmberEngine}=await import('/src/game/EmberEngine.ts'),{defaultSaveData,loadMidRunSave}=await import('/src/game/storage.ts');
+  const {SHARD_LIFETIME}=await import('/src/game/tacticalLoot.ts');
+  const {mountHud}=await import('/tests/hudHarness.ts');
+  const THREE=await import('/node_modules/three/build/three.webgpu.js');
+  const data=defaultSaveData();let hud;
+  class Replay extends EmberEngine{scheduleNextFrame(){} requestPointerLock(){}}
+  const e=new Replay(document.querySelector('#game'),{...data.settings,muted:true,quality:'low',controlMode:'pc'},data.runConfig,data.armory,data.skillTree,0,0,{onHudUpdate:h=>hud=h,onKill(){},onRunComplete:()=>({})});
+  while(!hud.rendererReady&&!hud.rendererFailed)await new Promise(r=>setTimeout(r,20));
+  if(!hud.rendererReady)throw Error('renderer unavailable');
+  e.startRun({...data.runConfig,hero:'hunter',difficulty:'normal',mode:'daily'});e.clearEntities();
+  const v=(x,y,z)=>new THREE.Vector3(x,y,z);
+  e.playerPos.set(0,0,7);e.yaw=0;e.pitch=0;
+  e.spawnCataclysmDrop(v(0,0,3));
+  const shard=e.cataclysmDrops[0];
+  e.chronoRemaining=0;e.bloodfuryRemaining=0;e.hp=50;e.sanity=40;
+  e.ammoMap[e.focusMode]=1;
+  e.triggerDash();
+  const dashing=e.dashTimer>0;
+  // Actual movement physics traverses the shard's old pickup sphere.
+  for(let i=0;i<30;i++){e.updatePlayerMovement(1/60);e.updateCataclysmDrops(1/60);}
+  e.emitHud();
+  const automaticPrevented=e.cataclysmDrops.length===1&&e.chronoRemaining===0&&e.bloodfuryRemaining===0&&e.hp===50;
+  e.playerPos.copy(shard.pos).add(v(0,0,1.9));e.dashTimer=.1;e.activateEclipseShard();
+  const dashBlocked=e.cataclysmDrops.length===1;
+  e.dashTimer=0;e.grounded=false;e.playerPos.y=2;e.activateEclipseShard();
+  const airBlocked=e.cataclysmDrops.length===1;
+  e.playerPos.y=0;e.grounded=true;
+  const wall={kind:'cylinder',x:shard.pos.x,z:shard.pos.z+.95,r:.3,baseY:0,height:3};e.arena.colliders.push(wall);
+  e.activateEclipseShard();e.emitHud();const coverBlocked=e.cataclysmDrops.length===1&&!hud.eclipseShard.ready;
+  e.arena.colliders.pop();
+  e.playerPos.copy(shard.pos).add(v(0,0,9));e.activateEclipseShard();const distanceBlocked=e.cataclysmDrops.length===1;
+  e.playerPos.copy(shard.pos).add(v(0,0,1.9));e.updateCataclysmDrops(4);e.saveMidRun();const saved=loadMidRunSave();
+  e.resumeMidRun(saved);e.emitHud();
+  const restore=e.cataclysmDrops.length===1&&Math.abs(e.cataclysmDrops[0].age-shard.age)<.001&&e.hp===50;
+  const restored=e.cataclysmDrops[0];e.playerPos.copy(restored.pos).add(v(0,0,1.9));e.grounded=true;e.dashTimer=0;
+  e.camera.position.copy(e.eyePosition());e.camera.lookAt(restored.pos.clone().setY(1.25));e.renderFrame();e.renderer.getContext?.()?.finish?.();e.emitHud();
+  const ready=hud.eclipseShard.ready&&hud.eclipseShard.seconds>0&&hud.radarBlips.some(b=>b.type==='shard');
+  const ui=mountHud(e);ui.render(hud);window.tacticalQA={e,ui};
+  return {dashing,automaticPrevented,dashBlocked,airBlocked,coverBlocked,distanceBlocked,restore,ready,backend:e.backendLabel};
+ });
+ console.log('TACTICAL SHARD',JSON.stringify(result));for(const [k,v] of Object.entries(result))if(typeof v==='boolean')expect(v,k).toBe(true);
+ await expect(page.getByText('ODŁAMEK ZAĆMIENIA',{exact:false})).toBeVisible();
+ await expect(page.getByRole('button',{name:'[V] Wywołaj Szał'})).toBeVisible();
+ await page.screenshot({path:'qa-tactical-shard.png'});
+ await page.keyboard.press('v');
+ const activated=await page.evaluate(()=>{
+  const {e,ui}=window.tacticalQA;
+  const once=e.cataclysmDrops.length===0&&e.chronoRemaining===6&&e.bloodfuryRemaining===7&&e.hp===65&&e.sanity===54;
+  const count=e.projectiles.length,style=e.styleScore;
+  e.activateEclipseShard();
+  const noRepeat=e.projectiles.length===count&&e.hp===65&&e.styleScore===style;
+  e.spawnCataclysmDrop(e.playerPos.clone());e.updateCataclysmDrops(30);const expired=e.cataclysmDrops.length===0;
+  e.spawnWeaponDrop(e.playerPos.clone(),true);const weapon=e.weaponDrops[0];e.playerPos.copy(weapon.pos).add(e.playerPos.clone().set(0,0,2));e.updateWeaponDrops(0);
+  const wall={kind:'cylinder',x:weapon.pos.x,z:weapon.pos.z+1,r:.3,baseY:0,height:3};e.arena.colliders.push(wall);
+  const drops=e.weaponDrops.length;e.pickupWeaponDrop();e.updateWeaponDrops(0);
+  const noWallPickup=e.weaponDrops.length===drops&&!e.nearWeaponDrop;
+  e.arena.colliders.pop();
+  e.updateWeaponDrops(0);const visible=!!e.nearWeaponDrop;e.pickupWeaponDrop();const weaponStillWorks=visible&&e.weaponDrops.length===drops-1;
+  e.setControlMode('touch');e.spawnCataclysmDrop(e.playerPos.clone().add(e.playerPos.clone().set(0,0,-1.7)));
+  const mobileShard=e.cataclysmDrops[0];e.playerPos.copy(mobileShard.pos).add(e.playerPos.clone().set(0,0,1.9));
+  e.grounded=true;e.dashTimer=0;e.chronoRemaining=0;e.bloodfuryRemaining=0;e.hp=50;
+  let snap;const oldHud=e.callbacks.onHudUpdate;e.callbacks.onHudUpdate=h=>{snap=h;oldHud(h)};e.emitHud();e.callbacks.onHudUpdate=oldHud;ui.render(snap);
+  return {once,noRepeat,expired,noWallPickup,weaponStillWorks,mobileReady:snap.effectiveTouch&&snap.eclipseShard.ready};
+ });
+ console.log('ACTIVATION',activated);
+ for(const [k,v] of Object.entries(activated))expect(v,k).toBe(true);
+ await page.setViewportSize({width:740,height:360});
+ const mobile=page.getByRole('button',{name:'Wywołaj Szał',exact:true});await expect(mobile).toBeVisible();
+ const bounds=await mobile.boundingBox();expect(bounds!.height).toBeGreaterThanOrEqual(44);expect(bounds!.y).toBeGreaterThanOrEqual(0);
+ await page.screenshot({path:'qa-tactical-shard-mobile.png'});
+ await mobile.click();
+ const usedMobile=await page.evaluate(()=>{const {e,ui}=window.tacticalQA;const used=e.cataclysmDrops.length===0&&e.hp===65&&e.bloodfuryRemaining===7;ui.unmount();e.dispose();return used;});
+ expect(usedMobile).toBe(true);
+ expect(errors).toEqual([]);
+});

@@ -1,3 +1,4 @@
+import {canReachLoot,SHARD_LIFETIME,SHARD_RANGE,WEAPON_PICKUP_RANGE,shardSeconds} from './tacticalLoot';
 import {openingPack,partnerFor,completionReward,threatResponse} from './arenaEncounters';
 import {stageObjective,objectiveProgress,dailyChallenge,defenseStatus,canReachPortal,portalDirection,frontalShield,roleApproach,isEliteObjective,SEAL_RADIUS} from './stageObjectives';
 import {makeHostileCore,hostileCoreFor,type HostileCore} from './hostileCore';
@@ -1670,6 +1671,7 @@ export class EmberEngine {
     else if (code === 'KeyR') this.reloadWeapon();
     else if (code === 'KeyL') this.toggleFlashlight();
     else if (code === 'KeyT') this.pickupWeaponDrop();
+    else if (code === 'KeyV') this.activateEclipseShard();
     else if (code === 'KeyG') this.enterPortal();
     else if (code === 'KeyB' && this.altarTokens > 0) this.openBlackAltar(true);
     else if (code === 'KeyX') {
@@ -2202,7 +2204,7 @@ export class EmberEngine {
 
   pickupWeaponDrop(): void {
     if (this.phase !== 'playing' || !this.nearWeaponDrop) return;
-    if (this.nearWeaponDrop.pos.distanceToSquared(this.playerPos) > 16) return;
+    if (!this.reachableLoot(this.nearWeaponDrop.pos,WEAPON_PICKUP_RANGE)) return;
     this.equipWeaponDrop(this.nearWeaponDrop);
   }
 
@@ -3852,8 +3854,7 @@ export class EmberEngine {
       this.weaponDrops.push({spec, age, pos: vector(pos), group});
     }
     for (const shard of c.shards) {
-      this.spawnCataclysmDrop(vector(shard.pos));
-      this.cataclysmDrops.at(-1)!.age = shard.age;
+      if(shard.age<SHARD_LIFETIME)this.spawnCataclysmDrop(vector(shard.pos),shard.age,true);
     }
     for (const {pos, ...h} of c.holes) {
       const mesh = buildBlackHoleMesh();
@@ -5133,7 +5134,7 @@ export class EmberEngine {
         weaponMesh.position.y = 1.255;
       }
       const d = Math.hypot(this.playerPos.x - drop.pos.x, this.playerPos.z - drop.pos.z);
-      if (d < 3.2 && d < nearestDist) {
+      if (d < nearestDist && this.reachableLoot(drop.pos,WEAPON_PICKUP_RANGE)) {
         nearestDist = d;
         nearest = drop;
       }
@@ -8235,102 +8236,141 @@ private spawnEnemyMeleeImpactFx(kind:EnemyKind,origin:THREE.Vector3,direction:TH
     }
   }
 
-  private spawnCataclysmDrop(origin: THREE.Vector3): void {
+  private spawnCataclysmDrop(origin: THREE.Vector3,age=0,restoring=false): void {
     const pos = origin.clone();
+    if(!restoring||Math.hypot(pos.x,pos.z)>this.arenaRadius-1.6||this.arena.colliders.some(c=>resolveCircleVsArenaCollider(pos.x,pos.z,0,2.4,.75,c))){
+      // A flying/edge enemy can die over the void or solid scenery.
+      // Search nearby safe floor deterministically, without consuming gameplay RNG.
+      const clear=(p:THREE.Vector3)=>!this.arena.colliders.some(c=>resolveCircleVsArenaCollider(p.x,p.z,0,2.4,.75,c));
+      let found=false;
+      for(const centre of [origin,this.playerPos,new THREE.Vector3()]){
+        for(let i=0;i<33;i++){
+          const a=i*2.39996323,r=i===0?0:1.55+Math.floor(i/4)*1.3;
+          pos.set(centre.x+Math.cos(a)*r,0,centre.z+Math.sin(a)*r);
+          const d=Math.hypot(pos.x,pos.z);if(d>this.arenaRadius-1.6)pos.multiplyScalar((this.arenaRadius-1.6)/d);
+          if(clear(pos)){found=true;break;}
+        }
+        if(found)break;
+      }
+      if(!found)pos.copy(this.playerPos);
+    }
     pos.y = groundHeightAt(pos.x, pos.z, this.arenaRadius, this.settings.arenaStyle);
     const group = new THREE.Group();
     const core = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.45, 0),
-      new THREE.MeshBasicMaterial({ color: 0xffe07d })
+      new THREE.LatheGeometry([new THREE.Vector2(0,-.68),new THREE.Vector2(.29,-.29),new THREE.Vector2(.42,.06),new THREE.Vector2(.30,.39),new THREE.Vector2(0,.70)],7),
+      new THREE.MeshStandardMaterial({ color:0x963c37,emissive:0x631c22,emissiveIntensity:.24,roughness:.27,metalness:.35,flatShading:true })
     );
     core.position.y = 1.25;
     const ring = new THREE.Mesh(
       new THREE.TorusGeometry(0.75, 0.06, 6, 18),
-      new THREE.MeshBasicMaterial({ color: 0xff3b4d })
+      new THREE.MeshStandardMaterial({color:0xb49b73,metalness:.8,roughness:.36})
     );
     ring.position.y = 1.25;
     const beam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.14, 0.38, 12, 8, 1, true),
+      new THREE.CylinderGeometry(0.035, 0.16, 3.4, 12, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0xff8c2b,
         transparent: true,
-        opacity: 0.34,
+        opacity: 0.13,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
       })
     );
-    beam.position.y = 6;
-    group.add(core, ring, beam);
+    beam.position.y = 1.7;
+    const pedestal=new THREE.Mesh(new THREE.CylinderGeometry(.63,.9,.42,8,2),
+      new THREE.MeshStandardMaterial({color:0x332a28,metalness:.2,roughness:.74}));
+    pedestal.position.y=.23;
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(.61,.065,8,24),
+      new THREE.MeshStandardMaterial({color:0x92806c,metalness:.75,roughness:.42}));
+    rim.rotation.x=Math.PI/2;rim.position.y=.46;
+    group.add(core, ring, beam,pedestal,rim);
     group.position.copy(pos);
     this.scene.add(group);
-    this.cataclysmDrops.push({ group, pos, age: 0 });
+    this.cataclysmDrops.push({ group, pos, age });
+    if(restoring)return;
     this.spawnShockwave(pos, 0xff8c2b, 5.2, 0.45);
     this.audio.playRelic();
     this.showBanner(
       this.settings.lang === 'pl' ? 'WYPADŁ ODŁAMEK ZAĆMIENIA!' : 'ECLIPSE SHARD DROPPED!',
-      this.settings.lang === 'pl' ? 'Podnieś go, aby rozpętać Szał Zaćmienia' : 'Walk over it to unleash Eclipse Surge',
+      this.settings.lang === 'pl' ? '30 s na świadome wywołanie Szału Zaćmienia' : '30s to deliberately unleash Eclipse Surge',
       'gold',
       2.6
     );
   }
 
-  private updateCataclysmDrops(dt: number): void {
-    for (let i = this.cataclysmDrops.length - 1; i >= 0; i--) {
-      const cd = this.cataclysmDrops[i];
-      cd.age += dt;
-      cd.group.children[0].rotation.y += dt * 3.2;
-      cd.group.children[0].position.y = 1.25 + Math.sin(cd.age * 4) * 0.2;
-      cd.group.children[1].rotation.x += dt * 2.5;
-      cd.group.children[1].rotation.z -= dt * 1.9;
-      const dist = Math.hypot(cd.pos.x - this.playerPos.x, cd.pos.z - this.playerPos.z);
-      if (dist < 2.35) {
-        this.scene.remove(cd.group);
-        cd.group.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.geometry.dispose();
-            (obj.material as THREE.Material).dispose();
-          }
-        });
-        this.cataclysmDrops.splice(i, 1);
+  private reachableLoot(pos:THREE.Vector3,range:number){
+    return canReachLoot(this.playerPos,pos,range,false)&&!this.blockedByCover(this.playerPos,pos,1);
+  }
 
-        // Spectacular automatic Abyssal Surge
-        this.ammoMap[this.focusMode] = FOCUS_META[this.focusMode].magSize;
-        this.reloadingTimer = 0;
-        this.chronoRemaining = Math.max(this.chronoRemaining, 6.0);
-        this.bloodfuryRemaining = Math.max(this.bloodfuryRemaining, 7.0);
-        this.hp = Math.min(this.maxHp, this.hp + 15);
-        this.sanity = Math.min(100, this.sanity + 14);
-        this.shake = Math.max(this.shake, 0.34);
-        this.critFovKick = Math.max(this.critFovKick, 2.8);
-        this.audio.playExplosion(true);
-        this.audio.playBell(0.38, 174.6);
-        this.spawnExplosionFX(this.playerPos, 0xff8c2b, 7.5, 1.5, 0xffd088);
-        this.spawnShockwave(this.playerPos, 0xffe07d, 14, 0.55);
+  private nearestShard(){
+    if(this.phase!=='playing')return null;
+    let nearest:typeof this.cataclysmDrops[number]|null=null,distance=Infinity,ready=false;
+    for(const shard of this.cataclysmDrops){
+      if(shard.age>=SHARD_LIFETIME)continue;
+      const d=Math.hypot(shard.pos.x-this.playerPos.x,shard.pos.z-this.playerPos.z);
+      const reachable=this.shardCanActivate(shard);
+      if((reachable&&!ready)||(reachable===ready&&d<distance)){nearest=shard;distance=d;ready=reachable;}
+    }
+    return nearest;
+  }
 
-        const origin = this.playerPos.clone().add(new THREE.Vector3(0, 1.35, 0));
-        for (let b = 0; b < 8; b++) {
-          const a = (b / 8) * Math.PI * 2 + this.yaw;
-          const dir = new THREE.Vector3(Math.cos(a), 0.12, Math.sin(a)).normalize();
-          this.spawnProjectile(origin, dir, 36, 5.4 * this.bonusDmgMult, true, true, 0.34, 2.2, 2, 0xffb840, 1.3, true, this.focusMode, 2.4, true);
-        }
-        this.addStyle(28, 'cataclysm');
-        this.showBanner(
-          this.settings.lang === 'pl' ? 'SZAŁ ZAĆMIENIA!' : 'ECLIPSE SURGE!',
-          this.settings.lang === 'pl' ? 'Furia Krwi 7s · Spowolnienie Czasu 6s' : 'Bloodfury 7s · Time Slow 6s',
-          'gold',
-          2.2
-        );
-      } else if (cd.age > 30) {
-        this.scene.remove(cd.group);
-        cd.group.traverse((obj) => {
-          if (obj instanceof THREE.Mesh) {
-            obj.geometry.dispose();
-            (obj.material as THREE.Material).dispose();
-          }
-        });
-        this.cataclysmDrops.splice(i, 1);
-      }
+  private shardCanActivate(shard:typeof this.cataclysmDrops[number]){
+    return !this.film&&this.grounded&&this.dashTimer<=0&&shard.age<SHARD_LIFETIME&&
+      this.reachableLoot(shard.pos,SHARD_RANGE);
+  }
+
+  activateEclipseShard():void{
+    if(this.phase!=='playing'||this.film)return;
+    const shard=this.nearestShard();
+    if(!shard||!this.shardCanActivate(shard))return;
+    this.removeShard(this.cataclysmDrops.indexOf(shard));
+    // The reward is unchanged. Activation now needs an explicit action.
+    this.ammoMap[this.focusMode] = FOCUS_META[this.focusMode].magSize;
+    this.reloadingTimer = 0;
+    this.chronoRemaining = Math.max(this.chronoRemaining, 6.0);
+    this.bloodfuryRemaining = Math.max(this.bloodfuryRemaining, 7.0);
+    this.hp = Math.min(this.maxHp, this.hp + 15);
+    this.sanity = Math.min(100, this.sanity + 14);
+    this.shake = Math.max(this.shake, 0.34);
+    this.critFovKick = Math.max(this.critFovKick, 2.8);
+    this.audio.playExplosion(true);
+    this.audio.playBell(0.38, 174.6);
+    this.spawnExplosionFX(this.playerPos, 0xff8c2b, 7.5, 1.5, 0xffd088);
+    this.spawnShockwave(this.playerPos, 0xffe07d, 14, 0.55);
+
+    const origin = this.playerPos.clone().add(new THREE.Vector3(0, 1.35, 0));
+    for (let b = 0; b < 8; b++) {
+      const a = (b / 8) * Math.PI * 2 + this.yaw;
+      const dir = new THREE.Vector3(Math.cos(a), 0.12, Math.sin(a)).normalize();
+      this.spawnProjectile(origin, dir, 36, 5.4 * this.bonusDmgMult, true, true, 0.34, 2.2, 2, 0xffb840, 1.3, true, this.focusMode, 2.4, true);
+    }
+    this.addStyle(28, 'cataclysm');
+    this.showBanner(
+      this.settings.lang === 'pl' ? 'SZAŁ ZAĆMIENIA!' : 'ECLIPSE SURGE!',
+      this.settings.lang === 'pl' ? 'Furia Krwi 7s · Spowolnienie Czasu 6s' : 'Bloodfury 7s · Time Slow 6s',
+      'gold',
+      2.2
+    );
+    this.emitHud();
+  }
+
+  private removeShard(index:number){
+    const shard=this.cataclysmDrops[index];
+    if(!shard)return;
+    this.scene.remove(shard.group);
+    releaseTree(shard.group);
+    this.cataclysmDrops.splice(index,1);
+  }
+
+  private updateCataclysmDrops(dt:number):void{
+    for(let i=this.cataclysmDrops.length-1;i>=0;i--){
+      const cd=this.cataclysmDrops[i];cd.age+=dt;
+      if(cd.age>=SHARD_LIFETIME){this.removeShard(i);continue;}
+      cd.group.children[0].rotation.y+=dt*2.4;
+      cd.group.children[0].position.y=1.25+Math.sin(cd.age*4)*.1;
+      cd.group.children[1].rotation.x+=dt*1.6;
+      cd.group.children[1].rotation.z-=dt*1.2;
     }
   }
 
@@ -8543,6 +8583,7 @@ private spawnEnemyMeleeImpactFx(kind:EnemyKind,origin:THREE.Vector3,direction:TH
     if (justPressed(1)) this.triggerDash();
     if (justPressed(2)) this.reloadWeapon();
     if (justPressed(3)) this.cycleWeapon();
+    if (justPressed(4)) this.activateEclipseShard();
     if (justPressed(9)) this.pauseGame();
   }
 
@@ -9229,6 +9270,11 @@ private spawnEnemyMeleeImpactFx(kind:EnemyKind,origin:THREE.Vector3,direction:TH
         type: 'relic',
       });
     }
+    for(const shard of this.cataclysmDrops){
+      const dx=shard.pos.x-this.playerPos.x,dz=shard.pos.z-this.playerPos.z;
+      radarBlips.push({x:Math.max(-.96,Math.min(.96,(dx*rightX+dz*rightZ)/radarRange)),
+        y:Math.max(-.96,Math.min(.96,(dx*fwdX+dz*fwdZ)/radarRange)),type:'shard'});
+    }
     for (const wd of this.weaponDrops) {
       const dx = wd.pos.x - this.playerPos.x;
       const dz = wd.pos.z - this.playerPos.z;
@@ -9476,6 +9522,10 @@ private spawnEnemyMeleeImpactFx(kind:EnemyKind,origin:THREE.Vector3,direction:TH
             affix: this.activeWeaponDrop.affix,
           }
         : null,
+      eclipseShard: (()=>{const shard=this.nearestShard();if(!shard)return null;
+        return {...portalDirection(this.yaw,this.playerPos,shard.pos),seconds:shardSeconds(shard.age),
+          ready:this.shardCanActivate(shard),key:(this.settings.bindings?.KeyV??'KeyV').replace('Key','')};
+      })(),
       nearWeaponDrop: this.nearWeaponDrop
         ? {
             weapon: this.nearWeaponDrop.spec.weapon,
