@@ -1,0 +1,32 @@
+{
+  "asset_id": "cultist_ossuary_adept",
+  "enemy_kind": "cultist",
+  "style": "Hand-painted eldritch ossuary horror",
+  "format": "GLB",
+  "forward": "+Z",
+  "target_height_m": 2.45,
+  "runtime_lod0_triangles": 28379,
+  "source_highpoly_triangles": 195872,
+  "materials": [
+    "Cultist_Flesh_Wet_Burgundy",
+    "Cultist_Robe_Charcoal_Wine",
+    "Cultist_Ossuary_Aged_Ivory",
+    "Cultist_Blackened_Iron",
+    "Cultist_Ritual_Bronze",
+    "WEAKPOINT_Cultist_Living_Crux"
+  ],
+  "texture_resolution": 512,
+  "weakpoint": "WEAKPOINT_CULTIST_CORE",
+  "weakpoint_world_local": [
+    0.086,
+    1.78,
+    0.418
+  ],
+  "attack_pivots": [
+    "RUNTIME_CULTIST_ATTACK_ARM_0",
+    "RUNTIME_CULTIST_ATTACK_ARM_1"
+  ],
+  "body_mesh": "CULTIST_BODY_RUNTIME",
+  "source_blend": "art/blender/source/cultist_ossuary_adept.blend",
+  "notes": "Hunched apostate with torn ritual robe, exposed rib cage, split ossuary mitre, asymmetrical horns, reliquary chains and twin articulated hooked-claw arms. Visual replacement only: preserve current Cultist HP, speed, hitbox, weakpoint, attacks and RNG."
+}
