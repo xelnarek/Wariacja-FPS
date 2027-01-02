@@ -1,0 +1,6 @@
+# Tactical loot: Eclipse Shard
+- Keep the rare 4/8% rolls, 26-second drop cooldown, 30-second lifetime and existing power effects. The separate automatic 70-kill weapon special is unchanged.
+- Shard is an intentional opportunity; merely walking, jumping, or dodging across it cannot consume it. V (remappable), LB on controller, or a contextual touch control activate only within 2.35m, grounded, outside an active dash and with no solid cover between the player and shard. The radar and countdown identify the opportunity. No new resource or save schema.
+- The shard uses a compact dark crystalline pedestal instead of the former tall additive beam. Spawn placement is clamped inside the arena and checked against cover; old valid checkpoint placement and expiration are preserved without replaying the discovery banner.
+- Weapon pickup uses consistent 3.2m floor/cover checks for both prompt and final action, preventing grabbing through walls or from a misleading prompt.
+- Runtime browser regression checks real dodge, explicit activation, one use, expiration, distance, height, solid collider, save/resume, and the touch button at 740x360. Source test also checks remapping and limits. Human difficulty and physical-device performance remain to be judged in play.

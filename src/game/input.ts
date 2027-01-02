@@ -22,6 +22,7 @@ export const actions = [
   ['KeyR','Przeładuj','Reload'], ['KeyE','Drugi atak','Alt fire'],
   ['KeyL','Latarnia','Lantern'], ['KeyT','Podnieś','Pick up'],
   ['KeyG','Portal','Portal'], ['KeyB','Ołtarz','Altar'],
+  ['KeyV','Odłamek Zaćmienia','Eclipse shard'],
   ['Space','Skok','Jump'], ['ShiftLeft','Unik','Dodge'],
 ] as const;
 

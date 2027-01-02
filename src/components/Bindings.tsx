@@ -1,7 +1,7 @@
 import { actions } from '../game/input';
 
 type Bindings = Record<string,string>;
-const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(k => !'PVCX'.includes(k)).map(k => 'Key' + k)
+const keys = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].filter(k => !'PCX'.includes(k)).map(k => 'Key' + k)
   .concat(['Space','ShiftLeft','AltLeft']);
 
 export function BindingsEditor({pl, bindings = {}, update}: {pl:boolean; bindings?:Bindings; update:(next:Bindings)=>void}) {

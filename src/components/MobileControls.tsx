@@ -151,6 +151,12 @@ export function MobileControls({
         </div>
       )}
 
+      {hud.eclipseShard?.ready&&<button type="button" aria-label={isPl?'Wywołaj Szał':'Unleash Surge'} onPointerDown={(e)=>{e.stopPropagation();engineRef.current?.activateEclipseShard();}}
+        className="pointer-events-auto fixed left-1/2 top-[15%] z-30 flex min-h-11 max-w-[43vw] -translate-x-1/2 flex-col items-center justify-center rounded border border-[#b8926f] bg-[#21150e]/95 px-3 py-1 text-xs font-bold text-[#e6dac3]">
+        <span className="flex items-center gap-1"><Sparkles className="h-4 w-4"/>{isPl?'Szał':'Surge'} · {hud.eclipseShard.seconds}s</span>
+        <span className="text-[9px] font-normal">{isPl?'Furia 7s · +15 PŻ':'Fury 7s · +15 HP'}</span>
+      </button>}
+
       {/* Ergonomic right-thumb curved arc (4 clear controls) */}
       {/* 1. Primary FIRE button — supports drag-to-aim while held */}
       <button

@@ -52,6 +52,7 @@ interface HudOverlayProps {
   onEnterPortal: () => void;
   onToggleLantern?: () => void;
   onPickupWeaponDrop?: () => void;
+  onActivateShard?: () => void;
 }
 
 export function formatTime(seconds: number): string {
@@ -75,6 +76,7 @@ function renderBlip(blip: RadarBlip, idx: number) {
       />
     );
   }
+  if(blip.type==='shard')return <g key={idx}><polygon points={`${cx},${cy-5} ${cx+4},${cy} ${cx},${cy+5} ${cx-4},${cy}`} fill="#9c5035" stroke="#e6dac3" strokeWidth="1.4"/></g>;
   if(blip.type==='seal')return <g key={idx}><circle cx={cx} cy={cy} r={5} fill="none" stroke="#dac69d" strokeWidth="1.3"/><circle cx={cx} cy={cy} r={2.2} fill="#dac69d"/></g>;
   if (blip.type === 'portal') {
     return (
@@ -143,6 +145,7 @@ export function HudOverlay({
   onEnterPortal,
   onToggleLantern,
   onPickupWeaponDrop,
+  onActivateShard,
 }: HudOverlayProps) {
   const t = COPY[lang];
   const hpPct = Math.max(0, Math.min(100, (hud.hp / hud.maxHp) * 100));
@@ -575,7 +578,18 @@ export function HudOverlay({
             </svg>
           </div>
         )}
+      {hud.eclipseShard&&!hud.effectiveTouch&&<div className="w-max max-w-[46vw] border border-[#a88360] bg-[#17110f]/95 px-3 py-1.5 text-center text-xs text-[#e6dac3]">
+        <div className="font-bold">{lang==='pl'?'ODŁAMEK ZAĆMIENIA':'ECLIPSE SHARD'} · {hud.eclipseShard.seconds}s</div>
+        {hud.eclipseShard.ready?<><span className="block text-[10px]">{lang==='pl'?'Furia 7s · Chrono 6s · +15 PŻ':'Fury 7s · Chrono 6s · +15 HP'}</span>
+          {!hud.effectiveTouch?<button type="button" onClick={onActivateShard} className="pointer-events-auto min-h-8 font-bold text-[#e7b784]">[{hud.eclipseShard.key}] {lang==='pl'?'Wywołaj Szał':'Unleash Surge'}</button>:
+          <span className="block">{lang==='pl'?'Użyj przycisku Szał':'Use Surge button'}</span>}</>:<span>{hud.eclipseShard.distance}m · {directionLabel(hud.eclipseShard.direction,lang)}</span>}
+      </div>}
+
       </div>
+
+      {hud.effectiveTouch&&hud.eclipseShard&&!hud.eclipseShard.ready&&<div className="pointer-events-none fixed left-1/2 top-[15%] max-w-[43vw] -translate-x-1/2 border border-[#a88360] bg-[#17110f]/95 px-2 py-1 text-center text-[10px] text-[#e6dac3]">
+        {lang==='pl'?'ODŁAMEK':'SHARD'} · {hud.eclipseShard.seconds}s · {hud.eclipseShard.distance}m {directionLabel(hud.eclipseShard.direction,lang)}
+      </div>}
 
       {/* Boss bar top-center */}
       {boss && (
