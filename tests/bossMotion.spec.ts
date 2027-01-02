@@ -1,0 +1,52 @@
+import {test,expect} from '@playwright/test';
+test('Cardinal skin and Oracle petals follow actual combat attack clocks',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('http://127.0.0.1:4263/boss-qa',r=>r.fulfill({contentType:'text/html',body:'<body style="margin:0;background:#08070a"><div id="game" style="width:960px;height:540px"></div></body>'}));
+  await page.setViewportSize({width:960,height:540});await page.goto('http://127.0.0.1:4263/boss-qa');
+  const results=await page.evaluate(async()=>{
+    const {EmberEngine}=await import('/src/game/EmberEngine.ts');
+    const {defaultSaveData}=await import('/src/game/storage.ts');
+    const {Cinematic}=await import('/src/game/cinematic.ts');
+    const THREE=await import('/node_modules/three/build/three.webgpu.js');
+    const d=defaultSaveData();let hud;
+    class Replay extends EmberEngine{scheduleNextFrame(){} requestPointerLock(){}}
+    const e=new Replay(document.querySelector('#game'),{...d.settings,quality:'low',muted:true,controlMode:'pc'},d.runConfig,d.armory,d.skillTree,0,0,{onHudUpdate:h=>hud=h,onKill(){},onRunComplete:()=>({})});
+    while(!hud.rendererReady&&!hud.rendererFailed)await new Promise(r=>setTimeout(r,20));
+    if(!hud.rendererReady)throw Error('renderer unavailable');
+    e.startRun(d.runConfig);e.clearEntities();e.playerPos.set(0,0,10);
+    e.spawnEnemy('veilboss',e.playerPos.clone().set(0,0,0),true);
+    const a=e.enemies[0],root=a.bundle.group;
+    let skinned=0;root.traverse(o=>{if(o.isSkinnedMesh)skinned++});
+    a.phaseCycle=.65;e.updateEnemies(.02);
+    const joints=a.bundle.parts.bossJoints, warn=a.chargeState===1;
+    const wind=joints[0][2].rotation.z;
+    const tip=joints[0][3].getWorldPosition(new THREE.Vector3()).clone();
+    a.phaseCycle=1.12;e.updateEnemies(.02);const lunge=a.chargeState===2;
+    const swing=joints[0][2].rotation.z;
+    const tipMotion=tip.distanceTo(joints[0][3].getWorldPosition(new THREE.Vector3()));
+    a.phaseCycle=.85;e.updateEnemies(.02);
+    const cut=new Cinematic('veilboss',e.tex,null,false);
+    cut.elapsed=3.1;cut.draw(e.renderer,960/540);
+    e.renderer.getContext?.()?.finish?.();
+    window.bossQA={e,cut};
+    const weak=a.bundle.weakPoint;
+    return {skinned,warn,lunge,wind,swing,tipMotion,weakRetained:!!weak,backend:e.backendLabel};
+  });
+  console.log('CARDINAL',results);
+  expect(results.skinned).toBe(8);expect(results.warn&&results.lunge).toBe(true);
+  expect(Math.abs(results.wind-results.swing)).toBeGreaterThan(.1);
+  expect(results.tipMotion).toBeGreaterThan(.1);expect(results.weakRetained).toBe(true);
+  await page.screenshot({path:'qa-cardinal-motion.png'});
+  const oracle=await page.evaluate(()=>{
+    const {e,cut}=window.bossQA;cut.dispose();e.clearEntities();
+    e.spawnEnemy('oracleboss',e.playerPos.clone().set(0,0,0),true);
+    const a=e.enemies[0];a.phaseCycle=.6;for(let i=0;i<10;i++)e.updateEnemies(.02);const closed=a.bundle.parts.petals[0].rotation.x, shielded=a.shielded;
+    a.phaseCycle=2.2;a.actionTimer=.45;for(let i=0;i<10;i++)e.updateEnemies(.02);
+    const open=a.bundle.parts.petals[0].rotation.x;
+    e.camera.position.set(a.pos.x,a.pos.y,a.pos.z+13);e.camera.lookAt(a.pos);e.renderFrame();e.renderer.getContext?.()?.finish?.();
+    return {closed,open,shielded,eyeCount:a.bundle.parts.orbitEyes.length,exposed:!a.shielded};
+  });
+  console.log('ORACLE',oracle);expect(oracle.shielded&&oracle.exposed).toBe(true);expect(oracle.open-oracle.closed).toBeGreaterThan(.7);expect(oracle.eyeCount).toBe(6);expect(errors).toEqual([]);
+  await page.screenshot({path:'qa-oracle-motion.png'});
+  await page.evaluate(()=>window.bossQA.e.dispose());
+});

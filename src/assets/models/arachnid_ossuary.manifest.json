@@ -1,0 +1,54 @@
+{
+  "asset_id": "arachnid_ossuary",
+  "style": "Original hand-painted organic grimdark; venom membrane, weathered chitin, serrated eight legs, ivory claws and independent chelicerae",
+  "format": "GLB",
+  "forward": "+Z",
+  "units": "metres",
+  "target_height": 1.4,
+  "target_radius": 0.95,
+  "source_triangles": 52776,
+  "albedo_textures": 6,
+  "normal_textures": 6,
+  "texture_resolution": 512,
+  "texture_compression": "JPEG 4:4:4 quality 86 (base color), 91 (normal)",
+  "geometry_compression": "meshoptimizer simplification + Draco edgebreaker",
+  "weakpoint": "WEAKPOINT_ARACHNID_ABDOMEN",
+  "weakpoint_game_local": [
+    0,
+    0.88,
+    -0.7
+  ],
+  "limb_pivots": [
+    "ARACHNID_LEG_0",
+    "ARACHNID_LEG_1",
+    "ARACHNID_LEG_2",
+    "ARACHNID_LEG_3",
+    "ARACHNID_LEG_4",
+    "ARACHNID_LEG_5",
+    "ARACHNID_LEG_6",
+    "ARACHNID_LEG_7"
+  ],
+  "mandible_pivots": [
+    "ARACHNID_MANDIBLE_0",
+    "ARACHNID_MANDIBLE_1"
+  ],
+  "variants": {
+    "near": {
+      "file": "arachnid_ossuary.glb",
+      "bytes": 1077596,
+      "triangles": 22614,
+      "primitives": 29,
+      "textures": 12,
+      "sha256": "2973260de6bbedef9a713056c294d5873938a5409c899349d115f23d50e933e6"
+    },
+    "default": {
+      "file": "arachnid_ossuary_low.glb",
+      "bytes": 999272,
+      "triangles": 5966,
+      "primitives": 29,
+      "textures": 12,
+      "sha256": "f574088ea353eedfc0a480486953537f0feca2f4cddde21a16f9dedc3b44e79d"
+    }
+  },
+  "notes": "Visual-only rig, preserved authoritative combat, HP, speed, radius and 3.2s venom cycle. Geometry template shared, materials owned per instance. Original editable deterministic source: art/blender/generate_arachnid.py and derive_arachnid_runtime.mjs."
+}

@@ -1,0 +1,30 @@
+{
+  "asset": "rlyeh_abyssal_sentinel",
+  "authoring": "Original Blender procedural mesh, no third-party art",
+  "triangleCountSource": 38840,
+  "draws": 31,
+  "textureResolution": 512,
+  "textureMaps": 10,
+  "root": "RLYEH_ROOT",
+  "weakPoint": [
+    0,
+    1.26,
+    0.756
+  ],
+  "tentaclePivots": 6,
+  "legPivots": 2,
+  "gameHeight": 2.5,
+  "gameRadius": 1.1,
+  "high": {
+    "triangleCount": 20168,
+    "bytes": 501100,
+    "sha256": "f2f26d5439be937b8dbd42e8e4bc107c813e5835e86be7a1e9728104e4a2448a"
+  },
+  "low": {
+    "triangleCount": 9378,
+    "bytes": 459876,
+    "sha256": "61af34790e929471d6aa871954d1c64acc6f1317a1f80efc6442eb3253cc31d4"
+  },
+  "compression": "Draco + WebP (512px, quality 90)",
+  "materials": 5
+}

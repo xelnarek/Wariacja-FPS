@@ -12,6 +12,7 @@ export function releaseTree(root: THREE.Object3D) {
   const geometries = new Set<THREE.BufferGeometry>();
   root.traverse(obj => {
     if (obj instanceof THREE.InstancedMesh) obj.dispose();
+    if (obj instanceof THREE.SkinnedMesh) obj.skeleton.dispose();
     if (obj instanceof THREE.Mesh || obj instanceof THREE.Points || obj instanceof THREE.Line) {
       geometries.add(obj.geometry);
     }

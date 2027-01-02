@@ -1,0 +1,50 @@
+import {test,expect} from '@playwright/test';
+
+test('authored Arachnid rig preserves hit marker, gait, venom timing and both LODs across restore',async({page})=>{
+  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.route('http://127.0.0.1:4263/arachnid-qa',r=>r.fulfill({contentType:'text/html',body:'<body style="margin:0;background:#08070a"><div id="game" style="width:960px;height:540px"></div></body>'}));
+  await page.setViewportSize({width:960,height:540});await page.goto('http://127.0.0.1:4263/arachnid-qa');
+  const results=await page.evaluate(async()=>{
+    const {EmberEngine}=await import('/src/game/EmberEngine.ts');
+    const {defaultSaveData,loadMidRunSave}=await import('/src/game/storage.ts');
+    const {loadArachnidHighTemplate}=await import('/src/game/arachnidAsset.ts');
+    const THREE=await import('/node_modules/three/build/three.webgpu.js');
+    const d=defaultSaveData();let hud;
+    class Replay extends EmberEngine{scheduleNextFrame(){} requestPointerLock(){}}
+    const e=new Replay(document.querySelector('#game'),{...d.settings,quality:'low',muted:true,controlMode:'pc'},d.runConfig,d.armory,d.skillTree,0,0,{onHudUpdate:h=>hud=h,onKill(){},onRunComplete:()=>({})});
+    while(!hud.rendererReady&&!hud.rendererFailed)await new Promise(r=>setTimeout(r,20));
+    if(!hud.rendererReady)throw Error('renderer unavailable');
+    e.startRun(d.runConfig);e.clearEntities();e.playerPos.set(0,0,11);
+    const oldSpawn=e.spawnEnemy.bind(e);oldSpawn('arachnid',e.playerPos.clone().set(0,0,5),true);oldSpawn('arachnid',e.playerPos.clone().set(-5,0,2),true);
+    const model=x=>x.bundle.group.getObjectByName('AuthoredArachnidGLB');
+    const wait=async()=>{for(let i=0;i<500&&!e.enemies.every(x=>model(x));i++)await new Promise(r=>setTimeout(r,20));if(!e.enemies.every(x=>model(x)))throw Error('model not attached');};
+    await wait();
+    let a=e.enemies[0],b=e.enemies[1],root=model(a);const oldHp=a.hp,oldRadius=a.radius;
+    const rig=e.arachnidRigs.get(a.bundle.group);
+    const center=rig.abdomen.getWorldPosition(new THREE.Vector3()).distanceTo(a.bundle.weakPoint.getWorldPosition(new THREE.Vector3()));
+    const meshlist=root=>{const out=[];root.traverse(o=>{if(o.isMesh)out.push(o);});return out;};
+    const tris=()=>meshlist(root).reduce((n,m)=>n+(m.geometry.index?.count??m.geometry.attributes.position.count)/3,0);
+    const low=tris(),draws=meshlist(root).length;
+    const bounds=new THREE.Box3().setFromObject(root);
+    const high=await loadArachnidHighTemplate();const paired=rig.prepareDetail(high);rig.setDetail(true);const hi=tris();rig.setDetail(false);const reverted=tris()===low;
+    const materials=meshlist(root).map(m=>m.material);const textures=new Set(materials.flatMap(m=>[m.map,m.normalMap]).filter(Boolean)).size;
+    a.actionTimer=2;b.actionTimer=2;e.updateEnemies(.05);const foot=rig.legs[0].rotation.y;const relaxed=rig.mandibles[0].rotation.y;
+    a.actionTimer=.17;e.updateEnemies(.05);const gait=Math.abs(rig.legs[0].rotation.y-foot);const warning=Math.abs(rig.mandibles[0].rotation.y)-Math.abs(relaxed);
+    const before=e.projectiles.length;a.actionTimer=.002;e.updateEnemies(.01);const shot=e.projectiles.length-before;
+    let disposal=0;
+    const one=meshlist(root)[0],two=meshlist(model(b))[0];one.geometry.addEventListener('dispose',()=>disposal++);
+    const shared=one.geometry===two.geometry,privateMaterials=one.material!==two.material;
+    e.saveMidRun();e.resumeMidRun(loadMidRunSave());await wait();a=e.enemies[0];root=model(a);
+    const restored=a.hp===oldHp&&a.radius===oldRadius&&a.bundle.parts.legs.length===8;
+    e.camera.position.set(1.7,1.56,8.0);e.camera.lookAt(a.pos.clone().setY(.72));e.renderFrame();e.renderer.getContext?.()?.finish?.();
+    window.arachnidQA=e;
+    return {center,low,hi,draws,textures,minY:bounds.min.y,maxY:bounds.max.y,gait,warning,shot,shared,privateMaterials,disposal,restored,paired,reverted,backend:e.backendLabel};
+  });
+  console.log('ARACHNID',results);
+  expect(results.center).toBeLessThan(.0001);expect(results.low).toBeLessThan(13000);expect(results.hi).toBeGreaterThan(results.low);expect(results.hi).toBeLessThan(30000);
+  expect(results.draws).toBeLessThanOrEqual(32);expect(results.textures).toBe(12);
+  expect(results.minY).toBeGreaterThan(-.06);expect(results.minY).toBeLessThan(.08);expect(results.maxY).toBeLessThan(1.55);
+  expect(results.gait).toBeGreaterThan(.001);expect(results.warning).toBeGreaterThan(.15);expect(results.shot).toBe(1);
+  expect(results.paired&&results.reverted&&results.shared&&results.privateMaterials&&results.restored).toBe(true);expect(results.disposal).toBe(0);expect(errors).toEqual([]);
+  await page.screenshot({path:'qa-arachnid-ingame.png'});await page.evaluate(()=>window.arachnidQA.dispose());
+});
