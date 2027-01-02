@@ -50,7 +50,7 @@ class Relief {
   // Tattered fabric surface with sculpted ridges, curved hem and real depth.
   drape(surface:Surface,p:XYZ,w:number,h:number,bow:number,tilt=0){
     const g=new THREE.PlaneGeometry(w,h,this.n(18,8),this.n(24,10));const a=g.attributes.position;
-    for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),u=x/w+.5,t=y/h+.5;const flare=.72+(1-t)*.28;const fold=Math.sin(u*Math.PI*5+1.4*t)*.042*(.45+(1-t)*.55);a.setXYZ(i,x*flare+tilt*(1-t),y-(1-t)**5*.08*Math.sin(u*Math.PI*7),bow*(1-t)**1.2+fold);}
+    for(let i=0;i<a.count;i++){const x=a.getX(i),y=a.getY(i),u=THREE.MathUtils.clamp(x/w+.5,0,1),t=THREE.MathUtils.clamp(y/h+.5,0,1);const flare=.72+(1-t)*.28;const fold=Math.sin(u*Math.PI*5+1.4*t)*.042*(.45+(1-t)*.55);a.setXYZ(i,x*flare+tilt*(1-t),y-(1-t)**5*.08*Math.sin(u*Math.PI*7),bow*(1-t)**1.2+fold);}
     g.computeVertexNormals();this.add(surface,g,p);
   }
   cook(){const out=new Map<Surface,THREE.BufferGeometry>();for(const [surface,list] of this.batches){const joined=mergeGeometries(list);if(!joined)throw Error('Enemy detail mesh could not be merged: '+surface);const welded=mergeVertices(joined,1e-5);joined.dispose();for(const g of list)g.dispose();welded.computeBoundingSphere();retainTemplateGeometry(welded);out.set(surface,welded);}return out;}

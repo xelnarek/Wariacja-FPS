@@ -1,3 +1,4 @@
+import {completionReward} from '../game/arenaEncounters';
 import {pactToll} from '../game/director';
 import {stageObjective,objectiveLabel,objectiveUnit} from '../game/stageObjectives';
 import { Bell, BellOff, ChevronRight, Moon, Sunrise, X } from 'lucide-react';
@@ -78,6 +79,7 @@ export function CircleMapModal({hud,lang,onSelectNode,onVow,onFinish,onClose}: P
           <div className="mt-5 flex flex-col gap-3 sm:flex-row">
             {next.map(n => {const target=stageObjective(hud.runMode??'survival',n.location,n.stage,n.nodeType,hud.dailyTrial??'precision');
               const toll=pactToll(hud.pact,n.stage);
+              const prize=completionReward(target.kind,n.stage,false);
               const reward=n.nodeType==='relic'?(pl?'Wybierz relikt na wejściu':'Choose a relic on entry'):n.nodeType==='altar'?(pl?'Żeton i dostęp do Czarnego Ołtarza':'Token and Black Altar access'):n.nodeType==='curio'?(pl?'Decyzja przy osobliwości':'Curio decision'):n.nodeType==='camp'?(pl?'Ognisko i zaopatrzenie':'Campfire and supplies'):n.nodeType==='secret'?(pl?'Sekret może zastąpić łowy':'Shrine can replace the hunt'):'';
               return <button key={n.id} className={card} onClick={() => onSelectNode(n.id)}>
               <span className="flex w-full items-center justify-between text-xs font-bold uppercase tracking-widest text-[#ebb66b]">{kinds[n.nodeType][pl ? 0 : 1]}<ChevronRight size={14}/></span>
@@ -85,6 +87,10 @@ export function CircleMapModal({hud,lang,onSelectNode,onVow,onFinish,onClose}: P
               <span className="text-sm">{t.arenas[n.location].lore}</span>
               <span className="border-t border-[#bd935b55] pt-2 text-xs text-[#c4ddcb]">{objectiveLabel(target.kind,lang)}{target.target>0&&` · ${target.target} ${objectiveUnit(target.primary,lang)}`}{target.killTarget>0&&` + ${target.killTarget} ${pl?'pok.':'kills'}`}</span>
               {reward&&<span className="text-xs text-[#d9c7a6]">{reward}</span>}
+              {(prize.obols||prize.hp||prize.sanity||prize.ward||prize.tokens||prize.weapon)?<span className="text-xs text-[#c5ddc2]">{pl?'Po wykonaniu celu':'Objective reward'} · {[
+                prize.obols?`+${prize.obols} ${pl?'ob.':'obols'}`:null,prize.hp?`+${prize.hp} HP`:null,prize.sanity?`+${prize.sanity} ${pl?'poczyt.':'sanity'}`:null,prize.ward?(pl?'+1 osłona':'+1 ward'):null,prize.tokens?(pl?'+1 żeton':'+1 token'):null,prize.weapon?(pl?'Broń':'Weapon'):null
+              ].filter(Boolean).join(' · ')}</span>:null}
+              {target.secretAlternative&&<span className="text-xs text-[#c5ddc2]">{pl?'Odkrycie kapliczki: +14 oboli i osłona':'Shrine discovery: +14 obols and a ward'}</span>}
               {n.location!=='hub'&&hud.pact!=='none'&&<span className="text-xs text-[#e5b09a]">{pl?'Cena paktu':'Pact toll'} · {toll.hp>0?`−${toll.hp} HP +${toll.obols} ob.`:toll.sanity>0?`−${toll.sanity} ${pl?'poczyt.':'sanity'} +${toll.altar} ${pl?'żeton':'token'}`:pl?'Zasadzka + broń':'Ambush + weapon'}</span>}
               {n.location !== 'hub' && <span className="mt-auto text-xs text-[#eabf85]">{vow === 'bind' ? (pl ? '+20 oboli, −8 poczytalności' : '+20 obols, −8 sanity') : (pl ? '+1 osłona, maks. 3' : '+1 ward, max. 3')}</span>}
             </button>})}

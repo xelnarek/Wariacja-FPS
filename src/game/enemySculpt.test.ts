@@ -47,3 +47,21 @@ describe('Procedural bestiary art and LODs',()=>{
     releaseTree(a.group);expect(disposals).toBe(0);releaseTree(b.group);expect(disposals).toBe(0);
   });
 });
+
+it('every procedural bestiary LOD has finite renderable positions, normals and bounds',()=>{
+ const bad:string[]=[];
+ for(const kind of ['squid','cultist','rlyeh','prophet','hound','ripper','mimic','wraith','centipede','brute','arachnid','paladin','flagellant','gargoyle','veilboss','oracleboss'] as const){
+  const m=buildEnemyModel(kind,fake);
+  m.group.traverse(o=>{
+   if(!(o instanceof THREE.Mesh))return;
+   const g=o.geometry;
+   for(const attribute of ['position','normal']){
+    const a=g.getAttribute(attribute);if(a&&!Array.from(a.array).every(Number.isFinite))bad.push(kind+'/'+o.name+'/'+attribute);
+   }
+   if(!g.boundingSphere)g.computeBoundingSphere();
+   if(!Number.isFinite(g.boundingSphere?.radius))bad.push(kind+'/'+o.name+'/radius');
+  });
+  releaseTree(m.group);releaseTree(m.shadow);if(m.telegraphRing)releaseTree(m.telegraphRing);
+ }
+ expect(bad).toEqual([]);
+});
