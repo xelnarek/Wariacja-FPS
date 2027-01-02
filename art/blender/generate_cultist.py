@@ -597,9 +597,9 @@ with open(MODEL_DIR/"cultist_ossuary_adept.manifest.json","w",encoding="utf-8") 
     json.dump(manifest,handle,indent=2,ensure_ascii=False)
 
 if os.getenv("WARIACJA_RUNTIME_ONLY","0") != "1":
+    bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE_DIR/"cultist_ossuary_adept.blend"))
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = 90
     scene.render.filepath = str(PREVIEW_DIR / "cultist_ossuary_adept_preview.jpg")
     bpy.ops.render.render(write_still=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE_DIR/"cultist_ossuary_adept.blend"))
 print("CULTIST_ASSET_DONE "+json.dumps(manifest,ensure_ascii=False))
