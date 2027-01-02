@@ -6479,6 +6479,11 @@ export class EmberEngine {
           e.pos.x += dx * e.speed * 0.55 * slowFactor * dt;
           e.pos.z += dz * e.speed * 0.55 * slowFactor * dt;
         }
+        if(attack.state===2&&previousCharge===1){
+          this.spawnBloodMist(e.pos,undefined,0x512d62,3,.62);
+          this.spawnFireWisps(e.pos,0x9567c6,7,.82);
+          this.spawnShockwave(e.pos,0x8d45bf,3.6,.32);
+        }
         e.chargeState = attack.state;
         e.pos.y = 3.1 + Math.sin(e.age * 2.2) * 0.35 - (e.staggerTimer > 0 ? 0.75 : 0);
         const ring = e.bundle.telegraphRing;
@@ -6516,6 +6521,10 @@ export class EmberEngine {
         if (e.actionTimer <= 0 && !e.shielded) {
           e.actionTimer = e.enraged ? 1.4 : 2.1;
           const aim = this.playerPos.clone().add(new THREE.Vector3(0, 1.1, 0)).sub(e.pos).normalize();
+          this.spawnFireWisps(e.pos,0x55c9bb,7,.78);
+          this.spawnBloodMist(e.pos,undefined,0x315e61,3,.72);
+          this.spawnShockwave(e.pos,0x2e8f7b,2.25,.24);
+          this.pulseImpactLight(e.pos,0x55b9ad,3,11,26);
           this.spawnProjectile(e.pos, aim, 14, 18 * diffMod.enemyDamage, false, false, 0.38, 0, 1, 0x2e8f7b);
           if (e.enraged && eyesAlive) {
             for (const angle of [-0.24,0.24]) {
@@ -6545,6 +6554,8 @@ export class EmberEngine {
         if (e.actionTimer <= 0 && this.enemies.length < 24) {
           e.actionTimer = 5.8;
           this.spawnShockwave(e.pos, 0x8d45bf, 5.2, 0.55);
+          this.spawnFireWisps(e.pos,0xa36bd0,7,.88);
+          this.spawnSparks(e.pos,0xd7b8ff,9,.72);
           this.spawnEnemy('cultist', e.pos);
         }
       } else if (e.kind === 'squid') {
@@ -6584,6 +6595,11 @@ export class EmberEngine {
           const ox=e.pos.x-this.playerPos.x, oz=e.pos.z-this.playerPos.z;
           this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
         } else if (e.chargeState === 2) {
+          if(previous<3.1&&t>=3.1){
+            this.spawnBloodMist(e.pos,e.chargeDir,0x8e2828,3,.78);
+            this.spawnSparks(_vecB.copy(e.pos).addScaledVector(e.chargeDir,.75),0xff8a42,11,.88,e.chargeDir);
+            this.spawnShockwave(e.pos,0xc45a43,2.7,.24);
+          }
           e.pos.addScaledVector(e.chargeDir, 3.35 * e.speed * slowFactor * dt);
         }
         if (e.bundle.telegraphRing) {
@@ -6620,6 +6636,10 @@ export class EmberEngine {
             this.audio.playIncoming(ox*Math.cos(this.yaw)-oz*Math.sin(this.yaw),Math.hypot(ox,oz),'charge');
           }
         }else if(t>=3.0&&t<3.7){
+          if(previousCharge!==2){
+            this.spawnSparks(_vecB.copy(e.pos).add(new THREE.Vector3(0,.82,0)),0xc3b39a,12,.9,e.chargeDir);
+            this.spawnFireWisps(e.pos,0x9d553b,5,.65);
+          }
           e.chargeState=2;e.pos.addScaledVector(e.chargeDir,e.speed*3.05*slowFactor*dt);
         }else{
           e.chargeState=0;e.pos.x+=dx*e.speed*.85*slowFactor*dt;e.pos.z+=dz*e.speed*.85*slowFactor*dt;
@@ -6637,6 +6657,8 @@ export class EmberEngine {
             e.mimicRevealed = true;
             e.bundle.group.scale.y = 1.0;
             this.spawnShockwave(e.pos, 0xd47a28, 4.2, 0.38);
+            this.spawnBloodMist(e.pos,undefined,0x852628,4,.72);
+            this.spawnFireWisps(e.pos,0xd77b3f,4,.66);
             this.spawnSparks(e.pos, 0xcc1b24, 12);
           }
         } else {
