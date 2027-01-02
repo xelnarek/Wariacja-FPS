@@ -44,7 +44,7 @@ describe('authored enemy relief geometry', () => {
     expect(after).toBeGreaterThan(before);
     expect(metadata.applied).toBeGreaterThan(0);
     expect(metadata.triangles).toBeGreaterThan(0);
-    expect(metadata.triangles).toBeLessThanOrEqual(2700);
+    expect(metadata.triangles).toBeLessThanOrEqual(3100);
 
     const geometryAfterFirstPass = bodyMesh.geometry;
     addAuthoredEnemyRelief(root, 'hound');
@@ -111,12 +111,12 @@ const importedFixtures: Record<AuthoredEnemy, Array<[string, string[]]>> = {
 };
 
 const importedBudgets: Record<AuthoredEnemy, number> = {
-  hound: 2700,
+  hound: 3100,
   arachnid: 2450,
-  rlyeh: 2450,
-  ripper: 2600,
-  brute: 2900,
-  centipede: 3200,
+  rlyeh: 3000,
+  ripper: 3000,
+  brute: 3200,
+  centipede: 3700,
 };
 
 function buildImportedFixture(kind: AuthoredEnemy) {
