@@ -23,6 +23,9 @@ describe('Procedural bestiary art and LODs',()=>{
     for(const [kind,before] of Object.entries(original)){
       const model=buildEnemyModel(kind as EnemyKind,fake);model.group.updateWorldMatrix(true,true);
       const near=count(model.group),details=lods(model.group);
+      const micro=details.find(d=>d.name===`EnemySculpt_${kind}_microanatomy`);
+      expect(micro,kind).toBeTruthy();
+      expect(micro!.levels[0].object.children.length,kind).toBeLessThanOrEqual(8);
       expect(near.triangles,kind).toBeGreaterThan(before.triangles*1.25);
       expect(near.triangles,kind).toBeLessThanOrEqual(kind==='veilboss'||kind==='oracleboss'?60000:kind==='squid'?45000:27000);
       expect(details.length,kind).toBeGreaterThan(0);
