@@ -1,6 +1,7 @@
 import bpy, math, os, json
 from array import array
 from pathlib import Path
+import sys
 from mathutils import Vector
 from math import sin, cos, pi
 
@@ -8,6 +9,12 @@ ROOT = Path(os.environ.get("WARIACJA_ROOT", Path.cwd()))
 MODEL_DIR = ROOT / "src/assets/models"
 SOURCE_DIR = ROOT / "art/blender/source"
 PREVIEW_DIR = ROOT / "art/previews"
+# Debian Blender builds can use the runner's distro Python packages (notably
+# numpy required by the bundled glTF exporter).
+SYSTEM_PYTHON_PACKAGES = Path("/usr/lib/python3/dist-packages")
+if SYSTEM_PYTHON_PACKAGES.is_dir() and str(SYSTEM_PYTHON_PACKAGES) not in sys.path:
+    sys.path.append(str(SYSTEM_PYTHON_PACKAGES))
+
 for folder in (MODEL_DIR, SOURCE_DIR, PREVIEW_DIR):
     folder.mkdir(parents=True, exist_ok=True)
 
