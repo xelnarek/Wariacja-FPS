@@ -400,13 +400,13 @@ studio=bpy.data.collections.new("STUDIO | preview only")
 scene.collection.children.link(studio)
 studio_mat=bpy.data.materials.new("STUDIO_Matte_Charcoal")
 studio_mat.diffuse_color=(.006,.005,.008,1)
-bpy.ops.mesh.primitive_plane_add(size=10, location=(0,-.045,0))
-floor=bpy.context.object; floor.name="STUDIO_FLOOR"; floor.rotation_euler.x=pi/2; floor.data.materials.append(studio_mat)
+bpy.ops.mesh.primitive_plane_add(size=10, location=(0,0,-.045))
+floor=bpy.context.object; floor.name="STUDIO_FLOOR"; floor.data.materials.append(studio_mat)
 for old in list(floor.users_collection): old.objects.unlink(floor)
 studio.objects.link(floor)
-bpy.ops.object.camera_add(location=(3.9,3.0,6.8))
+bpy.ops.object.camera_add(location=(3.9,-6.8,3.2))
 camera=bpy.context.object
-camera.rotation_euler=(Vector((0,1.25,.04))-camera.location).to_track_quat("-Z","Y").to_euler()
+camera.rotation_euler=(Vector((0,0,1.25))-camera.location).to_track_quat("-Z","Y").to_euler()
 camera.data.type="ORTHO"; camera.data.ortho_scale=3.45; scene.camera=camera
 for old in list(camera.users_collection): old.objects.unlink(camera)
 studio.objects.link(camera)
@@ -414,12 +414,12 @@ def area_light(name, location, energy, color, size):
     bpy.ops.object.light_add(type="AREA", location=location)
     light=bpy.context.object; light.name=name; light.data.energy=energy
     light.data.color=color; light.data.shape="DISK"; light.data.size=size
-    light.rotation_euler=(Vector((0,1.25,.05))-light.location).to_track_quat("-Z","Y").to_euler()
+    light.rotation_euler=(Vector((0,0,1.25))-light.location).to_track_quat("-Z","Y").to_euler()
     for old in list(light.users_collection): old.objects.unlink(light)
     studio.objects.link(light)
 area_light("Key_Blood_Moon",(3,3,4),1050,(.78,.20,.18),3)
 area_light("Rim_Cold_Blue",(-4,1,2),1300,(.12,.28,.56),2.6)
-area_light("Low_Fire_Fill",(1,.4,-2),350,(.55,.12,.07),2)
+area_light("Low_Fire_Fill",(1,-3,.8),350,(.55,.12,.07),2)
 
 # Convert all authored curves to meshes while keeping their parent pivots.
 curves=[o for o in collection.objects if o.type=="CURVE"]
@@ -571,7 +571,7 @@ for obj,target in runtime_parts:
     obj["lod_role"]="runtime_lod0"
 
 root.location=(0,0,0)
-root.rotation_euler=(0,0,0)
+root.rotation_euler=(pi/2,0,0)
 root.scale=(1,1,1)
 runtime_triangle_count=sum(triangle_count_of(obj) for obj,_ in runtime_parts)
 if runtime_triangle_count>36000:
