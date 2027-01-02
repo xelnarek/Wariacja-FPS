@@ -340,6 +340,7 @@ sphere("RELIQUARY_Sealed_Eye",(.15,.55,-.185),(.052,.073,.02),core_mat,24,16)
 # Two independently animated attack arms. Their pivots stay separate; the
 # meshes under each pivot are batched by material before GLB export.
 attack_pivots=[]
+attack_arm_sources=[]
 for index,side in enumerate((-1,1)):
     pivot=bpy.data.objects.new("RUNTIME_CULTIST_ATTACK_ARM_%d"%index,None)
     collection.objects.link(pivot)
@@ -348,7 +349,9 @@ for index,side in enumerate((-1,1)):
     attack_pivots.append(pivot)
     arm_objects=[]
     def add_arm(obj):
-        parent_keep_world(obj,pivot)
+        # Keep pieces under the common root until joined. Parenting individual
+        # scaled primitives before Join makes Blender carry misleading parent
+        # inverse transforms into the exported mesh.
         arm_objects.append(obj)
         return obj
     add_arm(sphere("ARM_%d_Upper_Sinew"%index,(side*.53,1.44,.06),(.19,.34,.19),flesh,40,28,root,.014))
@@ -372,6 +375,7 @@ for index,side in enumerate((-1,1)):
     for j in range(3):
         add_arm(cone_between("ARM_%d_Forearm_Spur_%d"%(index,j),
             (side*.59,.97-j*.08,.32),(side*.72,.99-j*.08,.24),.045,.001,bone,vertices=10))
+    attack_arm_sources.append(arm_objects)
 
 # Forehead relic spikes and small engraved ribs add irregular highlights.
 for i in range(5):
@@ -445,26 +449,27 @@ def join_group(objects, name):
 
 # Static body becomes one multi-material mesh; eyes/critical core and arm
 # pivots remain independently addressable to the runtime animation layer.
+arm_source_ptrs={obj.as_pointer() for group in attack_arm_sources for obj in group}
 static_body=[o for o in list(collection.objects)
-             if o.type=="MESH" and o.parent==root and o.name!="WEAKPOINT_CULTIST_CORE"]
+             if o.type=="MESH" and o.parent==root
+             and o.name!="WEAKPOINT_CULTIST_CORE"
+             and o.as_pointer() not in arm_source_ptrs]
 body_mesh=join_group(static_body,"CULTIST_BODY_RUNTIME")
 arm_meshes=[]
-for i,pivot in enumerate(attack_pivots):
-    children=[o for o in list(collection.objects) if o.type=="MESH" and o.parent==pivot]
-    arm_meshes.append(join_group(children,"CULTIST_ATTACK_ARM_%d_GEOMETRY"%i))
-
-# Blender's Join keeps the active object's transform. Bake its scale into
-# the joined arm vertices before the arms become children of runtime pivots;
-# otherwise glTF can export unit-sized geometry and leave giant claw masses.
-for index, arm_mesh in enumerate(arm_meshes):
+for i,(pivot,source_objects) in enumerate(zip(attack_pivots,attack_arm_sources)):
+    arm_mesh=join_group(source_objects,"CULTIST_ATTACK_ARM_%d_GEOMETRY"%i)
+    # Join while all pieces share the model root, bake the active piece's
+    # scale/rotation, then attach the complete mesh to the attack pivot.
     bpy.ops.object.select_all(action="DESELECT")
     arm_mesh.select_set(True)
     bpy.context.view_layer.objects.active=arm_mesh
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    parent_keep_world(arm_mesh,pivot)
     dimensions=tuple(float(v) for v in arm_mesh.dimensions)
-    print("CULTIST_ARM_BAKED_DIMENSIONS",index,dimensions)
+    print("CULTIST_ARM_BAKED_DIMENSIONS",i,dimensions)
     if max(dimensions)>1.65:
-        raise RuntimeError("Cultist attack arm %d exceeds 1.65m bounding dimension: %r"%(index,dimensions))
+        raise RuntimeError("Cultist attack arm %d exceeds 1.65m bounding dimension: %r"%(i,dimensions))
+    arm_meshes.append(arm_mesh)
 
 # Assign semantic anchor names after geometry batching.
 body_anchor.name="CULTIST_BODY_ANCHOR"
