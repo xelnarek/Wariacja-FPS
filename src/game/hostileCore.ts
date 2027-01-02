@@ -109,9 +109,8 @@ export function makeHostileCore(kind: HostileCore): THREE.BufferGeometry {
     for (let i = 0; i < 10; i++) {
       const a = i * Math.PI * 2 / 10 + 0.12;
       const r = 0.196;
-      const ridge = new THREE.TorusGeometry(0.024, 0.0065, 7, 18, Math.PI * 0.92);
-      ridge.rotation.z = a;
-      ridge.position.set(Math.cos(a) * r, Math.sin(a) * r, 0.012);
+      const ridge = new THREE.TorusGeometry(0.024, 0.0065, 7, 18, Math.PI * 0.92)
+        .rotateZ(a).translate(Math.cos(a) * r, Math.sin(a) * r, 0.012);
       addSurface(ridge, i % 2 ? 0.62 : 0.82, parts);
     }
     for (let i = 0; i < 7; i++) {
@@ -154,21 +153,19 @@ export function makeHostileCore(kind: HostileCore): THREE.BufferGeometry {
 
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2 + Math.PI / 4;
-      const fold = new THREE.TorusGeometry(0.083 - i * 0.003, 0.008, 8, 36, Math.PI * 1.55);
-      fold.rotation.set(0.12, 0, a);
-      fold.position.set(Math.cos(a) * 0.028, Math.sin(a) * 0.028, 0.055 - i * 0.034);
+      const fold = new THREE.TorusGeometry(0.083 - i * 0.003, 0.008, 8, 36, Math.PI * 1.55)
+        .rotateX(0.12).rotateZ(a)
+        .translate(Math.cos(a) * 0.028, Math.sin(a) * 0.028, 0.055 - i * 0.034);
       addSurface(fold, 0.56 + i * 0.06, parts);
       addHook(a, 0.078, 0.14 + (i % 2) * 0.025, 0.008, 0.72, parts, i % 2 ? 0.17 : -0.17);
     }
     // Rear sting and paired side fins keep the flight direction legible.
-    const sting = new THREE.ConeGeometry(0.052, 0.26, 28, 4);
-    sting.rotateX(Math.PI / 2);
-    sting.position.z = -0.34;
+    const sting = new THREE.ConeGeometry(0.052, 0.26, 28, 4)
+      .rotateX(Math.PI / 2).translate(0, 0, -0.34);
     addSurface(sting, 0.48, parts);
     for (const side of [-1, 1]) {
-      const fin = new THREE.ConeGeometry(0.052, 0.22, 18, 3);
-      fin.rotation.z = side * 0.62;
-      fin.position.set(side * 0.07, 0, -0.19);
+      const fin = new THREE.ConeGeometry(0.052, 0.22, 18, 3)
+        .rotateZ(side * 0.62).translate(side * 0.07, 0, -0.19);
       addSurface(fin, 0.65, parts);
     }
   } else {
@@ -188,16 +185,16 @@ export function makeHostileCore(kind: HostileCore): THREE.BufferGeometry {
     for (let i = 0; i < 7; i++) {
       const a = i * Math.PI * 2 / 7 + 0.18;
       const r = 0.18 + (i % 3) * 0.018;
-      const plate = new THREE.ConeGeometry(0.052 + (i % 2) * 0.012, 0.18 + (i % 3) * 0.035, 18, 3);
-      plate.rotation.z = Math.PI / 2 + a;
-      plate.position.set(Math.cos(a) * r, Math.sin(a) * r, (i % 2 ? -0.04 : 0.035));
+      const plate = new THREE.ConeGeometry(0.052 + (i % 2) * 0.012, 0.18 + (i % 3) * 0.035, 18, 3)
+        .rotateZ(Math.PI / 2 + a)
+        .translate(Math.cos(a) * r, Math.sin(a) * r, (i % 2 ? -0.04 : 0.035));
       addSurface(plate, 0.42 + (i % 3) * 0.1, parts);
     }
     for (let i = 0; i < 5; i++) {
       const a = i * Math.PI * 2 / 5;
-      const crack = new THREE.TorusGeometry(0.16, 0.006, 5, 32, 0.36);
-      crack.rotation.set(Math.PI / 2 + i * 0.17, 0.28 * Math.sin(a), a);
-      crack.position.set(0, 0, -0.11 + i * 0.035);
+      const crack = new THREE.TorusGeometry(0.16, 0.006, 5, 32, 0.36)
+        .rotateX(Math.PI / 2 + i * 0.17).rotateY(0.28 * Math.sin(a)).rotateZ(a)
+        .translate(0, 0, -0.11 + i * 0.035);
       addSurface(crack, 0.12, parts);
     }
   }
