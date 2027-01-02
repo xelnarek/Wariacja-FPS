@@ -339,5 +339,114 @@ export function sculptEnemyDetails(kind:EnemyKind,group:THREE.Group,parts:EnemyM
         b.tube('bronze',[[x*2.80,y*2.80,.11],[x*2.92,y*2.92,.17],[x*3.1,y*3.1,.025]],.057,.008,12,9);
       }
     },22);
+
+  // Supplemental micro-anatomy for every procedural enemy. The details are
+  // merged into the same material batches as the primary sculpt, not spawned
+  // as individual meshes. Weak-point anchors and combat transforms stay intact.
+  const micro=(make:(b:Relief)=>void,distance=14)=>install(group,kind+'_microanatomy',m,make,distance);
+  if(kind==='cultist'){
+    micro(b=>{
+      for(const side of [-1,1]){
+        b.tube('flesh',[[side*.18,1.58,-.18],[side*.31,1.37,-.34],[side*.36,1.08,-.28]],.024,.009,14,9);
+        b.tube('bone',[[side*.22,1.18,.54],[side*.29,1.08,.72],[side*.25,.99,.88]],.022,.0015,12,8);
+      }
+      b.ell('bone',[0,1.97,.24],[.055,.10,.045],[.08,0,0],.06,16,10);
+    },15);
+  }else if(kind==='squid'){
+    micro(b=>{
+      for(const side of [-1,1])for(let i=0;i<3;i++){
+        const y=.18+i*.31,x=side*(.91-i*.045);
+        b.tube('flesh',[[x,y,-.09],[x+side*.12,y+.08,-.20],[x+side*.09,y+.19,-.25]],.035,.004,12,8);
+      }
+      b.tube('body',[[0,1.02,-.64],[.08,1.22,-.92],[0,1.08,-1.24],[-.08,.90,-1.35]],.084,.008,20,12);
+      b.tube('bone',[[-.28,-.16,.37],[0,-.25,.48],[.28,-.16,.37]],.045,.012,14,9);
+    },16);
+  }else if(kind==='prophet'){
+    micro(b=>{
+      for(const side of [-1,1]){
+        b.tube('bone',[[side*.16,1.53,.28],[side*.23,1.42,.39],[side*.18,1.30,.42]],.025,.007,13,9);
+        b.tube('bronze',[[side*.18,1.16,.52],[side*.28,.93,.58],[side*.20,.72,.61]],.013,.005,16,8);
+        for(let i=0;i<3;i++)b.band('bronze',[side*(.43+i*.035),1.25-i*.12,.48],.047,.008,[0,side*.12,side*.24],Math.PI*1.15,[.78,1,1]);
+      }
+      b.ell('bronze',[0,1.34,.40],[.055,.12,.038],[0,0,0],.08,16,10);
+    },15);
+  }else if(kind==='mimic'){
+    micro(b=>{
+      for(let i=-2;i<=2;i++){
+        const x=i*.19;
+        b.tube('bone',[[x,.30,.53],[x*.98,.20,.63],[x*.90,.07,.69]],.027,.0015,12,8);
+      }
+      for(const side of [-1,1]){
+        b.plate('iron',[side*.61,.66,.48],[[-.10,-.13],[.10,-.10],[.12,.10],[-.08,.14]],.025,[0,0,side*.08],.008);
+        b.tube('flesh',[[side*.48,.86,.46],[side*.62,.98,.50],[side*.70,1.04,.42]],.029,.008,12,8);
+      }
+    },16);
+  }else if(kind==='wraith'){
+    micro(b=>{
+      for(const side of [-1,1]){
+        b.tube('bone',[[side*.12,1.64,.26],[side*.21,1.58,.40],[side*.17,1.45,.44]],.026,.006,14,9);
+        b.tube('iron',[[side*.32,1.18,.17],[side*.43,.93,.21],[side*.35,.72,.26]],.018,.010,15,8);
+        b.tube('cloth',[[side*.18,.60,.42],[side*.35,.22,.46],[side*.29,-.18,.39]],.021,.006,16,8);
+      }
+      b.ell('bone',[0,1.80,.16],[.09,.12,.035],[0,0,0],.04,18,10);
+    },16);
+  }else if(kind==='paladin'){
+    micro(b=>{
+      for(const side of [-1,1]){
+        for(let i=0;i<3;i++){
+          const y=1.48-i*.16;
+          b.tube('iron',[[side*.20,y,.43],[side*.32,y-.035,.46],[side*.42,y-.08,.37]],.018,.012,12,8);
+        }
+        b.plate('iron',[side*.56,1.72,.34],[[-.18,-.07],[.15,-.11],[.20,.04],[.06,.14],[-.16,.10]],.035,[0,side*.18,side*.16],.012);
+        b.ell('bronze',[side*.24,.34,.31],[.045,.055,.028],[0,0,side*.1],.035,14,9);
+      }
+      for(let i=-2;i<=2;i++)b.tube('bronze',[[i*.055,2.05,.34],[i*.055,2.13,.37],[i*.055,2.20,.33]],.009,.003,8,7);
+    },16);
+  }else if(kind==='flagellant'){
+    micro(b=>{
+      for(const side of [-1,1]){
+        for(let i=0;i<3;i++){
+          const y=1.54-i*.13;
+          b.tube('socket',[[side*.20,y,.27],[side*.31,y-.08,.31],[side*.36,y-.15,.23]],.014,.005,11,7);
+        }
+        b.tube('flesh',[[side*.30,1.50,.08],[side*.40,1.31,.25],[side*.35,1.10,.33]],.032,.010,15,9);
+        b.ell('iron',[side*.18,1.85,.13],[.045,.075,.04],[0,0,side*.22],.07,14,9);
+      }
+      b.band('bronze',[0,1.26,.39],.31,.014,[0,0,0],Math.PI*1.7,[1,1,.8]);
+    },16);
+  }else if(kind==='gargoyle'){
+    micro(b=>{
+      for(const side of [-1,1]){
+        b.tube('body',[[side*.12,2.20,.43],[side*.24,2.28,.39],[side*.34,2.22,.25]],.026,.004,14,9);
+        b.tube('bone',[[side*.39,1.55,.14],[side*.48,1.39,.24],[side*.43,1.22,.30]],.048,.002,14,9);
+        for(let i=0;i<3;i++)b.tube('iron',[[side*.40,1.55-i*.11,-.06],[side*.60,1.48-i*.11,-.10],[side*.78,1.38-i*.11,-.16]],.018,.006,12,8);
+      }
+      b.tube('body',[[0,1.82,.48],[.08,1.70,.57],[0,1.58,.60]],.038,.009,12,8);
+    },16);
+  }else if(kind==='veilboss'){
+    micro(b=>{
+      for(const side of [-1,1]){
+        for(let i=0;i<3;i++){
+          const y=1.82-i*.36;
+          b.tube('cloth',[[side*.67,y,.90],[side*.82,y-.18,1.02],[side*.88,y-.38,1.08]],.023,.008,16,9);
+          b.tube('bone',[[side*.88,1.72-i*.24,.42],[side*1.10,1.62-i*.24,.52],[side*1.22,1.47-i*.24,.40]],.032,.004,14,9);
+        }
+        b.ell('bronze',[side*1.08,2.05,.24],[.10,.13,.06],[0,side*.2,side*.25],.08,18,10);
+      }
+      b.band('iron',[0,2.25,.32],.42,.025,[0,0,0],Math.PI*1.35,[1,1,.72]);
+    },20);
+  }else if(kind==='oracleboss'){
+    micro(b=>{
+      // Stay outside the central eye and the six independently targetable eyes.
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4,x=Math.cos(a),y=Math.sin(a);
+        b.tube('bone',[[x*3.18,y*3.18,.04],[x*3.34,y*3.34,.12],[x*3.48,y*3.48,-.08]],.043,.003,13,9);
+      }
+      for(let i=0;i<8;i++){
+        const a=i*Math.PI/4;
+        b.ell('bronze',[Math.cos(a)*3.12,Math.sin(a)*3.12,.08],[.085,.12,.045],[0,0,a],.07,16,10);
+      }
+    },22);
   }
+
 }
