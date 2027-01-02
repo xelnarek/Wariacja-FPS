@@ -46,7 +46,7 @@ export default defineConfig({
       },
       workbox: {
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        globPatterns: ['*.{js,html,svg,png}', 'assets/*.{js,css,jpg,webp,glb,ktx2,woff2,mp3}', 'draco/*.{js,wasm}'],
+        globPatterns: ['*.{js,html,svg,png}', 'assets/*.{js,css,jpg,webp,glb,ktx2,woff2,mp3,wasm}'],
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
       },
@@ -68,5 +68,15 @@ export default defineConfig({
   build: {
     target: 'es2022',
     outDir: 'dist',
+    // Only the glTF decoder is used by this game. Keep Three's general-purpose
+    // decoder out of the service worker cache and the single-file edition.
+    rolldownOptions: {
+      output: {
+        assetFileNames(asset) {
+          const generic = asset.originalFileNames.some(name => /libs\/draco\/draco_/.test(name));
+          return (generic ? 'assets/optional/' : 'assets/') + '[name]-[hash][extname]';
+        },
+      },
+    },
   },
 });

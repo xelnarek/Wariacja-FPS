@@ -1,16 +1,13 @@
 import {retainTemplateGeometry} from './sceneResources';
 import * as THREE from 'three/webgpu';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 let templatePromise: Promise<THREE.Group> | null = null;
 
 function loadTemplate(): Promise<THREE.Group> {
   if (!templatePromise) {
-    const draco = new DRACOLoader();
-    const decoderBase = new URL(`${import.meta.env.BASE_URL}draco/`, window.location.href);
-    draco.setDecoderPath(decoderBase.toString());
-    draco.setDecoderConfig({ type: 'wasm' });
+    const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG);
 
     const loader = new GLTFLoader();
     loader.setDRACOLoader(draco);

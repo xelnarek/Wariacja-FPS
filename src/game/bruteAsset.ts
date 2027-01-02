@@ -1,13 +1,11 @@
 import * as THREE from 'three/webgpu';
-import {DRACOLoader} from 'three/addons/loaders/DRACOLoader.js';
+import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {retainTemplateGeometry} from './sceneResources';
 let template:Promise<THREE.Group>|null=null;
 export async function loadBruteAsset(){
  if(!template){
-  const draco=new DRACOLoader();
-  draco.setDecoderPath(new URL(import.meta.env.BASE_URL+'draco/',window.location.href).toString());
-  draco.setDecoderConfig({type:'wasm'});
+  const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG);
   const loader=new GLTFLoader().setDRACOLoader(draco);
   template=loader.loadAsync(new URL('../assets/models/brute_miesisty_kolos.glb',import.meta.url).href)
    .then(gltf=>{const group=gltf.scene as unknown as THREE.Group;group.traverse(o=>{const m=o as THREE.Mesh;if(m.isMesh)retainTemplateGeometry(m.geometry);});return group;})

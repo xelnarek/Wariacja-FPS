@@ -15,20 +15,20 @@ import {
   vec4,
 } from 'three/tsl';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
-import type BloomNode from 'three/addons/tsl/display/BloomNode.js';
-import { rgbShift } from 'three/addons/tsl/display/RGBShiftNode.js';
-import type RGBShiftNode from 'three/addons/tsl/display/RGBShiftNode.js';
 import { film } from 'three/addons/tsl/display/FilmNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { renderBounds } from './renderBudget';
 import type { GraphicsQuality } from './types';
 
+type FloatControl = THREE.UniformNode<'float'>;
+type FringeControls = {amount: FloatControl; angle: FloatControl};
+
 export interface PostProcessingHandles {
   releaseTargets?: () => void;
-  postProcessing: THREE.PostProcessing | null;
+  postProcessing: THREE.RenderPipeline | null;
   bloomNode: ReturnType<typeof bloom> | null;
-  rgbShiftNode: ReturnType<typeof rgbShift> | null;
-  filmIntensityNode: ReturnType<typeof uniform<number>> | null;
+  rgbShiftNode: FringeControls | null;
+  filmIntensityNode: FloatControl | null;
   strength: number;
   radius: number;
   threshold: number;
@@ -36,10 +36,10 @@ export interface PostProcessingHandles {
 
 export interface RendererBundle {
   renderer: THREE.WebGPURenderer;
-  postProcessing: THREE.PostProcessing | null;
+  postProcessing: THREE.RenderPipeline | null;
   bloomNode: ReturnType<typeof bloom> | null;
-  rgbShiftNode: ReturnType<typeof rgbShift> | null;
-  filmIntensityNode: ReturnType<typeof uniform<number>> | null;
+  rgbShiftNode: FringeControls | null;
+  filmIntensityNode: FloatControl | null;
   backendLabel: string;
   isWebGPU: boolean;
   forceWebGL: boolean;
@@ -113,7 +113,7 @@ export function createConfiguredRenderer(
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = !isSoftware && quality !== 'low';
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const { max } = renderBounds(quality, mobile, isSoftware, w, h, window.devicePixelRatio || 1, scale);
   renderer.setDrawingBufferSize(w, h, max);
   return renderer;
@@ -124,7 +124,8 @@ export function attachPostProcessing(
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
   quality: GraphicsQuality,
-  isSoftware: boolean
+  isSoftware: boolean,
+  mobile: boolean
 ): PostProcessingHandles {
   const strength = bloomStrengthFor(quality);
   const radius = 0.28;
@@ -146,9 +147,12 @@ export function attachPostProcessing(
 
     // Selective-threshold HDR bloom: only true emissives, flames & spells glow cleanly while stone/armor stay sharp
     const bNode = bloom(sceneColor, strength, radius, threshold);
-
+    updateBloomStrength(bNode, quality, mobile);
     // Edge-weighted RGB chromatic aberration keeps the crosshair razor sharp while splitting outer edges
-    const shiftNode = rgbShift(sceneColor, 0.00075, 0.0);
+    const shiftNode = {amount: uniform(.00075), angle: uniform(0)};
+    const offset = vec2(shiftNode.angle.cos(), shiftNode.angle.sin()).mul(shiftNode.amount);
+    const fringe = vec3(sceneColor.sample(screenUV.add(offset)).r, sceneColor.g,
+      sceneColor.sample(screenUV.sub(offset)).b);
     const centered = screenUV.sub(vec2(0.5, 0.5));
     const dist = length(centered);
     const caMask = smoothstep(float(0.22), float(0.76), dist);
@@ -162,7 +166,7 @@ export function attachPostProcessing(
     const delta = sceneColor.rgb.sub(average);
     const edge = smoothstep(float(.04), float(.25), length(delta));
     const fineDetail = clamp(delta,vec3(-.045),vec3(.045)).mul(mix(float(.30),float(.06),edge));
-    const aberratedRgb = mix(sceneColor.rgb, shiftNode.rgb, caMask).add(fineDetail);
+    const aberratedRgb = mix(sceneColor.rgb, fringe, caMask).add(fineDetail);
 
     // Subtle gothic edge vignette preserving central combat clarity and stone detail
     const vignette = float(1.0).sub(smoothstep(float(0.42), float(0.84), dist).mul(0.22));
@@ -172,7 +176,7 @@ export function attachPostProcessing(
     const filmIntensityNode = uniform(0.05);
     const filmed = film(composited, filmIntensityNode);
 
-    const postProcessing = new THREE.PostProcessing(renderer);
+    const postProcessing = new THREE.RenderPipeline(renderer);
     postProcessing.outputColorTransform = false;
     const outputPass = renderOutput(filmed);
     const filter = fxaa(outputPass);
@@ -206,31 +210,39 @@ export function attachPostProcessing(
 
 export function updateBloomStrength(
   bloomNode: ReturnType<typeof bloom> | null,
-  quality: GraphicsQuality
+  quality: GraphicsQuality,
+  mobile: boolean
 ): number {
   const strength = bloomStrengthFor(quality);
   if (bloomNode) {
-    (bloomNode as unknown as BloomNode).strength.value = strength;
+    // Limit the blur pyramid separately from the scene and the sight picture.
+    bloomNode.setResolutionScale(mobile ? (quality === 'ultra' ? .375 : .25)
+      : quality === 'medium' ? .25 : quality === 'high' ? .375 : .5);
+    bloomNode.strength.value = strength;
   }
   return strength;
 }
 
 export function updatePostProcessingParams(
   bloomNode: ReturnType<typeof bloom> | null,
-  rgbShiftNode: ReturnType<typeof rgbShift> | null,
-  filmIntensityNode: ReturnType<typeof uniform<number>> | null,
+  rgbShiftNode: FringeControls | null,
+  filmIntensityNode: FloatControl | null,
   bloomStrength: number,
   caAmount: number,
   caAngle: number,
-  filmIntensity: number
+  filmIntensity: number,
+  dread = 0,
+  bell = 0
 ): void {
   if (bloomNode) {
-    (bloomNode as unknown as BloomNode).strength.value = bloomStrength;
+    bloomNode.strength.value = bloomStrength;
+    // Shift only the widest halos. Enemy bolts and the reticle keep their colours.
+    bloomNode.bloomTintColors[3].set(1.025 - .16*dread + .12*bell, .975, .93 + .19*dread);
+    bloomNode.bloomTintColors[4].set(1.045 - .32*dread + .21*bell, .945 + .04*bell, .89 + .36*dread);
   }
   if (rgbShiftNode) {
-    const shift = rgbShiftNode as unknown as RGBShiftNode;
-    shift.amount.value = caAmount;
-    shift.angle.value = caAngle;
+    rgbShiftNode.amount.value = caAmount;
+    rgbShiftNode.angle.value = caAngle;
   }
   if (filmIntensityNode) {
     filmIntensityNode.value = filmIntensity;

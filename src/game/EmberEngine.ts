@@ -110,7 +110,7 @@ import {
 } from './models';
 import { clearMidRunSave, dailySeed, saveMidRunSave, SeededRandom } from './storage';
 import {
-  attachPostProcessing,
+  attachPostProcessing, type PostProcessingHandles,
   bloomStrengthFor,
   buildGothicEnvScene,
   createConfiguredRenderer,
@@ -355,10 +355,10 @@ export class EmberEngine {
   private callbacks: EngineCallbacks;
   private renderer: THREE.WebGPURenderer;
   private releaseTargets?: () => void;
-  private postProcessing: THREE.PostProcessing | null = null;
-  private bloomNode: ReturnType<typeof import('three/addons/tsl/display/BloomNode.js').bloom> | null = null;
-  private rgbShiftNode: ReturnType<typeof import('three/addons/tsl/display/RGBShiftNode.js').rgbShift> | null = null;
-  private filmIntensityNode: ReturnType<typeof import('three/tsl').uniform<number>> | null = null;
+  private postProcessing: THREE.RenderPipeline | null = null;
+  private bloomNode: PostProcessingHandles['bloomNode'] = null;
+  private rgbShiftNode: PostProcessingHandles['rgbShiftNode'] = null;
+  private filmIntensityNode: PostProcessingHandles['filmIntensityNode'] = null;
   private rendererReady = false;
   private rendererFailed = false;
   private environmentTarget: THREE.RenderTarget | null = null;
@@ -851,6 +851,7 @@ export class EmberEngine {
       this.keyLight.castShadow = true;
       const sMap=shadowMapSize(this.settings.quality,this.mobileGpu,this.isSoftwareGl);
       this.keyLight.shadow.mapSize.set(sMap, sMap);
+      this.keyLight.shadow.radius = Math.max(1, sMap / 1536);
       const d = 32;
       this.keyLight.shadow.camera.left = -d;
       this.keyLight.shadow.camera.right = d;
@@ -1128,7 +1129,10 @@ export class EmberEngine {
     for(const surface of Object.values(this.tex.armory))for(const t of Object.values(surface)){
       t.anisotropy=limit;t.needsUpdate=true;
     }
-    this.renderer.info.autoReset = false;
+    // The game owns scheduling (including throttled menus and GPU fence waits).
+    // Advance the node graph once per presented frame, never per simulation step.
+    this.renderer.frameAutoUpdate = false;
+    this.renderer.info.autoReset = true;
     this.contextLost = false;
 
     const backend = (this.renderer as unknown as { backend?: { isWebGPUBackend?: boolean } }).backend;
@@ -1157,7 +1161,7 @@ export class EmberEngine {
       this.scene,
       this.camera,
       this.settings.quality,
-      this.isSoftwareGl
+      this.isSoftwareGl, this.mobileGpu
     );
     this.releaseTargets = pp.releaseTargets;
     this.postProcessing = pp.postProcessing;
@@ -1702,12 +1706,14 @@ export class EmberEngine {
         this.gate = new PortalGate(this.arena.portalGroup, this.tex, next.quality === 'low');
       }
       const size=shadowMapSize(next.quality,this.mobileGpu,this.isSoftwareGl);
-      this.keyLight.shadow.mapSize.set(size,size);this.keyLight.shadow.needsUpdate=true;
+      this.keyLight.shadow.mapSize.set(size,size);
+      this.keyLight.shadow.radius = Math.max(1, size / 1536);
+      this.keyLight.shadow.needsUpdate=true;
       if (next.quality === 'low') this.releasePost();
       this.renderer.shadowMap.enabled = !this.isSoftwareGl && next.quality !== 'low';
-      this.bloomStrength = updateBloomStrength(this.bloomNode, next.quality);
+      this.bloomStrength = updateBloomStrength(this.bloomNode, next.quality, this.mobileGpu);
       if (this.rendererReady && !this.postProcessing && next.quality !== 'low' && !this.isSoftwareGl) {
-        const pp = attachPostProcessing(this.renderer, this.scene, this.camera, next.quality, this.isSoftwareGl);
+        const pp = attachPostProcessing(this.renderer, this.scene, this.camera, next.quality, this.isSoftwareGl, this.mobileGpu);
         this.releaseTargets = pp.releaseTargets;
         this.postProcessing = pp.postProcessing;
         this.bloomNode = pp.bloomNode;
@@ -4093,7 +4099,7 @@ export class EmberEngine {
         if (!changed) this.film.elapsed += Math.min(.25, Math.max(0,rawDt));
         if (this.film.elapsed >= this.film.duration) { this.skipFilm(); return; }
         try {
-          this.renderer.info.reset();
+          this.renderer.updateFrame(Math.max(0, Math.min(.25, rawDt)));
           this.film.draw(this.renderer, this.camera.aspect);
           rendered = true;
         } catch (error) {
@@ -4167,7 +4173,6 @@ export class EmberEngine {
       );
 
       if (this.rendererReady && !this.contextLost && !hiddenTitle) {
-        this.renderer.info.reset();
         this.currentCamera.copy(this.camera.position);
         this.currentWeaponPos.copy(this.gauntlet.root.position);this.currentWeaponRot.copy(this.gauntlet.root.quaternion);
         if (this.phase === 'playing' && this.cameraPrimed) {
@@ -4178,7 +4183,7 @@ export class EmberEngine {
         try {
           this.flight.update(this.projectiles, this.camera, markerHeight(this.viewportHeight, this.mobileGpu), this.settings.reduceMotion,this.isSoftwareGl||this.settings.quality==='low');
           this.weaponImpacts.update(this.elapsed,this.camera,this.settings.reduceMotion);
-          this.renderFrame();
+          this.renderFrame(dt);
           rendered=true;
         } finally {
           this.camera.position.copy(this.currentCamera);
@@ -4201,7 +4206,8 @@ export class EmberEngine {
     }
   }
 
-  private renderFrame() {
+  private renderFrame(dt?: number) {
+    this.renderer.updateFrame(dt);
     this.sparkBatch.update(this.sparks);
     this.wispBatch.update(this.fireWisps, this.camera);
     if (this.postProcessing && !this.isSoftwareGl && this.settings.quality !== 'low') {
@@ -4254,7 +4260,9 @@ export class EmberEngine {
           bloomTarget,
           caAmount,
           caAngle,
-          filmIntensity
+          filmIntensity,
+          isPlaying ? THREE.MathUtils.smoothstep(totalMadness, .5, 1) : 0,
+          this.bellPulse
         );
       }
       try {
@@ -8852,7 +8860,11 @@ export class EmberEngine {
         draws: this.renderer.info.render.drawCalls,
         width: this.renderer.domElement.width,
         height: this.renderer.domElement.height,
-        ...this.renderer.info.memory,
+        geometries: this.renderer.info.memory.geometries,
+        textures: this.renderer.info.memory.textures,
+        gpuMiB: this.renderer.info.memory.total / 1048576,
+        textureMiB: this.renderer.info.memory.texturesSize / 1048576,
+        bloomScale: this.bloomNode?.getResolutionScale() ?? 0,
         threeVersion: THREE.REVISION,
         lights: activeLights,
         exposure: this.renderer.toneMappingExposure,

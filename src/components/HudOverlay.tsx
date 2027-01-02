@@ -287,9 +287,10 @@ export function HudOverlay({
           <div>
             {hud.debugInfo.width}×{hud.debugInfo.height} · Draws {hud.debugInfo.draws} · Geo {hud.debugInfo.geometries} · Tex {hud.debugInfo.textures}
           </div>
+          <div>Three.js ≈ {hud.debugInfo.gpuMiB.toFixed(1)} MiB · {lang==='pl'?'Tekstury':'Textures'} {hud.debugInfo.textureMiB.toFixed(1)} MiB</div>
           <div>p95 {hud.debugInfo.p95.toFixed(1)} ms · p99 {hud.debugInfo.p99.toFixed(1)} ms</div>
           <div>DPR {hud.debugInfo.renderRatio.toFixed(2)}/{hud.debugInfo.renderCeiling.toFixed(2)} · Shadow {hud.debugInfo.shadowResolution || 'OFF'}</div>
-          <div className={hud.debugInfo.postPass==='fallback'?'text-[#ff9367]':''}>Post FX: {hud.debugInfo.postPass}</div>
+          <div className={hud.debugInfo.postPass==='fallback'?'text-[#ff9367]':''}>Post FX · {hud.debugInfo.postPass} · Bloom ×{hud.debugInfo.bloomScale}</div>
           <div>
             ACES Exposure: {hud.debugInfo.exposure.toFixed(2)} · Bloom: str{' '}
             {hud.debugInfo.bloomStrength.toFixed(2)} / thr {hud.debugInfo.bloomThreshold.toFixed(2)} / rad{' '}

@@ -212,6 +212,9 @@ export interface DebugTelemetry {
   renderRatio:number;
   renderCeiling:number;
   shadowResolution:number;
+  gpuMiB: number;
+  textureMiB: number;
+  bloomScale: number;
   software: boolean;
   width: number;
   height: number;

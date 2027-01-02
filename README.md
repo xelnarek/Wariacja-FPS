@@ -25,7 +25,15 @@ Zaczynasz z bronią swojej klasy. Co 40 zabójstw albo po 90 sekundach walki wyp
 - LPM i PPM uruchamiają ataki broni. Co 12 zabójstw Dzwon odbija pociski, aktywna broń wyzwala atak specjalny, a po 0,65 s nadchodzi fala. Przez 4 s możesz automatycznie dobić jednego rannego wroga przed sobą. Przy Ostatnim Tchnieniu dobicie jest dostępne od razu. **F3** pokazuje statystyki renderera.
 - **P** lub **Esc** wstrzymuje grę i zapisuje próbę. Wcześniejsze zapisy v2 zachowują aktywną broń i postęp. Dane, których v2 nie przechowywała, pojawią się w kolejnych zapisach.
 
+## Zbrojownia i odpoczynek
+
+Wybierz broń przy obrotowym modelu i porównaj dwa warianty. Statystyki uwzględniają wybraną modyfikację przed premiami klasy, paktów i darów. Karta pokazuje również koszt drugiego ataku i relikt wymagany do ewolucji.
+
+W obozie zostaw 3 punkty na głęboki sen lub 2 na wartę przy dzwonie. Noc przy żarze jest darmowa. Po pierwszym rytuale Esc rozstrzyga noc przy żarze. Po każdym odpoczynku obie bronie są naładowane, a drugi atak jest gotowy. Wynik nocy pokazuje zmianę zasobów po uwzględnieniu limitów.
+
 ## Kontry
+
+Traf w nadlatujący pocisk własnym strzałem bez naprowadzania. Po przechwyceniu twój pocisk namierza wroga i zyskuje połowę obrażeń wrogiego strzału. W opcjach możesz wyłączyć wskaźniki zdrowia zwykłych wrogów. Przerywniki bossów i oba epilogi pominiesz spacją, Esc lub przyciskiem Pomiń.
 
 Stonoga Ossuarium zatrzymuje się przed szarżą. Trafienie w jasne oko przerywa atak. Strzały w segmenty również zadają obrażenia. Mięsisty Kolos sygnalizuje cios maczugą i czerwonym okręgiem. Strzel w serce w czasie zamachu albo przeskocz falę. Przy połowie zdrowia lub mniej Kolos wykonuje drugi zamach.
 
@@ -45,7 +53,9 @@ Talent odnawia się 3 s po wygaśnięciu. Powiązany relikt uruchamia go od razu
 
 ## Projekt webowy
 
-Użyj Bun i Node.js 22 lub nowszego. Uruchom `bun install --frozen-lockfile`, a następnie `bun run dev`. Kontrole przed publikacją to `bun run lint`, `bun run test` oraz `bun run build`. Testy Playwright uruchamia `bun run e2e` po kompilacji i instalacji Chromium. Zmienna `CHROMIUM` może wskazywać lokalną przeglądarkę.
+Three.js r188 obsługuje WebGPU i WebGL2. F3 pokazuje między innymi rzeczywistą rozdzielczość, skalę poświaty oraz szacunek wielkości zasobów śledzonych przez Three.js. Sterownik i przeglądarka mogą zajmować dodatkową pamięć. Vite 8 dołącza dekoder Draco dla glTF z pakietu Three.js do PWA i wydania lokalnego.
+
+Użyj Bun 1.5.0 i Node.js 24 LTS. Uruchom `bun install --frozen-lockfile`, a następnie `bun run dev`. Kontrole przed publikacją to `bun run lint`, `bun run test` oraz `bun run build`. Testy Playwright uruchamia `bun run e2e` po kompilacji i instalacji Chromium. Zmienna `CHROMIUM` może wskazywać lokalną przeglądarkę.
 
 Model portalu powstaje poleceniem `blender -b -t 2 -P art/gate.py -- gate.glb`. Skompresuj oba wyeksportowane pliki poleceniem `gltf-transform meshopt` i umieść je w `src/assets/models` pod oryginalnymi nazwami.
 

@@ -1,6 +1,6 @@
 """Bundle the Vite production output as one offline HTML file, plus a Polish quick start."""
 import base64
-import json
+import re
 from pathlib import Path
 import sys
 import zipfile
@@ -15,27 +15,31 @@ def uri(file):
     return "data:" + mime[file.suffix] + ";base64," + base64.b64encode(file.read_bytes()).decode()
 
 assets = dist / "assets"
-script, = assets.glob("*.js")
+script, = assets.glob("index-*.js")
 style, = assets.glob("*.css")
 js = script.read_text(encoding="utf-8")
 css = style.read_text(encoding="utf-8")
+# Vite 8 emits hashed asset names inside template literals, including the
+# glTF-specific Draco JS and WASM pair. Embed the actual build outputs.
+decoder_js, = assets.glob("draco_wasm_wrapper-*.js")
+decoder_wasm, = assets.glob("draco_decoder-*.wasm")
 for file in assets.iterdir():
     if file.suffix in mime and file != script:
         url = uri(file)
-        js = js.replace(f'new URL("{file.name}",import.meta.url).href', f'"{url}"')
+        for quote in ('"', "'", "`"):
+            js = js.replace(f'new URL({quote}{file.name}{quote},import.meta.url).href', f'"{url}"')
         css = css.replace("./" + file.name, url)
-
-# Vite wraps new URL(asset, import.meta.url) twice for imported GLB files.
-js = js.replace('",import.meta.url)', '",document.baseURI)')
-decoder = {f.name: uri(f) for f in (dist / "draco").iterdir() if f.suffix in (".js", ".wasm")}
-assert "draco_decoder.wasm" in decoder and "draco_wasm_wrapper.js" in decoder
+        if file.name in js or file.name in css:
+            raise ValueError(f"Unresolved asset {file.name}")
+# Generic Draco paths are never used. The glTF paths above are passed explicitly.
+js = re.sub(r'new URL\(`optional/draco_[^`]+`,import.meta.url\)\.href', '"about:blank"', js)
+js = js.replace(',``+import.meta.url)', ',document.baseURI)').replace('",import.meta.url)', '",document.baseURI)')
 if "import.meta.url" in js or "</script" in js.lower() or "url(./" in css:
     raise ValueError("Check Vite output for external references before releasing.")
 html = (dist / "index.html").read_text(encoding="utf-8")
 html = (html[:html.index('<link rel="apple-touch-icon"')] + '<title>Ember Abyss · Ostatni dzwon</title>'
         + '<link rel="icon" href="' + uri(dist / 'icon.svg') + '"><style>' + css
-        + '</style><script id="embedded-draco" type="application/json">' + json.dumps(decoder)
-        + '</script><script type="module">' + js + '</script>' + html[html.index('</head>'):])
+        + '</style><script type="module">' + js + '</script>' + html[html.index('</head>'):])
 archive = out / "Ember-Abyss-Last-Bell.zip"
 game = out / "Ember-Abyss-Last-Bell.html"
 game.write_text(html, encoding="utf-8")
@@ -49,6 +53,7 @@ Otwórz https://xelnarek.github.io/Wariacja-FPS/ w Chrome, poczekaj na pobranie 
 
 Walka
 WASD – ruch, spacja – skok, Shift – unik, LPM/PPM – ataki, R – przeładowanie, T – podnieś, rolka lub 1/2 – zmiana broni. G – portal. P lub Esc – pauza i zapis.
+Strzel w nadlatujący pocisk, by go przechwycić. Przerywniki możesz pominąć spacją, Esc lub przyciskiem Pomiń.
 Co 12 zabójstw Dzwon odpiera pociski, aktywna broń uwalnia moc, a po niej uderza fala. Przez 4 s możesz automatycznie dobić rannego wroga przed sobą. Zrzut co 40 zabójstw lub 90 s walki. Nosisz dwie bronie, walczysz jedną.
 """
 with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:

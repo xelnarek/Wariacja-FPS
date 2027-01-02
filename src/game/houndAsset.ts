@@ -1,12 +1,12 @@
 import * as THREE from 'three/webgpu';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { retainTemplateGeometry } from './sceneResources';
 
 const templates=new Map<boolean,Promise<THREE.Group>>();
 function loadTemplate(high:boolean):Promise<THREE.Group>{
   const cached=templates.get(high);if(cached)return cached;
-  const draco=new DRACOLoader().setDecoderPath(new URL(import.meta.env.BASE_URL+'draco/',window.location.href).toString()).setDecoderConfig({type:'wasm'});
+  const draco = new DRACOLoader().setDecoderPath(DRACO_GLTF_CONFIG);
   const modelUrl=high?new URL('../assets/models/hound_shadow_predator.glb',import.meta.url):new URL('../assets/models/hound_shadow_predator_low.glb',import.meta.url);
   const pending=new GLTFLoader().setDRACOLoader(draco).loadAsync(modelUrl.href).then(gltf=>{
     const model=gltf.scene as unknown as THREE.Group;
