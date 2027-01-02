@@ -1,3 +1,4 @@
+import {stageObjective,objectiveProgress,dailyChallenge,defenseStatus,canReachPortal,portalDirection,frontalShield,roleApproach,isEliteObjective,SEAL_RADIUS} from './stageObjectives';
 import {makeHostileCore,hostileCoreFor,type HostileCore} from './hostileCore';
 import {SPECIAL_KILLS,recoverLegacySpecialKills,effectiveRunDamage,rangedLead,weakPointHitRadius,crowdControlScale,HOSTILE_SHOT} from './challengeBalance';
 import {advanceMelee,inMeleeArc,meleeConcurrency,meleeProfile,nearSpawnCandidates} from './meleeAttack';
@@ -503,7 +504,6 @@ export class EmberEngine {
     this.previousWeaponPos.copy(this.gauntlet.root.position);
     this.previousWeaponRot.copy(this.gauntlet.root.quaternion);
     this.updateGameplay(dt);
-    if (this.journey.finished && this.phase === 'playing') this.enterPortal();
     if(!this.weaponPrimed){this.previousWeaponPos.copy(this.gauntlet.root.position);this.previousWeaponRot.copy(this.gauntlet.root.quaternion);}
     this.weaponPrimed=true;
     if (this.phase !== 'playing' || this.elapsed >= this.checkpointAt) {
@@ -712,6 +712,14 @@ export class EmberEngine {
   private spawnTimer = 1.0;
   private nextVolley = 0;
   private stageKills = 0;
+  private stageGuardians=0;
+  private stageSeconds=0;
+  private stageHold=0;
+  private stagePrecision=0;
+  private stageElite=0;
+  private sealCenter={x:0,z:0};
+  private defenseRing:THREE.Mesh|null=null;
+  private defenseProgress:THREE.Mesh|null=null;
 
   private getPressure() {
     let nearby = 0;
@@ -2484,6 +2492,96 @@ export class EmberEngine {
     this.emitHud();
   }
 
+  private resetStageProgress(){
+    this.stageKills=this.stageGuardians=this.stageSeconds=this.stageHold=this.stagePrecision=this.stageElite=0;
+  }
+
+  private goalDefinition(){
+    const node=this.circleNodes.find(n=>n.id===this.journey.path.at(-1));
+    return stageObjective(this.runConfig.mode,this.settings.arenaStyle,node?.stage??1,node?.nodeType,dailyChallenge(this.currentSeed));
+  }
+
+  private goalProgress(){
+    return objectiveProgress(this.goalDefinition(),{kills:this.stageKills,guardians:this.stageGuardians,
+      seconds:this.stageSeconds,hold:this.stageHold,precision:this.stagePrecision,elite:this.stageElite},this.secretFound);
+  }
+
+  private placeStageMarkers(){
+    // Select a physically reachable gate and approach, not the narrow outer edge.
+    const radius=this.settings.arenaStyle==='hub'?Math.min(18,this.arenaRadius*.55):this.arenaRadius*.74;
+    const free=(x:number,z:number,r:number)=>!this.arena.colliders.some(c=>resolveCircleVsArenaCollider(x,z,0,2.4,r,c));
+    let placed=false;
+    for(const ring of [radius,radius*.84,radius*.68]){
+      for(let i=0;i<16;i++){
+        const angle=Math.PI+i*2.39996323;
+        const x=Math.sin(angle)*ring,z=Math.cos(angle)*ring;
+        const ax=x*.84,az=z*.84;
+        if(free(x,z,2.25)&&free(ax,az,1.1)){
+          this.arena.portalGroup.position.set(x,2.15,z);
+          this.arena.portalGroup.rotation.y=Math.atan2(-x,-z);
+          placed=true;break;
+        }
+      }
+      if(placed)break;
+    }
+    const candidates=[{x:0,z:0},{x:0,z:9},{x:9,z:0},{x:-9,z:0},{x:0,z:-9},{x:8,z:8}];
+    this.sealCenter=candidates.find(p=>free(p.x,p.z,1.2))??{x:0,z:0};
+    if(!this.defenseRing){
+      const geo=new THREE.RingGeometry(SEAL_RADIUS-.18,SEAL_RADIUS,80).rotateX(-Math.PI/2);
+      this.defenseRing=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xc2a36e,transparent:true,opacity:.83,depthWrite:false,side:THREE.DoubleSide}));
+      this.defenseRing.name='SiegeRitualSeal';this.scene.add(this.defenseRing);
+      const arc=new THREE.RingGeometry(SEAL_RADIUS-.58,SEAL_RADIUS-.34,80,1,-Math.PI/2,Math.PI*2).rotateX(-Math.PI/2);
+      this.defenseProgress=new THREE.Mesh(arc,new THREE.MeshBasicMaterial({color:0xb0cc9e,transparent:true,opacity:.9,depthWrite:false,side:THREE.DoubleSide}));
+      this.defenseProgress.name='RitualProgress';this.defenseProgress.position.y=.018;
+      this.defenseRing.add(this.defenseProgress);
+    }
+    this.defenseRing.position.set(this.sealCenter.x,.055,this.sealCenter.z);
+    const goal=this.goalDefinition();
+    this.defenseRing.visible=goal.kind==='defend'&&!this.portalActive&&!this.trainingMode;
+    if(this.defenseProgress)this.defenseProgress.geometry.setDrawRange(0,6*Math.floor(80*Math.min(1,this.stageHold/Math.max(1,goal.target))));
+    this.arena.setPortalActive(this.portalActive);
+    if(this.trainingMode)this.arena.portalGroup.visible=false;
+    this.nearPortal=this.portalReachable();
+  }
+
+  private portalReachable(){
+    if(!this.portalActive)return false;
+    const gate=this.arena.portalGroup.position;
+    return canReachPortal(this.playerPos,gate,this.blockedByCover(this.playerPos,new THREE.Vector3(gate.x,0,gate.z),1));
+  }
+
+  private updateStageObjective(dt:number){
+    if(this.trainingMode)return;
+    const goal=this.goalDefinition();
+    if(!this.portalActive){
+      this.stageSeconds+=dt;
+      if(goal.kind==='defend'){
+        const s=defenseStatus(this.playerPos,this.sealCenter,this.enemies);
+        if(s.charging)this.stageHold=Math.min(goal.target,this.stageHold+dt);
+        if(this.defenseRing){
+          this.defenseRing.visible=true;
+          const mat=this.defenseRing.material as THREE.MeshBasicMaterial;
+          mat.color.setHex(s.contested?0xa64636:s.charging?0x91bc9a:0xc2a36e);
+          if(this.defenseProgress){
+            this.defenseProgress.geometry.setDrawRange(0,6*Math.floor(80*this.stageHold/goal.target));
+            (this.defenseProgress.material as THREE.MeshBasicMaterial).color.setHex(s.contested?0xc47766:0xb0cc9e);
+          }
+        }
+      }
+      const completed=this.settings.arenaStyle==='city'?this.journey.finished:this.goalProgress().complete;
+      if(completed){
+        this.portalActive=true;this.arena.setPortalActive(true);
+        if(this.defenseRing)this.defenseRing.visible=false;
+        this.checkpointAt=this.elapsed;
+        if(goal.kind==='defend'){this.ward=Math.min(5,this.ward+1);this.obols+=12;this.obolsEarned+=12;}
+        this.audio.playBell(.32,164.8);
+        this.showBanner(COPY[this.settings.lang].portalReady,this.settings.lang==='pl'?'Podejdź do bramy':'Approach the gate','cyan',3.0);
+        this.sayNarrator('portal',2,'cyan');
+      }
+    }
+    this.nearPortal=this.portalReachable();
+  }
+
   private refreshJourney() {
     this.circleNodes = buildCircleMapNodes(this.journey.path);
     const current = this.circleNodes.find(n => n.id === this.journey.path.at(-1));
@@ -2506,6 +2604,7 @@ export class EmberEngine {
 
   enterPortal(): void {
     if (this.phase !== 'playing' || !this.portalActive) return;
+    if(!this.portalReachable()){this.nearPortal=false;this.showBanner(this.settings.lang==='pl'?'PODEJDŹ DO BRAMY':'APPROACH THE GATE',undefined,'cyan',1.8);this.emitHud();return;}
     this.refreshJourney();
     this.phase = 'circlemap';
     this.fireBuffer.reset();
@@ -2535,7 +2634,7 @@ export class EmberEngine {
     const node = this.circleNodes.find((n) => n.id === nodeId);
     if (!node?.available || node.cleared || !this.journey.vow) return;
     if (node.stage === 0 && !this.journey.finished) return;
-    this.stageKills = 0;
+    this.resetStageProgress();
     this.clearEntities();
     if (node.stage === 0) this.seenFilms = 0;
     this.journey = node.stage === 0 ? beginJourney('hub')
@@ -2549,6 +2648,9 @@ export class EmberEngine {
     this.arena.setSecretBroken(false);
     this.pendingShopTimer = 0;
     this.portalActive = false;
+    this.spawnTimer=.8;this.nextVolley=this.elapsed+.7;
+    this.nextVeilBossAt=this.elapsed+64;this.nextOracleBossAt=this.elapsed+102;
+    this.activeEvent=null;this.nextEventAt=this.elapsed+36;
     this.secretFound = false;
     this.secretWallHp = 3;
     (this.emberPoints.material as THREE.PointsMaterial).color.setHex(this.ambientEmberHex(loc));
@@ -2585,6 +2687,7 @@ export class EmberEngine {
         this.spawnWeaponDrop(this.playerPos, true);
       }
     }
+    this.placeStageMarkers();
     if (node.nodeType === 'hub') {
       this.hp = Math.min(this.maxHp, this.hp + 35);
       this.sanity = Math.min(100, this.sanity + 35);
@@ -3079,6 +3182,7 @@ export class EmberEngine {
   }
 
   private resetWeaponAmmoAndStage(): void {
+    this.resetStageProgress();
     this.drawTime = this.fireCooldown = 0;
     this.specialization = null;
     this.talentReadyAt = this.talentUntil = 0;
@@ -3199,6 +3303,7 @@ export class EmberEngine {
     this.mouseDown = false;
     this.touchFiring = false;
     this.touchMove.x = this.touchMove.y = 0;
+    this.placeStageMarkers();
     this.spawnTrainingDummies();
 
     const t = COPY[this.settings.lang];
@@ -3222,7 +3327,7 @@ export class EmberEngine {
     this.runId = crypto.randomUUID?.() ?? `${Date.now()}-${seed}`;
     this.shotParity = 0;
     this.nextVolley = 0;
-    this.stageKills = 0;
+    this.resetStageProgress();
     this.ashRiftTimer = 0;
     this.weatherPrev = 'none';
     this.checkpointAt = 0;
@@ -3384,6 +3489,7 @@ export class EmberEngine {
       }
     }
 
+    this.placeStageMarkers();
     const t = COPY[this.settings.lang];
     this.showBanner(`${t.wavePrefix} ${this.wave}`, `${t.heroes[config.hero].name} · ${t.modes[config.mode].label}`, 'gold', 2.6);
     if (!this.pendingIntro) this.sayNarrator('start', 2, 'gold');
@@ -3518,6 +3624,7 @@ export class EmberEngine {
       this.phase = 'playing';
       this.spawnEnemy('oracleboss');
     }
+    this.placeStageMarkers();
     const t = COPY[this.settings.lang];
     this.showBanner(`${t.resumeRun} · ${t.wave} ${this.wave}`, `${t.obols}: ${this.obols}`, 'cyan', 2.4);
     this.sayNarrator('resumed', 2, 'cyan');
@@ -3618,6 +3725,7 @@ export class EmberEngine {
       spawnTimer: this.spawnTimer,
       nextVolley: this.nextVolley,
       stageKills: this.stageKills,
+      stageGuardians:this.stageGuardians,stageSeconds:this.stageSeconds,stageHold:this.stageHold,stagePrecision:this.stagePrecision,stageElite:this.stageElite,
       journey: this.journey,
       relicTimer: this.relicTimer,
       nextVeilBossAt: this.nextVeilBossAt,
@@ -4336,7 +4444,7 @@ export class EmberEngine {
       this.arena.trackingEye.lookAt(this.playerPos.x, this.playerPos.y + 1.5, this.playerPos.z);
     }
     if (this.arena.portalGroup.visible) {
-      if (!this.settings.reduceMotion) this.gate.update(dt);
+      this.gate.update(this.settings.reduceMotion?0:dt, this.portalActive);
       this.arena.portalCore.rotation.z += dt * 1.45;
       const pulse = 1 + Math.sin(this.clockTime * 4) * 0.08;
       this.arena.portalCore.scale.setScalar(pulse);
@@ -4714,7 +4822,7 @@ export class EmberEngine {
           }
         }
         if (this.activeEvent.remaining <= 0) this.activeEvent = null;
-      } else if (this.elapsed >= this.nextEventAt) {
+      } else if (!this.portalActive && this.runConfig.mode!=='bossrush' && this.settings.arenaStyle!=='city' && this.elapsed >= this.nextEventAt) {
         this.nextEventAt = this.elapsed + 44 + this.rng.range(0, 18);
         this.triggerRandomHorrorEvent();
       }
@@ -4757,20 +4865,7 @@ export class EmberEngine {
       }
     }
 
-    // Portal & secret shrine triggers
-    if (!this.trainingMode && this.settings.arenaStyle !== 'hub') {
-      if (!this.portalActive && this.settings.arenaStyle !== 'city' && this.stageKills >= 12 + this.circleStage * 2) {
-        this.portalActive = true;
-        this.arena.setPortalActive(true);
-        this.audio.playBell(0.32, 164.8);
-        this.showBanner(COPY[this.settings.lang].portalReady, COPY[this.settings.lang].portalPrompt, 'cyan', 3.0);
-        this.sayNarrator('portal', 2, 'cyan');
-      }
-    }
-    this.nearPortal =
-      this.portalActive &&
-      Math.hypot(this.playerPos.x - this.arena.portalGroup.position.x, this.playerPos.z - this.arena.portalGroup.position.z) < 3.6;
-
+    // The portal is unlocked by the current mode objective after combat.
     if (this.arena.secretBroken && !this.secretFound) {
       const distSec = Math.hypot(
         this.playerPos.x - this.arena.secretShrine.position.x,
@@ -4855,6 +4950,7 @@ export class EmberEngine {
     this.updateEnemies(dt);
     if (this.phase !== 'playing') return;
     this.updateProjectiles(dt);
+    this.updateStageObjective(dt);
     this.updateGems(dt, firing);
     this.updateRelics(dt);
     this.updateBloodDrops(dt);
@@ -5914,6 +6010,37 @@ export class EmberEngine {
 
   private updateSpawnDirector(dt: number): void {
     if (this.trainingMode || this.journey.finished || this.settings.arenaStyle === 'hub') return;
+    const isCity=this.settings.arenaStyle==='city';
+    const ritual=this.runConfig.mode==='bossrush';
+    if(this.portalActive){
+      // Gate is already earned: no surprise bosses/modal interruptions while
+      // navigating to it. A small rear guard prevents endless farming.
+      this.spawnTimer-=dt;
+      if(this.spawnTimer<=0){this.spawnTimer=5.5;if(this.enemies.length<3&&!this.journey.finished)this.spawnEnemy('cultist');}
+      return;
+    }
+    if(ritual||isCity){
+      const hasGuardian=this.enemies.some(e=>ENEMY_INFO[e.kind].isBoss);
+      if(!hasGuardian&&this.stageGuardians===0&&this.stageSeconds>=3){
+        const kind=isCity?'oracleboss':this.bossesSpawned%2===0?'veilboss':'oracleboss';
+        this.spawnEnemy(kind);this.bossesSpawned++;
+        this.showBanner(COPY[this.settings.lang].bossIncoming,COPY[this.settings.lang].bossNames[kind],'crimson',3.2);
+        this.audio.playBell(.43,110);
+        if(!this.pendingIntro)this.sayNarrator(kind==='veilboss'?'bossVeil':'bossOracle',0,'cyan');
+      }
+      this.spawnTimer-=dt;
+      if(this.spawnTimer<=0){
+        this.spawnTimer=3.8;
+        if(this.enemies.filter(e=>!ENEMY_INFO[e.kind].isBoss).length<4){
+          const kind=this.rng.next()<.55?'cultist':'hound';this.spawnEnemy(kind);
+        }
+      }
+      // Guardians have focused pacing; gifts/relics from their actual kills.
+      // Keep timed weapon drops available so the starting kit is not forced.
+      this.weaponDropTimer-=dt;
+      if(this.weaponDropTimer<=0)this.dropWeaponReward(this.playerPos,false);
+      return;
+    }
     const t = this.elapsed;
     const expectedWave = 1 + Math.floor(t / 24);
     if (expectedWave > this.wave) {
@@ -5999,7 +6126,12 @@ export class EmberEngine {
       const plan = this.getPressure();
       this.spawnTimer = plan.interval;
       const candidates = this.elapsed < 8 ? [this.pickEnemyKind()] : [this.pickEnemyKind(),this.pickEnemyKind(),this.pickEnemyKind()];
-      const kind = chooseThreat(candidates, this.enemies, plan.shooters, this.rng.next());
+      let kind = chooseThreat(candidates, this.enemies, plan.shooters, this.rng.next());
+      const goal=this.goalDefinition();
+      if(goal.kind==='elite'&&this.stageSeconds>10&&this.stageElite<goal.target&&!this.enemies.some(e=>isEliteObjective(e.kind))){
+        const biome=this.settings.arenaStyle;
+        kind=biome==='port'?'rlyeh':biome==='crypt'?'paladin':biome==='corridors'?'ripper':'flagellant';
+      }
       this.spawnEnemy(kind);
       if (plan.reinforcements && this.enemies.length < maxEnemies && ((kind === 'cultist' && this.wave >= 2) || isSiege)) {
         this.spawnEnemy(chooseThreat(candidates, this.enemies, plan.shooters, this.rng.next()));
@@ -6312,7 +6444,8 @@ export class EmberEngine {
     for(const enemy of this.enemies)if(meleeProfile(enemy.kind)&&enemy.chargeState!==0)activeMelee++;
     const meleeLimit=meleeConcurrency(this.difficulty,this.hp/Math.max(1,this.maxHp));
     let volleyGap=0;
-
+    const defend=this.goalDefinition().kind==='defend'&&!this.portalActive;
+    const contest=defend&&!defenseStatus(this.playerPos,this.sealCenter,[]).inside;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       const info = ENEMY_INFO[e.kind];
@@ -6474,7 +6607,7 @@ export class EmberEngine {
           lane.scale.z = attack.length * e.speed;
         }
         if (e.bundle.weakMat) e.bundle.weakMat.emissiveIntensity = attack.state === 1 ? 1.4 + attack.progress * 3 : 1.1;
-        if (e.actionTimer <= 0 && this.enemies.length < 22) {
+        if (e.actionTimer <= 0 && this.enemies.length < (this.runConfig.mode==='bossrush'||this.settings.arenaStyle==='city'?5:22)) {
           e.actionTimer = 6.8;
           this.spawnEnemy(this.rng.next() < 0.35 ? 'prophet' : 'cultist', e.pos);
         }
@@ -6505,15 +6638,25 @@ export class EmberEngine {
                 false,false,0.29,0,1,0x2e8f7b);
             }
           }
-          if (this.enemies.length < 22 && this.rng.next() < 0.38) {
+          if (this.enemies.length < (this.runConfig.mode==='bossrush'||this.settings.arenaStyle==='city'?5:22) && this.rng.next() < 0.38) {
             this.spawnEnemy('hound', new THREE.Vector3(e.pos.x, 0, e.pos.z));
           }
         }
       } else if (e.kind === 'prophet') {
-        e.orbitAngle += dt * 0.44 * slowFactor;
-        const desiredR = this.arenaRadius * 0.48;
-        e.pos.x += (Math.cos(e.orbitAngle) * desiredR - e.pos.x) * dt * 0.9;
-        e.pos.z += (Math.sin(e.orbitAngle) * desiredR - e.pos.z) * dt * 0.9;
+        e.orbitAngle+=dt*.40*slowFactor;
+        let ally:EnemyEntity|null=null,best=Infinity;
+        for(const other of this.enemies){
+          if(other===e||other.kind==='prophet'||other.kind==='squid'||ENEMY_INFO[other.kind].isBoss)continue;
+          const d=other.pos.distanceToSquared(this.playerPos);
+          if(d>25&&d<best){ally=other;best=d;}
+        }
+        let gx=this.playerPos.x+Math.cos(e.orbitAngle)*13,gz=this.playerPos.z+Math.sin(e.orbitAngle)*13;
+        if(ally){
+          const ax=ally.pos.x-this.playerPos.x,az=ally.pos.z-this.playerPos.z,n=Math.hypot(ax,az)||1;
+          gx=ally.pos.x+ax/n*3.1;gz=ally.pos.z+az/n*3.1;
+        }
+        const gdx=gx-e.pos.x,gdz=gz-e.pos.z,gd=Math.hypot(gdx,gdz)||1,step=Math.min(gd,e.speed*1.35*slowFactor*dt);
+        e.pos.x+=gdx/gd*step;e.pos.z+=gdz/gd*step;
         e.pos.y = 2.6 + Math.sin(e.age * 2.0 + e.bobSeed) * 0.35;
         if (e.bundle.telegraphRing) {
           e.bundle.telegraphRing.position.set(e.pos.x, 0.06, e.pos.z);
@@ -6583,8 +6726,8 @@ export class EmberEngine {
       } else if (e.kind === 'hound') {
         e.phaseCycle += dt * slowFactor;
         const lungeBoost = Math.sin(e.age * 4.5 + e.bobSeed) > 0.55 ? 1.65 : 0.92;
-        const flankX = dx * lungeBoost - dz * 0.35 * Math.sin(e.age * 3.1);
-        const flankZ = dz * lungeBoost + dx * 0.35 * Math.sin(e.age * 3.1);
+        const steer=roleApproach(e.kind,e.id,dx,dz,horizDist,this.playerVel.x,this.playerVel.z);
+        const flankX=steer.x*lungeBoost,flankZ=steer.z*lungeBoost;
         e.pos.x += flankX * e.speed * slowFactor * dt;
         e.pos.z += flankZ * e.speed * slowFactor * dt;
         e.pos.y = Math.max(0, Math.sin(e.age * 10 + e.bobSeed) * 0.45);
@@ -6604,7 +6747,9 @@ export class EmberEngine {
         }else if(t>=3.0&&t<3.7){
           e.chargeState=2;e.pos.addScaledVector(e.chargeDir,e.speed*3.05*slowFactor*dt);
         }else{
-          e.chargeState=0;e.pos.x+=dx*e.speed*.85*slowFactor*dt;e.pos.z+=dz*e.speed*.85*slowFactor*dt;
+          e.chargeState=0;
+          const steer=roleApproach(e.kind,e.id,dx,dz,horizDist,this.playerVel.x,this.playerVel.z);
+          e.pos.x+=steer.x*e.speed*.85*slowFactor*dt;e.pos.z+=steer.z*e.speed*.85*slowFactor*dt;
         }
         if(e.bundle.telegraphRing){
           e.bundle.telegraphRing.visible=e.chargeState===1;
@@ -6627,18 +6772,12 @@ export class EmberEngine {
           e.pos.z += dz * e.speed * 1.15 * slowFactor * dt;
         }
       } else if (e.kind === 'wraith') {
-        e.phaseCycle = (e.phaseCycle + dt * slowFactor) % 3.6;
-        if (e.phaseCycle > 3.0 && e.phaseCycle - dt * slowFactor <= 3.0) {
-          const flankAng = this.yaw + (this.rng.next() < 0.5 ? Math.PI * 0.45 : -Math.PI * 0.45);
-          e.pos.x = this.playerPos.x + Math.sin(flankAng) * 5.6;
-          e.pos.z = this.playerPos.z + Math.cos(flankAng) * 5.6;
-          this.spawnSparks(e.pos, 0x2e8f7b, 8);
-        } else {
-          e.pos.x += dx * e.speed * slowFactor * dt;
-          e.pos.z += dz * e.speed * slowFactor * dt;
-        }
-        const gy = groundHeightAt(e.pos.x, e.pos.z, this.arenaRadius, this.settings.arenaStyle);
-        e.pos.y = gy + 1.8 + Math.sin(e.age * 3.4 + e.bobSeed) * 0.35;
+        e.phaseCycle=(e.phaseCycle+dt*slowFactor)%3.6;
+        const steer=roleApproach(e.kind,e.id,dx,dz,horizDist,this.playerVel.x,this.playerVel.z);
+        const rush=e.phaseCycle>2.65&&horizDist>5?1.32:1;
+        e.pos.x+=steer.x*e.speed*rush*slowFactor*dt;e.pos.z+=steer.z*e.speed*rush*slowFactor*dt;
+        const gy=groundHeightAt(e.pos.x,e.pos.z,this.arenaRadius,this.settings.arenaStyle);
+        e.pos.y=gy+1.8+Math.sin(e.age*3.4+e.bobSeed)*.35;
       } else if (e.kind === 'brute') {
         const previous = e.phaseCycle;
         let t = (previous + dt * slowFactor) % 5.65;
@@ -6733,9 +6872,11 @@ export class EmberEngine {
           this.fireHostileVolley(e,'gargoyle',e.pos.clone().add(new THREE.Vector3(0,1.2,0)),0xff7a24);
         }
       } else {
-        // cultist, rlyeh
-        e.pos.x += dx * e.speed * slowFactor * dt;
-        e.pos.z += dz * e.speed * slowFactor * dt;
+        // Siege assault bodies seize the seal if the defender abandons it.
+        const sx=this.sealCenter.x-e.pos.x,sz=this.sealCenter.z-e.pos.z,sd=Math.hypot(sx,sz)||1;
+        const occupy=contest&&(e.kind==='cultist'||e.kind==='rlyeh')&&e.id%2===0;
+        const step=occupy&&sd<1.6?0:e.speed*slowFactor*dt;
+        e.pos.x+=(occupy?sx/sd:dx)*step;e.pos.z+=(occupy?sz/sd:dz)*step;
         if (info.flying) {
           e.pos.y = THREE.MathUtils.lerp(e.pos.y, this.playerPos.y + 1.35 + Math.sin(e.age * 3.2 + e.bobSeed) * 0.35, dt * 2.2);
         } else {
@@ -6898,7 +7039,7 @@ export class EmberEngine {
   }
 
   private damagePlayer(amount: number, sourceLabel?: string): void {
-    if (this.invulnTimer > 0 || this.phase !== 'playing') return;
+    if (this.invulnTimer > 0 || this.phase !== 'playing' || this.journey.finished) return;
     if (this.veilActive) {
       this.veilActive = false;
       this.invulnTimer = 1.1;
@@ -7568,7 +7709,8 @@ export class EmberEngine {
             const fx = p.effects;
             if (!isCrit && fx.critChance > 0) isCrit = this.rng.next() < fx.critChance;
             const protectedAura = this.isProtectedByProphet(e) && !isCrit;
-            const shieldMult = (e.shielded || protectedAura) && !isCrit ? 0.35 : 1.0;
+            const shielded=e.shielded&&(e.kind!=='paladin'||frontalShield(e.bundle.group.rotation.y,p.vel.x,p.vel.z));
+            const shieldMult = (shielded || protectedAura) && !isCrit ? 0.35 : 1.0;
             const critFactor = isCrit ? fx.critScale * p.critBonus * (isHeadshot ? 1.12 : 1) : 1;
             const execRank = fx.executeRank;
             const execMult =
@@ -7730,6 +7872,7 @@ export class EmberEngine {
       e.pos.z += hitDir.z * kbPush;
     }
     if (isHeadshot) {
+      if(!this.trainingMode)this.stagePrecision++;
       this.activateTalent('surgeon');
       this.headshotFlash = 1.0;
       e.staggerTimer = Math.max(e.staggerTimer, info.isBoss ? 0.14 : 0.38);
@@ -7813,6 +7956,8 @@ export class EmberEngine {
 
       this.kills++;
       this.stageKills++;
+      if(info.isBoss){this.stageGuardians++;if(this.runConfig.mode==='bossrush')this.wave++;}
+      if(isEliteObjective(e.kind))this.stageElite++;
       if (e.burnTimer > 0) this.activateTalent('inquisitor');
       if (this.runConfig.hero === 'maiden' && this.talentUntil > this.elapsed) this.sanity = Math.min(100,this.sanity + talentMastery('maiden',this.talentActivations).sanity);
       if (!this.trainingMode && ++this.dropKills >= DROP_KILLS) this.dropWeaponReward(pos, info.isBoss);
@@ -7933,8 +8078,7 @@ export class EmberEngine {
           this.journey = { ...this.journey, finished: true };
           this.invulnTimer = 2;
         }
-        this.portalActive = finalBoss || this.settings.arenaStyle !== 'city';
-        this.arena.setPortalActive(this.portalActive);
+        this.updateStageObjective(0);
         this.pendingShopTimer = finalBoss ? 0 : 2.2;
         this.shake = Math.max(this.shake, 0.38);
         this.shakeCrit = Math.max(this.shakeCrit, 0.62);
@@ -8942,7 +9086,12 @@ export class EmberEngine {
         type: 'weaponDrop',
       });
     }
-    if (this.portalActive) {
+    if(!this.trainingMode&&this.goalDefinition().kind==='defend'&&!this.portalActive){
+      const dx=this.sealCenter.x-this.playerPos.x,dz=this.sealCenter.z-this.playerPos.z;
+      radarBlips.push({x:Math.max(-.96,Math.min(.96,(dx*rightX+dz*rightZ)/radarRange)),
+        y:Math.max(-.96,Math.min(.96,(dx*fwdX+dz*fwdZ)/radarRange)),type:'seal'});
+    }
+    if (!this.trainingMode) {
       const dx = this.arena.portalGroup.position.x - this.playerPos.x;
       const dz = this.arena.portalGroup.position.z - this.playerPos.z;
       radarBlips.push({
@@ -9063,9 +9212,13 @@ export class EmberEngine {
         bearing: this.yaw + Math.atan2(this.bellEcho.position.x - this.playerPos.x, this.playerPos.z - this.bellEcho.position.z),
         range: Math.round(this.bellEcho.position.distanceTo(this.playerPos)),
       } : null,
-      gateRemaining: Math.max(0, 12 + this.circleStage * 2 - this.stageKills),
+      gateRemaining: Math.ceil(Math.max(0,this.goalProgress().target-this.goalProgress().value)),
+      stageObjective:{...this.goalProgress(),...((this.goalDefinition().kind==='defend')?defenseStatus(this.playerPos,this.sealCenter,this.enemies):{})},
+      portalGuide:portalDirection(this.yaw,this.playerPos,this.arena.portalGroup.position),
+      sealGuide:portalDirection(this.yaw,this.playerPos,this.sealCenter),
+      runMode:this.runConfig.mode,dailyTrial:dailyChallenge(this.currentSeed),
       portalActive: this.portalActive,
-      nearPortal: this.nearPortal,
+      nearPortal: this.portalReachable(),
       secretFound: this.secretFound,
       nearSecret: this.nearSecret,
       activeEvent: this.activeEvent ? { ...this.activeEvent } : null,

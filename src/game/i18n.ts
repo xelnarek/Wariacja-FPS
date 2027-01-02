@@ -472,9 +472,9 @@ export const COPY: Record<Lang, CopyDict> = {
     },
     modes: {
       survival: { label: 'Wyprawa Kręgów', desc: 'Przejdź przez sześć kręgów. Zbieraj relikty i rozstrzygnij los dzwonnika.' },
-      bossrush: { label: 'Rytuał Strażników', desc: 'Kardynał i Awatar wracają częściej. Szykuj się na kolejne pojedynki.' },
-      daily: { label: 'Szept Dnia', desc: 'Wszyscy zaczynają z tym samym ziarnem losowania. Nowe wyzwanie o północy UTC.' },
-      siege: { label: 'Oblężenie Zaćmienia', desc: 'Liczniejsze hordy i szybsze posiłki. Zbieraj wrogów w grupy i przebijaj ich szeregi.' },
+      bossrush: { label: 'Rytuał Strażników', desc: 'Każdy krąg wymaga zwycięstwa nad Strażnikiem. Mały oddział eskorty, kolejne pojedynki i finałowy Awatar.' },
+      daily: { label: 'Szept Dnia', desc: 'Wspólne dzienne ziarno i próba precyzji, elit lub wytrwania. Nowe wyzwanie o północy UTC.' },
+      siege: { label: 'Oblężenie Zaćmienia', desc: 'Utrzymaj Pieczęć, powstrzymaj hordy i oczyść jej wnętrze. Brama wymaga czasu rytuału oraz zabójstw.' },
     },
     difficulties: {
       normal: 'Normalny',
@@ -1149,9 +1149,9 @@ export const COPY: Record<Lang, CopyDict> = {
     },
     modes: {
       survival: { label: 'Circle Expedition', desc: '6 portal-linked horror locations, secrets, amulets & bosses.' },
-      bossrush: { label: 'Guardian Ritual', desc: 'Frequent Cardinal & Avatar encounters.' },
-      daily: { label: 'Daily Whisper', desc: 'Shared daily UTC seed.' },
-      siege: { label: 'Eclipse Siege', desc: 'Dense cultist swarms & rapid ascension.' },
+      bossrush: { label: 'Guardian Ritual', desc: 'One guardian per circle, limited escorts and a final Avatar duel.' },
+      daily: { label: 'Daily Whisper', desc: 'Shared daily UTC seed; precision, elite hunt or endurance trial.' },
+      siege: { label: 'Eclipse Siege', desc: 'Defend the ritual seal against swarms; earn gate access with ritual time and kills.' },
     },
     difficulties: {
       normal: 'Normal',
