@@ -21,6 +21,7 @@ import {
 } from './types';
 import type { ProceduralTextures } from './textures';
 import { RARITY_COLORS, type WeaponDropSpec } from './worldRules';
+import { skinBossTentacle } from './bossMotion';
 import { attachOrnament, makeOrnamentMaterial } from './weaponFinish';
 
 export interface EnemyMeshBundle {
@@ -36,6 +37,7 @@ export interface EnemyMeshBundle {
     jaw?: THREE.Object3D;
     mandibles?: THREE.Object3D[];
     tentacles?: THREE.Object3D[];
+    bossJoints?: THREE.Bone[][];
     legs?: THREE.Object3D[];
     petals?: THREE.Object3D[];
     wings?: THREE.Object3D[];
@@ -1309,6 +1311,8 @@ export function buildEnemyModel(kind: EnemyKind, tex: ProceduralTextures): Enemy
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
       const tChain = makeTentacleChain(a, 1.15, -0.3, 2.5, 0.18, bodyMat, bloodFleshMat);
+      const tube=tChain.children[0] as THREE.Mesh;
+      (parts.bossJoints??=[]).push(skinBossTentacle(tChain,tube,2.5));
       group.add(tChain);
       tentacles.push(tChain);
     }

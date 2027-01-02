@@ -1,3 +1,6 @@
+import {loadRlyehAsset,attachRlyehAsset,animateRlyehAsset,updateRlyehDetails} from './rlyehAsset';
+import {attachArachnidAsset,loadArachnidAsset,loadArachnidHighTemplate,animateArachnidVisuals,arachnidHighBudget,selectArachnidDetail,type ArachnidVisualRig} from './arachnidAsset';
+import {poseBoss} from './bossMotion';
 import { Cinematic, filmBit, filmVoice, type Film } from './cinematic';
 import { EMBER_LIMIT, EmberBatch, EmberParticle } from './emberBatch';
 import { BellEcho, echoStage, forgetEcho, recordFootsteps, summonEcho } from './bellEcho';
@@ -769,6 +772,12 @@ export class EmberEngine {
   private houndHighPending=false;
   private houndHighRetryAt=0;
   private houndLODAccum=0;
+  private arachnidRigs=new WeakMap<THREE.Group,ArachnidVisualRig>();
+  private arachnidHighTemplate:THREE.Group|null=null;
+  private arachnidHighPending=false;
+  private arachnidHighRetryAt=0;
+  private arachnidLODAccum=0;
+  private rlyehLODAccum=0;
   private lastTickPhase: GamePhase | null = null;
   private lastTickCovered = false;
   private hudAccum = 0;
@@ -1733,7 +1742,7 @@ export class EmberEngine {
       this.showcaseHero.group.position.set(0, groundHeightAt(0, 4.6, this.arenaRadius, next.arenaStyle), 4.6);
     }
     if(controlChanged&&this.effectiveTouch)this.exitPointerLock();
-    if(controlChanged||qualChanged)this.updateHoundDetail(0,true);
+    if(controlChanged||qualChanged){this.updateHoundDetail(0,true);this.updateArachnidDetail(0,true);this.updateRlyehDetail(0,true);}
     if(controlChanged||qualChanged||scaleChanged||autoDprChanged)this.emitHud();
   }
 
@@ -3657,6 +3666,8 @@ export class EmberEngine {
       else if(restoredEnemy.kind==='brute')this.activateBruteAsset(restoredEnemy);
       else if(restoredEnemy.kind==='hound')this.activateHoundAsset(restoredEnemy);
       else if(restoredEnemy.kind==='ripper')this.activateRipperAsset(restoredEnemy);
+      else if(restoredEnemy.kind==='arachnid')this.activateArachnidAsset(restoredEnemy);
+      else if(restoredEnemy.kind==='rlyeh')this.activateRlyehAsset(restoredEnemy);
     }
     for (const {pos, vel, hitIds, ...p} of c.projectiles) {
       const speed = vector(vel).length();
@@ -6057,6 +6068,8 @@ export class EmberEngine {
     else if(kind==='brute')this.activateBruteAsset(enemy);
     else if(kind==='hound')this.activateHoundAsset(enemy);
     else if(kind==='ripper')this.activateRipperAsset(enemy);
+    else if(kind==='arachnid')this.activateArachnidAsset(enemy);
+    else if(kind==='rlyeh')this.activateRlyehAsset(enemy);
   }
 
   private activateCentipedeAsset(enemy: EnemyEntity): void {
@@ -6103,6 +6116,50 @@ export class EmberEngine {
       enemy.bundle.parts.bell=rig.arm;
       enemy.bundle.parts.legs=rig.legs;
     }).catch(error=>console.warn('[Wariacja FPS] Ripper model unavailable; keeping fallback.',error));
+  }
+
+  private activateRlyehAsset(enemy:EnemyEntity):void {
+    void loadRlyehAsset().then(model=>{
+      if(this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='rlyeh'||!enemy.bundle.weakPoint||enemy.bundle.group.getObjectByName('AuthoredRlyehGLB'))return;
+      const rig=attachRlyehAsset(enemy.bundle.group,model,enemy.bundle.weakPoint);
+      if(!rig)return;
+      enemy.bundle.bodyMat=rig.bodyMat;
+      enemy.bundle.weakMat=rig.weakMat;
+      enemy.bundle.parts.tentacles=undefined;
+      enemy.bundle.parts.legs=undefined;
+    }).catch(error=>console.warn('[Wariacja FPS] Rlyeh model unavailable; keeping fallback.',error));
+  }
+  private updateRlyehDetail(dt:number,force=false):void {
+    this.rlyehLODAccum+=dt;if(!force&&this.rlyehLODAccum<.15)return;this.rlyehLODAccum=0;
+    updateRlyehDetails(this.enemies,this.playerPos,this.isSoftwareGl?0:this.settings.quality==='ultra'?(this.mobileGpu?1:2):this.settings.quality==='high'&&!this.mobileGpu?1:0);
+  }
+
+  private requestArachnidDetail():void {
+    if(this.disposed||this.arachnidHighPending||this.arachnidHighTemplate||performance.now()<this.arachnidHighRetryAt||arachnidHighBudget(this.settings.quality,this.mobileGpu,this.isSoftwareGl)===0)return;
+    this.arachnidHighPending=true;
+    void loadArachnidHighTemplate().then(template=>{if(!this.disposed)this.arachnidHighTemplate=template;}).catch(err=>{this.arachnidHighRetryAt=performance.now()+15000;console.warn('[Wariacja FPS] Arachnid detail unavailable.',err);}).finally(()=>{this.arachnidHighPending=false;});
+  }
+  private activateArachnidAsset(enemy:EnemyEntity):void {
+    this.requestArachnidDetail();
+    void loadArachnidAsset().then(model=>{
+      if(this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='arachnid'||this.arachnidRigs.has(enemy.bundle.group)||!enemy.bundle.weakPoint)return;
+      const rig=attachArachnidAsset(enemy.bundle.group,model,enemy.bundle.weakPoint);
+      if(!rig)return;
+      this.arachnidRigs.set(enemy.bundle.group,rig);
+      enemy.bundle.bodyMat=rig.bodyMat;enemy.bundle.weakMat=rig.weakMat;enemy.bundle.parts.legs=rig.legs;enemy.bundle.parts.mandibles=rig.mandibles;
+    }).catch(err=>console.warn('[Wariacja FPS] Arachnid model unavailable; keeping fallback.',err));
+  }
+  private updateArachnidDetail(dt:number,force=false):void {
+    this.arachnidLODAccum+=dt;if(!force&&this.arachnidLODAccum<.15)return;this.arachnidLODAccum=0;
+    const capacity=arachnidHighBudget(this.settings.quality,this.mobileGpu,this.isSoftwareGl);
+    const template=this.arachnidHighTemplate;
+    const candidates=this.enemies.filter(e=>e.kind==='arachnid'&&this.arachnidRigs.has(e.bundle.group));
+    if(capacity&&candidates.length&&!template)this.requestArachnidDetail();
+    const detailed=template?selectArachnidDetail(candidates.map(e=>({id:e.id,distanceSq:e.pos.distanceToSquared(this.playerPos),detailed:this.arachnidRigs.get(e.bundle.group)!.detailed})),capacity):new Set<number>();
+    for(const enemy of candidates){
+      const rig=this.arachnidRigs.get(enemy.bundle.group)!;
+      rig.setDetail(!!template&&detailed.has(enemy.id)&&rig.prepareDetail(template));
+    }
   }
 
   private requestHoundDetail():void {
@@ -6630,19 +6687,20 @@ export class EmberEngine {
         if (e.kind === 'oracleboss') e.bundle.parts.ring.rotation.z = e.age * 0.62;
         else e.bundle.parts.ring.rotation.z += dt * 1.5;
       }
-      if (e.bundle.parts.petals) {
-        const openAmt = e.shielded ? -0.45 : 0.28;
-        e.bundle.parts.petals.forEach((p, idx) => {
-          p.rotation.x = THREE.MathUtils.lerp(p.rotation.x, openAmt + Math.sin(e.age * 2 + idx) * 0.08, dt * 4);
-        });
+      if(e.kind==='veilboss'||e.kind==='oracleboss'){
+        poseBoss(e.bundle.parts,e.kind,{age:e.age,phaseCycle:e.phaseCycle,actionTimer:e.actionTimer,shielded:e.shielded,enraged:e.enraged,staggerTimer:e.staggerTimer,delta:dt});
       }
-      animateEnemyVisuals(e.bundle,e.kind,{
+      const visualFrame={
         age:e.age,bobSeed:e.bobSeed,moveFactor:e.speed/Math.max(.1,info.speed),
         hitFlash:e.hitFlash,staggerTimer:e.staggerTimer,staggerDirX:e.staggerDirX,staggerDirZ:e.staggerDirZ,
         chargeState:e.chargeState,phaseCycle:e.phaseCycle,enraged:e.enraged,
         // Existing lookAt/stagger already handles root motion and authoritative hit points.
         preserveRoot:true
-      });
+      };
+      const arachnidRig=this.arachnidRigs.get(e.bundle.group);
+      if(arachnidRig)animateArachnidVisuals(arachnidRig,visualFrame,e.actionTimer);
+      else animateEnemyVisuals(e.bundle,e.kind,visualFrame);
+      if(e.kind==='rlyeh')animateRlyehAsset(e.bundle.group,visualFrame);
 
       const dy = Math.abs(e.pos.y - (this.playerPos.y + 1.0));
       const canStrike = e.staggerTimer <= 0 && e.chargeState !== 1 &&
@@ -6703,6 +6761,8 @@ export class EmberEngine {
     }
 
     this.updateHoundDetail(dt);
+    this.updateArachnidDetail(dt);
+    this.updateRlyehDetail(dt);
     if (!bossActiveLight) this.bossLight.intensity = 0;
   }
 

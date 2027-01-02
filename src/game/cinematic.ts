@@ -1,3 +1,4 @@
+import {poseBoss} from './bossMotion';
 import * as THREE from 'three/webgpu';
 import { buildEnemyModel } from './models';
 import { releaseTree } from './sceneResources';
@@ -98,7 +99,7 @@ export class Cinematic {
         subject.position.y=-1.85*(1-reveal)+Math.sin(t*1.7)*.14;
         subject.rotation.y=(warm ? -.53 : .42)*(1-reveal)+Math.sin(t)*.08;
         if(boss.parts.ring) boss.parts.ring.rotation.z=t*.53;
-        boss.parts.petals?.forEach((part,i)=>{part.rotation.x=.93*(1-reveal)+.14*Math.sin(t*2+i);});
+        poseBoss(boss.parts,kind,{age:t,phaseCycle:reveal*.85,actionTimer:.7*(1-reveal),shielded:reveal<.4,enraged:false,staggerTimer:0});
         boss.parts.tentacles?.forEach((part,i)=>{part.rotation.x=.23*Math.sin(t*2+i);});
         if(boss.weakMat) boss.weakMat.emissiveIntensity=.75+1.6*reveal+.38*Math.sin(t*4);
         const sweep=smooth(p);
