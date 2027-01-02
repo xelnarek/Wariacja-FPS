@@ -19,7 +19,7 @@ import {backgroundDue, TopScores} from './menuBudget';
 import {renderBounds,governResolution,shadowMapSize,mobileGraphics,markerHeight} from './renderBudget';
 import {loadBruteAsset,attachBruteAsset} from './bruteAsset';
 import {loadRipperAsset,attachRipperAsset} from './ripperAsset';
-import {loadCultistAsset,attachCultistAsset} from './cultistAsset';
+import {loadCultistAsset,attachCultistAsset,type CultistVisualRig} from './cultistAsset';
 import {WeaponImpactVisuals} from './weaponImpact';
 import {makeSpellCore} from './weaponSculpt';
 import { WEAPON_FEEDBACK } from './weaponFeedback';
@@ -786,6 +786,10 @@ export class EmberEngine {
   private disposed = false;
   private lastTime = 0;
   private menuCovered = false;
+  private cultistRigs=new WeakMap<THREE.Group,CultistVisualRig>();
+  private cultistPending=new WeakSet<THREE.Group>();
+  private cultistWanted=new Set<number>();
+  private cultistRetryAt=0;
   private houndRigs=new WeakMap<THREE.Group,HoundVisualRig>();
   private houndHighTemplate:THREE.Group|null=null;
   private houndHighPending=false;
@@ -3862,6 +3866,7 @@ export class EmberEngine {
       this.scene.add(mesh.group);
       this.blackHoles.push({...h, ...mesh, pos: vector(pos)});
     }
+    this.updateEnemyDetail(0,true);
     this.rng.reseed(c.rng);
     if (['gift', 'shop', 'camp', 'curio', 'amulet', 'circlemap', 'deathsdoor'].includes(c.phase)) this.phase = c.phase;
   }
@@ -6275,8 +6280,7 @@ export class EmberEngine {
     if (!this.trainingMode && (kind === 'veilboss' || kind === 'oracleboss') && !(this.seenFilms & filmBit[kind])) {
       this.pendingIntro = kind;
     }
-    if(kind==='cultist')this.activateCultistAsset(enemy);
-    else if (kind === 'centipede') this.activateCentipedeAsset(enemy);
+    if (kind === 'centipede') this.activateCentipedeAsset(enemy);
     else if(kind==='brute')this.activateBruteAsset(enemy);
     else if(kind==='hound')this.activateHoundAsset(enemy);
     else if(kind==='ripper')this.activateRipperAsset(enemy);
@@ -6331,19 +6335,24 @@ export class EmberEngine {
   }
 
   private activateCultistAsset(enemy:EnemyEntity):void {
+    const group=enemy.bundle.group;
+    if(this.cultistPending.has(group)||performance.now()<this.cultistRetryAt)return;
+    this.cultistPending.add(group);
     void loadCultistAsset().then(model=>{
       if(this.disposed||!this.enemies.includes(enemy)||enemy.kind!=='cultist'
-        ||!enemy.bundle.weakPoint||enemy.bundle.group.getObjectByName('AuthoredCultistGLB'))return;
-      const rig=attachCultistAsset(enemy.bundle.group,model,enemy.bundle.weakPoint);
+        ||!enemy.bundle.weakPoint||!this.cultistWanted.has(enemy.id)||this.cultistRigs.has(group))return;
+      const rig=attachCultistAsset(group,model,enemy.bundle.weakPoint);
       if(!rig){
+        this.cultistRetryAt=performance.now()+15000;
         console.warn('[Wariacja FPS] Cultist GLB is missing required pivots or materials; keeping procedural fallback.');
         return;
       }
-      enemy.bundle.bodyMat=rig.bodyMat;
-      enemy.bundle.weakMat=rig.weakMat;
-      // Original attack timing drives the imported left/right claw pivots.
-      enemy.bundle.parts.attackArms=rig.attackArms;
-    }).catch(error=>console.warn('[Wariacja FPS] Cultist GLB failed to load; keeping procedural fallback.',error));
+      this.cultistRigs.set(group,rig);
+      rig.setDetail(enemy.bundle,true);
+    }).catch(error=>{
+      this.cultistRetryAt=performance.now()+15000;
+      console.warn('[Wariacja FPS] Cultist GLB failed to load; keeping procedural fallback.',error);
+    }).finally(()=>this.cultistPending.delete(group));
   }
   private activateRlyehAsset(enemy:EnemyEntity):void {
     void loadRlyehAsset().then(model=>{
@@ -6395,12 +6404,15 @@ export class EmberEngine {
     const quality=this.settings.quality,touch=this.mobileGpu,software=this.isSoftwareGl;
     const candidates:EnemyDetailCandidate[]=[];
     const now=performance.now();
-    if(enemyDetailBudget(quality,touch,software).slots>0)for(const e of this.enemies){
+    for(const e of this.enemies){
       const group=e.bundle.group;
       if(this.incompatibleHigh.has(group))continue;
       let detailed:boolean|undefined;
       const kind=e.kind;
-      if(kind==='hound'){
+      if(kind==='cultist'){
+        detailed=this.cultistRigs.get(group)?.detailed??false;
+      }else if(!enemyDetailBudget(quality,touch,software).slots)continue;
+      else if(kind==='hound'){
         if(!this.houndHighTemplate&&!this.houndHighPending&&now<this.houndHighRetryAt)continue;
         detailed=this.houndRigs.get(group)?.detailed;
       }else if(kind==='arachnid'){
@@ -6412,9 +6424,14 @@ export class EmberEngine {
       if(detailed!==undefined)candidates.push({id:e.id,kind,detailed,distanceSq:(e.pos.x-this.playerPos.x)**2+(e.pos.z-this.playerPos.z)**2});
     }
     const selected=selectEnemyDetails(candidates,quality,touch,software);
+    this.cultistWanted=selected;
     for(const enemy of this.enemies){
       const group=enemy.bundle.group, want=selected.has(enemy.id);
-      if(enemy.kind==='hound'){
+      if(enemy.kind==='cultist'){
+        const rig=this.cultistRigs.get(group);
+        if(rig)rig.setDetail(enemy.bundle,want);
+        else if(want)this.activateCultistAsset(enemy);
+      }else if(enemy.kind==='hound'){
         const rig=this.houndRigs.get(group);
         if(!rig)continue;
         if(want&&!this.houndHighTemplate)this.requestHoundDetail();

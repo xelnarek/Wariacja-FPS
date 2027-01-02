@@ -14,7 +14,7 @@ function syntheticAsset(omitSecondArm = false) {
   const weakMaterial = new THREE.MeshStandardMaterial({ name: 'WEAKPOINT_Cultist_Living_Crux' });
   const body = mesh('CULTIST_BODY_RUNTIME', bodyMaterial);
   body.position.set(0, 1.15, 0);
-  model.add(body);
+  const multiPrimitive=new THREE.Group();multiPrimitive.name='CULTIST_BODY_RUNTIME';body.name='FleshPrimitive';multiPrimitive.add(body);model.add(multiPrimitive);
   const weak = mesh('WEAKPOINT_CULTIST_CORE', weakMaterial);
   weak.position.set(0.086, 1.78, 0.418);
   model.add(weak);

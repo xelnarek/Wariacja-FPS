@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { DRACOLoader, DRACO_GLTF_CONFIG } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { retainTemplateGeometry } from './sceneResources';
+import type { EnemyMeshBundle } from './models';
 
 let template: Promise<THREE.Group> | null = null;
 
@@ -72,7 +73,9 @@ function makeCleanHinge(model: THREE.Group, pivot: THREE.Object3D): THREE.Group 
 export interface CultistVisualRig {
   bodyMat: THREE.MeshStandardMaterial;
   weakMat: THREE.MeshStandardMaterial;
-  visualWeakPoint: THREE.Mesh;
+  visualWeakPoint: THREE.Object3D;
+  detailed: boolean;
+  setDetail(bundle: EnemyMeshBundle, enabled: boolean): void;
   attackArms: THREE.Object3D[];
 }
 
@@ -88,16 +91,17 @@ export function attachCultistAsset(
 ): CultistVisualRig | null {
   if (parent.getObjectByName('AuthoredCultistGLB')) return null;
 
-  const body = findNode(model, 'CULTIST_BODY_RUNTIME') as THREE.Mesh | undefined;
-  const visualWeakPoint = findNode(model, 'WEAKPOINT_CULTIST_CORE') as THREE.Mesh | undefined;
+  const body = findNode(model, 'CULTIST_BODY_RUNTIME');
+  const visualWeakPoint = findNode(model, 'WEAKPOINT_CULTIST_CORE');
   const pivots = [0, 1].map(index =>
     findNode(model, 'RUNTIME_CULTIST_ATTACK_ARM_' + index)
   );
 
-  if (!body?.isMesh || !visualWeakPoint?.isMesh || pivots.some(pivot => !pivot)
+  // GLTFLoader represents multi-primitive meshes as Groups, not Mesh.
+  if (!body || !visualWeakPoint || pivots.some(pivot => !pivot)
     || !firstStandard(body) || !firstStandard(visualWeakPoint)) return null;
 
-  const fallback = [...parent.children];
+  const fallback = parent.children.map(object => ({object, visible: object.visible}));
   const materialCopies = new Map<THREE.Material, THREE.Material>();
   const ownMaterial = (material: THREE.Material): THREE.Material => {
     let copy = materialCopies.get(material);
@@ -137,8 +141,23 @@ export function attachCultistAsset(
     makeCleanHinge(model, pivot)
   );
 
-  fallback.forEach(object => { object.visible = false; });
+  fallback.forEach(({object}) => { object.visible = false; });
   parent.updateWorldMatrix(true, true);
 
-  return { bodyMat, weakMat, visualWeakPoint, attackArms };
+  // Save the original visual rig once. The combat weakpoint is never replaced.
+  let original: Pick<EnemyMeshBundle,'bodyMat'|'weakMat'> & {attackArms: EnemyMeshBundle['parts']['attackArms']} | undefined;
+  return { bodyMat, weakMat, visualWeakPoint, attackArms, detailed:true,
+    setDetail(bundle, enabled) {
+      original ??= {bodyMat:bundle.bodyMat,weakMat:bundle.weakMat,attackArms:bundle.parts.attackArms};
+      if(this.detailed===enabled && bundle.bodyMat===(enabled?bodyMat:original.bodyMat))return;
+      const nextBody=enabled?bodyMat:original.bodyMat, nextWeak=enabled?weakMat:original.weakMat;
+      nextBody.emissive.copy(bundle.bodyMat.emissive);
+      nextBody.emissiveIntensity=bundle.bodyMat.emissiveIntensity;
+      if(nextWeak&&bundle.weakMat)nextWeak.emissiveIntensity=bundle.weakMat.emissiveIntensity;
+      bundle.bodyMat=nextBody;bundle.weakMat=nextWeak;
+      bundle.parts.attackArms=enabled?attackArms:original.attackArms;
+      fallback.forEach(({object,visible})=>{object.visible=!enabled&&visible;});
+      model.visible=enabled;this.detailed=enabled;
+    }
+  };
 }
