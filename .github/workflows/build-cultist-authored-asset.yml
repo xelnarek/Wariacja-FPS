@@ -62,5 +62,9 @@ jobs:
             echo "No generated asset changes to commit."
           else
             git commit -m "Generate authored Cultist Blender asset [skip ci]"
+            # Code edits may land while Blender renders. Rebase the generated
+            # binary commit onto the latest feature branch before publishing.
+            git fetch origin cultist-authored-glb-2027-01-02
+            git rebase origin/cultist-authored-glb-2027-01-02
             git push origin HEAD:cultist-authored-glb-2027-01-02
           fi
