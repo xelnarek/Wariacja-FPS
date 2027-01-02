@@ -56,6 +56,7 @@ describe('Authored Cultist asset adapter', () => {
     expect(fallback.visible).toBe(false);
     expect(parent.getObjectByName('AuthoredCultistGLB')).toBe(model);
     expect(rig!.bodyMat).not.toBe(bodyMaterial);
+    expect(rig!.bodyMat.name).toMatch(/Flesh/i);
     expect(rig!.weakMat).not.toBe(weakMaterial);
   });
 
