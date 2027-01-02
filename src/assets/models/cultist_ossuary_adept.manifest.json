@@ -5,7 +5,7 @@
   "format": "GLB",
   "forward": "+Z",
   "target_height_m": 2.45,
-  "runtime_lod0_triangles": 28379,
+  "runtime_lod0_triangles": 28380,
   "source_highpoly_triangles": 195872,
   "materials": [
     "Cultist_Flesh_Wet_Burgundy",
