@@ -2250,28 +2250,51 @@ export function buildWeaponPreviewRig(
   mode: FocusMode,
   skinId: WeaponSkinId,
   chromaId: WeaponChromaId
-): { group: THREE.Group; update: (t: number) => void; dispose: () => void } {
+) {
   const armoryMaps=createArmorySurfaces(256);
   const rig = buildGauntletRig(skinId, mode, chromaId, undefined,undefined,armoryMaps);
   const group = new THREE.Group();
-  rig.root.position.set(0.05, -0.02, 0.24);
-  rig.root.rotation.set(0.08, 0.45, 0);
-  rig.root.scale.setScalar(1.95);
-  rig.flare.visible = false;
-  rig.flareCore.visible = false;
-  rig.slashRibbon.visible = false;
   group.add(rig.root);
-
+  // Only the selected weapon belongs on the turntable. Hands stay in the FPS view.
+  const forms = Object.values(rig.weaponForms);
+  for (const child of rig.root.children) child.visible = forms.some(f => f === child && f.visible);
+  rig.root.traverse(o => { if (o.name === 'HeldGripGlove') o.visible = false; });
+  let current = mode;
+  let diameter = 1, height = 1;
+  function select(next: FocusMode, skin: WeaponSkinId, chroma: WeaponChromaId) {
+    current = next;
+    rig.setFocusVisual(next, false, skin, chroma);
+    rig.root.position.setScalar(0);
+    group.scale.setScalar(1);
+    group.rotation.set(0,0,0);
+    rig.weaponForms.plaguebell.rotation.z = 0;
+    rig.censerHead.rotation.y = 0;
+    group.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const part = new THREE.Box3();
+    rig.weaponForms[next].traverseVisible(obj => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      box.union(part.copy(obj.geometry.boundingBox!).applyMatrix4(obj.matrixWorld));
+    });
+    box.getCenter(rig.root.position).negate();
+    const size = box.getSize(new THREE.Vector3());
+    // Envelope of the full rotation, with a slight downward viewing angle.
+    diameter = Math.hypot(size.x,size.z);
+    height = size.y + diameter * .15;
+    group.rotation.x = .15;
+  }
+  select(mode,skinId,chromaId);
   return {
-    group,
+    group, select,
+    fit: (aspect: number) => {
+      group.scale.setScalar(Math.min(1.76 * aspect / diameter, 1.48 / height));
+    },
     update: (t: number) => {
-      rig.core.rotation.y = t * 1.4;
-      rig.ring.rotation.z = t * 1.1;
-      rig.ring2.rotation.y = -t * 0.9;
-      if (rig.weaponForms.plaguebell?.visible) {
+      if (current === 'plaguebell') {
         rig.weaponForms.plaguebell.rotation.z = Math.sin(t * 2.2) * 0.14;
       }
-      if (rig.weaponForms.emberstar?.visible) {
+      if (current === 'emberstar') {
         rig.censerHead.rotation.y = t * 1.6;
       }
     },

@@ -75,19 +75,19 @@ function WeaponPreview3D({
   mode,
   skin,
   chroma,
+  reduced,
   lang,
 }: {
   mode: FocusMode;
   skin: WeaponSkinId;
   chroma: WeaponChromaId;
+  reduced: boolean;
   lang: Lang;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const rigRef = useRef<{ group: THREE.Group; update: (t: number) => void; dispose: () => void } | null>(null);
-  const sceneRef = useRef<THREE.Scene | null>(null);
-  const dragRef = useRef<{ down: boolean; x: number; yaw: number }>({ down: false, x: 0, yaw: 0.4 });
+  const selectRef = useRef<((m: FocusMode, s: WeaponSkinId, c: WeaponChromaId) => void) | null>(null);
+  const dragRef = useRef<{ down: boolean; x: number; yaw: number }>({ down: false, x: 0, yaw: 1.2 });
   const [fallback, setFallback] = useState(false);
-  const rigKeyRef = useRef('');
 
   useEffect(() => {
     const host = hostRef.current;
@@ -104,11 +104,10 @@ function WeaponPreview3D({
     const w = Math.max(200, host.clientWidth || 320);
     const h = Math.max(150, host.clientHeight || 190);
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c0910);
-    sceneRef.current = scene;
 
-    const camera = new THREE.PerspectiveCamera(42, w / h, 0.05, 10);
-    camera.position.set(0, 0.14, 1.55);
+
+    const camera = new THREE.OrthographicCamera(-w/h,w/h,1,-1,.05,30);
+    camera.position.z = 10;
 
     const hemi = new THREE.HemisphereLight(0x8a70b0, 0x302226, 1.6);
     const key = new THREE.DirectionalLight(0xffe0b5, 2.2);
@@ -117,24 +116,27 @@ function WeaponPreview3D({
     rim.position.set(-2.5, 1.5, -2.0);
     scene.add(hemi, key, rim);
 
-    const mountRig = () => {
-      if (rigRef.current) {
-        scene.remove(rigRef.current.group);
-        rigRef.current.dispose();
-      }
-      const nextRig = buildWeaponPreviewRig(mode, skin, chroma);
-      rigRef.current = nextRig;
-      rigKeyRef.current=mode+'|'+skin+'|'+chroma;
-      scene.add(nextRig.group);
+    const rig = buildWeaponPreviewRig(mode, skin, chroma);
+    scene.add(rig.group);
+    rig.fit(w/h);
+    let keyId = [mode,skin,chroma].join('|');
+    let dirty = true;
+    selectRef.current = (m,s,c) => {
+      const id = [m,s,c].join('|');
+      if (id === keyId) return;
+      if (!keyId.startsWith(m+'|')) dragRef.current.yaw = 1.2;
+      keyId = id;
+      rig.select(m,s,c);
+      rig.fit(camera.right);
+      dirty = true;
     };
-    mountRig();
 
     const init = async () => {
       try {
-        renderer = new THREE.WebGPURenderer({ antialias: true, powerPreference: 'low-power' });
+        renderer = new THREE.WebGPURenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.08;
+        renderer.toneMappingExposure = 1.22;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
         renderer.setSize(w, h, false);
         renderer.domElement.style.width = '100%';
@@ -164,7 +166,12 @@ function WeaponPreview3D({
         sizeObserver=new ResizeObserver(()=>{
           if(disposed||!renderer)return;
           const width=Math.max(1,host.clientWidth),height=Math.max(1,host.clientHeight);
-          camera.aspect=width/height;camera.updateProjectionMatrix();renderer.setSize(width,height,false);
+          camera.right=width/height;
+          camera.left=-camera.right;
+          camera.updateProjectionMatrix();
+          rig.fit(camera.right);
+          renderer.setSize(width,height,false);
+          dirty=true;
         });
         sizeObserver.observe(host);
         const t0 = performance.now();let lastDraw=0;
@@ -172,19 +179,19 @@ function WeaponPreview3D({
           if (disposed || !renderer) return;
           const now=performance.now();
           const interval=dragRef.current.down?1000/60:1000/24;
-          if(document.hidden||!inView||now-lastDraw+.5<interval){
+          const still = reduced && !dirty && rig.group.rotation.y === dragRef.current.yaw;
+          if(still||document.hidden||!inView||now-lastDraw+.5<interval){
             frameId=requestAnimationFrame(loop);return;
           }
           const dt=Math.min(.05,(now-lastDraw)/1000);
           lastDraw=now;
           const t = (now - t0) / 1000;
-          if (!dragRef.current.down) {
-            dragRef.current.yaw += .48*dt;
+          if (!reduced && !dragRef.current.down) {
+            dragRef.current.yaw += .25*dt;
           }
-          if (rigRef.current) {
-            rigRef.current.group.rotation.y = dragRef.current.yaw;
-            rigRef.current.update(t);
-          }
+          rig.group.rotation.y = dragRef.current.yaw;
+          rig.update(reduced ? 0 : t);
+          dirty = false;
           try {
             renderer.render(scene, camera);
           } catch {
@@ -204,12 +211,8 @@ function WeaponPreview3D({
       disposed = true;
       cancelAnimationFrame(frameId);
       visibility.disconnect();sizeObserver?.disconnect();
-      rigKeyRef.current='';sceneRef.current=null;
-      if (rigRef.current) {
-        scene.remove(rigRef.current.group);
-        rigRef.current.dispose();
-        rigRef.current = null;
-      }
+      selectRef.current=null;
+      rig.dispose();
       envRt?.dispose();
       if (renderer) {
         const dom = renderer.domElement;
@@ -221,20 +224,10 @@ function WeaponPreview3D({
         if (dom.parentNode) dom.parentNode.removeChild(dom);
       }
     };
-  }, []);
+  }, [reduced]);
 
   useEffect(() => {
-    const scene = sceneRef.current;
-    if (!scene||rigKeyRef.current===mode+'|'+skin+'|'+chroma) return;
-    if (rigRef.current) {
-      scene.remove(rigRef.current.group);
-      rigRef.current.dispose();
-    }
-    const nextRig = buildWeaponPreviewRig(mode, skin, chroma);
-    nextRig.group.rotation.y = dragRef.current.yaw;
-    rigRef.current = nextRig;
-    rigKeyRef.current=mode+'|'+skin+'|'+chroma;
-    scene.add(nextRig.group);
+    selectRef.current?.(mode,skin,chroma);
   }, [mode, skin, chroma]);
 
   const meta = FOCUS_META[mode];
@@ -259,7 +252,7 @@ function WeaponPreview3D({
       }}
       onPointerCancel={() => {dragRef.current.down=false;}}
       onLostPointerCapture={() => {dragRef.current.down=false;}}
-      style={{touchAction:"pan-y"}}
+      style={{touchAction:"pan-y", background: `radial-gradient(ellipse at center, ${chColor}22, #110d10 60%, #07060a)`}}
       className="relative h-44 w-full cursor-grab overflow-hidden border border-[#c9964e]/40 bg-[#0b080f] active:cursor-grabbing sm:h-48"
     >
       {fallback && (
@@ -379,6 +372,7 @@ export function ArmoryModal({
               mode={previewMode}
               skin={armory.skin}
               chroma={armory.chroma}
+              reduced={save.settings.reduceMotion}
               lang={lang}
             />
             <div className="grid grid-cols-2 gap-2 content-start">

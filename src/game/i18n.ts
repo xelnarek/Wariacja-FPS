@@ -394,7 +394,7 @@ export const COPY: Record<Lang, CopyDict> = {
       skins: 'STOP I PATYNA BRONI',
       chromas: 'BARWA RUN I POCISKÓW',
       sigils: 'KSZTAŁT POCISKÓW',
-      tuning: 'TUNING FORMY BRONI',
+      tuning: 'MODYFIKACJE',
       totalKills: 'Zabójstwa bestiariusza',
       highScore: 'Najwyższy wynik',
       bossKills: 'Pokonani bossowie',
