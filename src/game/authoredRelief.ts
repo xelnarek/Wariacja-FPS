@@ -5,7 +5,9 @@ export type AuthoredEnemy='hound'|'arachnid'|'rlyeh'|'ripper'|'brute'|'centipede
 type V=readonly[number,number,number];
 type Piece={node:string;mat:RegExp;points:V[];radius:number;tip:number;steps:number;sides:number;oval:number};
 const sides=[-1,1] as const;
-const BUDGET:Record<AuthoredEnemy,number>={hound:1900,arachnid:1700,rlyeh:1700,ripper:1800,brute:2000,centipede:2200};
+// The additions remain merged into existing GLB primitives/materials, so this
+// extra close-up density does not create new draw calls or runtime objects.
+const BUDGET:Record<AuthoredEnemy,number>={hound:2700,arachnid:2450,rlyeh:2450,ripper:2600,brute:2900,centipede:3200};
 function recipe(kind:AuthoredEnemy) {
  const out:Piece[]=[];
  const add=(node:string,mat:RegExp,points:V[],radius:number,tip=.002,steps=8,section=7,oval=1)=>out.push({node,mat,points,radius,tip,steps,sides:section,oval});
@@ -107,13 +109,17 @@ function findMesh(root:THREE.Object3D,node:string,material:RegExp){
 }
 function makeHorn(p:Piece) {
  const path=new THREE.CatmullRomCurve3(p.points.map(q=>new THREE.Vector3(...q)));
- const g=new THREE.TubeGeometry(path,p.steps,p.radius,p.sides,false);
+ // Increase axial and radial tessellation for smoother organic ridges, while
+ // the species triangle budget still hard-limits total supplemental geometry.
+ const axial=Math.min(32,Math.ceil(p.steps*1.25));
+ const radial=Math.min(20,Math.ceil(p.sides*1.25));
+ const g=new THREE.TubeGeometry(path,axial,p.radius,radial,false);
  const pos=g.getAttribute('position'),center=new THREE.Vector3(),v=new THREE.Vector3();
- for(let i=0;i<=p.steps;i++){
-  const t=i/p.steps;path.getPointAt(t,center);
+ for(let i=0;i<=axial;i++){
+  const t=i/axial;path.getPointAt(t,center);
   const taper=(p.radius*(1-t)**.74+p.tip*t)/p.radius;
-  for(let j=0;j<=p.sides;j++){
-   const k=i*(p.sides+1)+j;
+  for(let j=0;j<=radial;j++){
+   const k=i*(radial+1)+j;
    v.fromBufferAttribute(pos,k).sub(center).multiplyScalar(taper);
    // Asymmetrical cross-section and shallower serrations look carved rather
    // than a perfectly smooth cone, preserving the original PBR UVs.
