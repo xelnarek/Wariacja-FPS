@@ -215,11 +215,11 @@ def create_robe():
             a = i/sides*2*pi
             fold = 1 + .075*sin(a*8+t*4) + .026*sin(a*17-t*7)
             hem = (1-t)**5 * (.12*abs(sin(a*5+.7)) + .05*sin(a*11))
-            split = .13*max(0.0, cos(a))**10*(1-t)**2
+            split = .13*max(0.0, sin(a))**10*(1-t)**2
             r = radius*fold + hem
             x = r*cos(a)
             z = r*sin(a)*.70 + .035*sin(a*3+t*4)
-            if cos(a) > .75:
+            if sin(a) > .75:
                 z += split
             vertices.append((x,y-hem*.18,z))
     for j in range(rings):
@@ -250,6 +250,24 @@ sphere("TORSO_Left_Pectoral", (-.24,1.51,.25), (.31,.28,.22), flesh, 48,32,root,
 sphere("TORSO_Right_Pectoral", (.26,1.48,.24), (.33,.29,.23), flesh, 48,32,root,.018)
 sphere("TORSO_Hunched_Trapezius", (0,1.76,-.07), (.42,.25,.32), robe, 48,32,root,.015)
 sphere("TORSO_Pelvis", (0,.72,-.025), (.37,.28,.31), flesh, 48,32,root,.012)
+
+# Skeletal lower limbs terminate in long forward hooks visible below the torn
+# robe. These are part of the authored silhouette, not new collision parts.
+for side in (-1,1):
+    sphere("LEG_Knee_Ossicle_%s"%side,(side*.23,.55,.13),(.13,.14,.14),flesh,32,22,root,.012)
+    cone_between("LEG_Tibia_Bone_%s"%side,(side*.23,.52,.10),(side*.24,.24,.18),.072,.048,bone,vertices=18)
+    tube("LEG_Fibula_Tendon_%s"%side,[
+        (side*.30,.49,.11),(side*.31,.36,.19),(side*.30,.23,.22)
+    ],.025,flesh,bevel=4)
+    sphere("LEG_Ankle_Iron_Cuff_%s"%side,(side*.24,.19,.24),(.105,.11,.12),iron,28,18)
+    sphere("FOOT_Keratin_Pad_%s"%side,(side*.24,.105,.39),(.15,.075,.22),bone,32,20,root,.012)
+    for toe in range(3):
+        spread=(toe-1)*.075
+        fx=side*.24+spread
+        sphere("FOOT_Toe_Knuckle_%s_%d"%(side,toe),(fx,.095,.48+(.025 if toe==1 else 0)),(.043,.047,.09),iron,20,14)
+        cone_between("FOOT_Hooked_Talon_%s_%d"%(side,toe),
+            (fx,.085,.51),(fx+spread*.18,.035,.68-(abs(toe-1)*.06)),.038,.001,bone,vertices=12)
+    cone_between("FOOT_Outer_Spur_%s"%side,(side*.33,.15,.29),(side*.48,.18,.39),.045,.001,iron,vertices=12)
 sphere("NECK_Twisted_Tendon", (0,1.79,.16), (.20,.29,.21), flesh, 40,28,root,.012)
 
 # Rib cage: five asymmetric bone arcs sit over the flesh and converge toward
@@ -382,11 +400,11 @@ studio=bpy.data.collections.new("STUDIO | preview only")
 scene.collection.children.link(studio)
 studio_mat=bpy.data.materials.new("STUDIO_Matte_Charcoal")
 studio_mat.diffuse_color=(.006,.005,.008,1)
-bpy.ops.mesh.primitive_plane_add(size=10, location=(0,0,-.045))
-floor=bpy.context.object; floor.name="STUDIO_FLOOR"; floor.data.materials.append(studio_mat)
+bpy.ops.mesh.primitive_plane_add(size=10, location=(0,-.045,0))
+floor=bpy.context.object; floor.name="STUDIO_FLOOR"; floor.rotation_euler.x=pi/2; floor.data.materials.append(studio_mat)
 for old in list(floor.users_collection): old.objects.unlink(floor)
 studio.objects.link(floor)
-bpy.ops.object.camera_add(location=(3.9,-6.8,3.2))
+bpy.ops.object.camera_add(location=(3.9,3.0,6.8))
 camera=bpy.context.object
 camera.rotation_euler=(Vector((0,1.25,.04))-camera.location).to_track_quat("-Z","Y").to_euler()
 camera.data.type="ORTHO"; camera.data.ortho_scale=3.45; scene.camera=camera
@@ -399,9 +417,9 @@ def area_light(name, location, energy, color, size):
     light.rotation_euler=(Vector((0,1.25,.05))-light.location).to_track_quat("-Z","Y").to_euler()
     for old in list(light.users_collection): old.objects.unlink(light)
     studio.objects.link(light)
-area_light("Key_Blood_Moon",(3,-3,4),1050,(.78,.20,.18),3)
+area_light("Key_Blood_Moon",(3,3,4),1050,(.78,.20,.18),3)
 area_light("Rim_Cold_Blue",(-4,1,2),1300,(.12,.28,.56),2.6)
-area_light("Low_Fire_Fill",(1,4,-2),350,(.55,.12,.07),2)
+area_light("Low_Fire_Fill",(1,.4,-2),350,(.55,.12,.07),2)
 
 # Convert all authored curves to meshes while keeping their parent pivots.
 curves=[o for o in collection.objects if o.type=="CURVE"]
