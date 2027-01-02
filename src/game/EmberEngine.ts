@@ -6301,6 +6301,19 @@ export class EmberEngine {
     if(this.arena.colliders.some(c=>segmentVsArenaCollider(origin.x,origin.y,origin.z,target.x,target.y,target.z,profile.radius,c)))return;
     const aim=target.sub(origin).normalize();
     const fan=kind==='gargoyle'&&this.wave>=2?[-.125,0,.125]:kind==='arachnid'&&this.wave>=3?[-.085,.085]:[0];
+    // Brief muzzle detail gives each eldritch shooter a distinct release cue.
+    // These are presentation-only particles; the projectile and attack frame are unchanged.
+    if(kind==='arachnid'){
+      this.spawnSparks(origin,0x9bd66b,5,.54);
+      this.spawnBloodMist(origin,undefined,0x4b8f3d,1,.48);
+    }else if(kind==='gargoyle'){
+      this.spawnFireWisps(origin,0xff9a38,3,.48);
+      this.spawnSparks(origin,0xffc46a,4,.58);
+    }else{
+      this.spawnFireWisps(origin,0x74cfc3,2,.42);
+      this.spawnSparks(origin,0x8fe6d9,4,.46);
+    }
+    this.pulseImpactLight(origin,color,kind==='gargoyle'?3.4:2.2,kind==='gargoyle'?10:8,24);
     for(const angle of fan)this.spawnProjectile(origin,aim.clone().applyAxisAngle(_up,angle),profile.speed,
       profile.damage*DIFFICULTY_MODS[this.difficulty].enemyDamage*(fan.length>1?.8:1),false,false,profile.radius,0,1,color);
   }
@@ -7375,6 +7388,25 @@ export class EmberEngine {
     }
   }
 
+  private spawnHostileProjectileImpact(origin:THREE.Vector3,color:number):void {
+    // Surface impact identity: venom leaves a wet ichor burst, eye-bolts a
+    // cold membrane ripple, and cinders shed sparks and ash. Visual only.
+    if(color===0x4ba870){
+      this.spawnBloodMist(origin,undefined,0x568b3d,3,.72);
+      this.spawnSparks(origin,0xa7df68,7,.66);
+      this.spawnShockwave(origin,0x4ba870,1.35,.20);
+      this.pulseImpactLight(origin,0x7fbf55,2.5,9,24);
+    }else if(color===0xff7a24){
+      this.spawnExplosionFX(origin,0xff7a24,1.55,.46,0x3e241d);
+      this.spawnSparks(origin,0xffbf69,5,.62);
+    }else{
+      this.spawnBloodMist(origin,undefined,0x3b8f88,3,.66);
+      this.spawnFireWisps(origin,0x8edbd0,3,.48);
+      this.spawnShockwave(origin,0x2e8f7b,1.2,.18);
+      this.pulseImpactLight(origin,0x55b9ad,2.6,10,26);
+    }
+  }
+
   private updateProjectiles(dt: number): void {
     if (this.projectiles.length > 1) this.counterBolts(dt);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
@@ -7421,6 +7453,14 @@ export class EmberEngine {
         p.core.rotation.y += dt * 11;
       }
 
+      if(!p.fromPlayer){
+        const frequency=p.color===0x4ba870?15.5:p.color===0xff7a24?21:12.5;
+        const pulse=1+Math.sin(p.life*frequency)*.075;
+        p.core.scale.setScalar(Math.max(.85,p.radius*3.8)*.85*pulse);
+        p.core.rotation.z=Math.sin(p.life*frequency*.37)*.075;
+        p.halo.material.opacity=.78+.17*(.5+.5*Math.sin(p.life*frequency));
+      }
+
       const tailTime = !p.fromPlayer ? 0.16 : p.guided ? 0.075 : p.weaponKind === 'lance' ? 0.05 : 0.092;
       p.trailAnchor.lerp(p.prevPos, 1 - Math.exp(-projDt / tailTime));
 
@@ -7438,7 +7478,8 @@ export class EmberEngine {
         if (p.splashRadius > 0) this.spawnProjectileBlast(_vecA,p);
         else {
           if(p.fromPlayer && p.weaponKind) this.spawnWeaponSurfaceFX(_vecA,p);
-          else {this.spawnSparks(_vecA, p.color, 9, 1.1);this.spawnFireWisps(_vecA, p.color, 2, 0.42);this.pulseImpactLight(_vecA, p.color, 3.8, 13, 28);}
+          else if(!p.fromPlayer) this.spawnHostileProjectileImpact(_vecA,p.color);
+          else {this.spawnSparks(_vecA,p.color,9,1.1);this.spawnFireWisps(_vecA,p.color,2,.42);this.pulseImpactLight(_vecA,p.color,3.8,13,28);}
           if (p.fromPlayer) this.audio.playRicochet(false);
         }
         this.removeProjectile(i);
@@ -7451,7 +7492,8 @@ export class EmberEngine {
           this.spawnProjectileBlast(p.pos,p);
         } else {
           if(p.fromPlayer && p.weaponKind) this.spawnWeaponSurfaceFX(p.pos,p);
-          else {this.spawnSparks(p.pos, p.color, 7, 0.9);this.spawnFireWisps(p.pos, p.color, 2, 0.42);this.pulseImpactLight(p.pos, p.color, 3.6, 12, 30);}
+          else if(!p.fromPlayer) this.spawnHostileProjectileImpact(p.pos,p.color);
+          else {this.spawnSparks(p.pos,p.color,7,.9);this.spawnFireWisps(p.pos,p.color,2,.42);this.pulseImpactLight(p.pos,p.color,3.6,12,30);}
         }
         this.removeProjectile(i);
         continue;
